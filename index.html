@@ -1028,6 +1028,165 @@
       border-color: rgba(16, 185, 129, 0.45);
       color: #6ee7b7;
     }
+
+    /* --- CONTROL DIGITAL DE PRESIÓN & SLIDERS ACCESIBLES --- */
+    .pres-card {
+      background: #141820;
+      border: 1px solid #2b3545;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .pres-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      font-weight: bold;
+      color: #7dd3fc;
+      margin-bottom: 6px;
+    }
+
+    .pres-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type="range"].pres-slider {
+      --slider-track-size: 0.5rem;
+      --slider-thumb-size: 1.25rem;
+      --slider-track-radius: 999px;
+      --slider-thumb-radius: 50%;
+      --slider-track-color: #334155;
+      --slider-fill-color: #38bdf8;
+      --slider-thumb-color: #e0f2fe;
+      --slider-direction: to right;
+      --attr-min: attr(min type(<number>), 0);
+      --attr-max: attr(max type(<number>), 10);
+      --control-value: attr(value type(<number>), 9);
+      --slider-progress: calc(
+        progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+      );
+
+      appearance: none;
+      inline-size: 100%;
+      block-size: 2.5rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    @supports not (opacity: progress(1, 0, 100)) {
+      input[type="range"].pres-slider {
+        --slider-progress: calc(
+          (var(--control-value) - var(--attr-min)) /
+          (var(--attr-max) - var(--attr-min)) * 100%
+        );
+      }
+    }
+
+    input[type="range"].pres-slider::-webkit-slider-runnable-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: linear-gradient(
+        var(--slider-direction),
+        var(--slider-fill-color) var(--slider-progress),
+        var(--slider-track-color) var(--slider-progress)
+      );
+    }
+
+    input[type="range"].pres-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      margin-block-start: calc(
+        (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+      );
+      border: 2px solid var(--slider-fill-color);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+    }
+
+    input[type="range"].pres-slider::-moz-range-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-track-color);
+    }
+
+    input[type="range"].pres-slider::-moz-range-progress {
+      block-size: var(--slider-track-size);
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-fill-color);
+    }
+
+    input[type="range"].pres-slider::-moz-range-thumb {
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      border: 2px solid var(--slider-fill-color);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+    }
+
+    input[type="range"].pres-slider:focus-visible {
+      outline: 2px solid var(--slider-fill-color);
+      outline-offset: 4px;
+    }
+
+    .pres-stage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .pres-stage-box {
+      background: #1a1a1a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pres-stage-title {
+      font-size: 12px;
+      font-weight: bold;
+      color: #7dd3fc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .pres-preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chart-live-pres-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: #141923;
+      border: 1px solid #2b3b52;
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+
+    .chart-live-pres-bar[hidden] {
+      display: none;
+    }
   </style>
 </head>
 
@@ -1196,12 +1355,43 @@
       <button class="btn" id="btnPump" onclick="togglePump()">BOMBA AGUA</button>
       <hr style="border: 0; border-top: 1px solid #333; margin: 15px 0;">
 
-      <div style="display: flex; gap: 5px; margin-bottom: 15px;">
+      <div style="display: flex; gap: 5px; margin-bottom: 10px;">
         <button id="btnModo0" class="btn" style="margin-bottom:0; font-size:12px; padding:10px;"
           onclick="setModoExtrac(0)">FLOW PROFILING</button>
         <button id="btnModo1" class="btn" style="margin-bottom:0; font-size:12px; padding:10px;"
           onclick="setModoExtrac(1)">BREW BY WEIGHT</button>
       </div>
+
+      <!-- TARJETA CONTROL DIGITAL DE PRESIÓN (DIMMERLINK) -->
+      <div id="pressureControlCard" class="pres-card">
+        <div class="pres-card-head">
+          <span>🎛️ PRESIÓN DIGITAL</span>
+          <span id="valDimmerBadge" style="color:#94a3b8; font-weight:normal;">Tope: 10.0b · 0%</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px; font-size:11px;">
+          <label for="swQuickPresProf" style="color:#cbd5e1; cursor:pointer;">Perfil 3 Etapas</label>
+          <input id="swQuickPresProf" name="quickPresProf" type="checkbox" switch checked onchange="toggleModoPresionRapido()">
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11px; color:#94a3b8;">
+          <label for="quickPresSlider" id="quickPresLabel">Presión Objetivo</label>
+          <span id="valQuickPresBar" style="color:#38bdf8; font-weight:bold;">9.0 bar</span>
+        </div>
+        <div class="pres-slider-row">
+          <button type="button" class="ikape-mini-btn" style="padding:3px 8px;" onclick="ajustarPresionDelta(-0.5)">-0.5</button>
+          <input type="range" id="quickPresSlider" name="quickPres" class="pres-slider" min="0" max="10" step="0.1" value="9.0">
+          <button type="button" class="ikape-mini-btn" style="padding:3px 8px;" onclick="ajustarPresionDelta(0.5)">+0.5</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:2px;">
+          <div id="quickPresSummary" style="font-size:10px; color:#94a3b8; line-height:1.3;">
+            E1: 3.5b (5.0s) → E2: 9.0b → E3: 6.0b (-10g)
+          </div>
+          <button type="button" id="btnQuickPresAuto" class="ikape-mini-btn" hidden style="border-color:#f59e0b; color:#fde68a; padding:3px 7px; font-size:10px;" onclick="volverPerfilAutomatico()">↺ Auto</button>
+        </div>
+      </div>
+
+      <button type="button" class="btn" style="background: #1a2433; color: #7dd3fc; border-color: #38bdf8; margin-bottom: 10px;"
+        onclick="abrirModalPresion()">🎚️ PERFIL Y LÍMITE DE PRESIÓN</button>
+
       <button class="btn" style="background: #222; color: #aaa; border-color: #444; margin-bottom: 10px;"
         onclick="document.getElementById('modalBbw').style.display='flex'; if(typeof cargarPerfil === 'function') cargarPerfil(perfilActivo, false);">⚖️
         PERFILES BREW BY WEIGHT</button>
@@ -1259,6 +1449,10 @@
         <hr style="border: 0; border-top: 1px solid #333; margin: 10px 0;">
         <div class="setting-group"><label for="wGrind">Puntos Molienda</label><input type="number" id="wGrind" step="0.1" min="0"
             max="9.0"></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#141820; border:1px solid #2b3545; border-radius:6px; padding:8px; margin-bottom:8px;">
+          <div id="bbwPresSummary" style="font-size:11px; color:#7dd3fc;">Presión: 3.5b (5s) → 9.0b → 6.0b (-10g)</div>
+          <button type="button" class="ikape-mini-btn" style="border-color:#38bdf8; color:#7dd3fc;" onclick="abrirModalPresion()">🎚️ Ajustar</button>
+        </div>
         <button class="btn-save" onclick="saveBbw(); document.getElementById('modalBbw').style.display='none';">GUARDAR
           Y APLICAR PERFIL</button>
       </div>
@@ -1432,6 +1626,20 @@
         <div id="chartMilestones" class="report-milestones"></div>
       </div>
 
+      <div id="chartLivePresBar" class="chart-live-pres-bar" hidden>
+        <div style="display:flex; align-items:center; gap:8px; min-inline-size:170px;">
+          <label for="liveChartPresSlider" style="font-size:12px; font-weight:bold; color:#7dd3fc;">🎚️ Control en Vivo:</label>
+          <span id="liveChartPresVal" style="font-size:12px; font-weight:bold; color:#fff;">9.0 bar</span>
+        </div>
+        <div class="pres-slider-row" style="flex:1 1 220px;">
+          <button type="button" class="ikape-mini-btn" onclick="ajustarPresionDelta(-0.5)">-0.5b</button>
+          <input type="range" id="liveChartPresSlider" name="liveChartPres" class="pres-slider" min="0" max="10" step="0.1" value="9.0">
+          <button type="button" class="ikape-mini-btn" onclick="ajustarPresionDelta(0.5)">+0.5b</button>
+        </div>
+        <span id="liveChartDimmerInfo" style="font-size:11px; color:#94a3b8;">Dimmer: 0% · Tope: 10.0b</span>
+        <button type="button" id="btnLiveChartAuto" class="ikape-mini-btn" hidden style="border-color:#f59e0b; color:#fde68a;" onclick="volverPerfilAutomatico()">↺ Volver al Perfil</button>
+      </div>
+
       <div class="report-canvas-wrap">
         <canvas id="historyCanvas"></canvas>
       </div>
@@ -1529,6 +1737,112 @@
             <button type="button" class="ikape-mini-btn" onclick="limpiarFormularioBolsa()">↺ Limpiar / Nueva bolsa</button>
           </div>
         </fieldset>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- MODAL NATIVO: CONTROL DIGITAL DE PRESIÓN & PERFIL 3 ETAPAS (DIMMERLINK) -->
+  <dialog id="pressureDialog" class="app-dialog" closedby="any" aria-labelledby="pressureDialogTitle">
+    <div class="app-dialog-shell">
+      <div class="report-header">
+        <div class="report-header-info">
+          <h1 id="pressureDialogTitle" class="report-title-heading">🎚️ CONTROL DIGITAL DE PRESIÓN (DIMMERLINK)</h1>
+          <div style="font-size:11px; color:#94a3b8; margin-top:2px;">
+            Válido para Flow Profiling y Brew By Weight · Regulación en lazo cerrado con límite de seguridad OPV digital
+          </div>
+        </div>
+        <button type="button" class="chart-close-btn" aria-label="Cerrar control de presión" onclick="document.getElementById('pressureDialog').close()">✖</button>
+      </div>
+
+      <form id="pressureProfileForm" aria-labelledby="pressureDialogTitle" style="display:flex; flex-direction:column; gap:12px;">
+        <fieldset style="border:1px solid #334155; border-radius:8px; padding:10px 12px; margin:0; display:flex; flex-direction:column; gap:10px; background:#161920;">
+          <legend style="color:#7dd3fc; font-weight:bold; font-size:12px; padding:0 6px;">🛡️ LÍMITE MÁXIMO Y MODO DE OPERACIÓN</legend>
+          <div class="vault-form-grid">
+            <div class="vault-field">
+              <label for="pfLim">Límite Máximo de Presión (bar)</label>
+              <input type="number" id="pfLim" name="pLim" min="3.0" max="15.0" step="0.1" value="10.0" required aria-describedby="pfLimHelp">
+              <span id="pfLimHelp" style="font-size:10px; color:#94a3b8;">Tope OPV digital (3.0–15.0 bar). Ninguna etapa ni ajuste en vivo podrá superarlo.</span>
+            </div>
+            <div class="vault-field">
+              <label for="pfMan">Presión Fija / Manual (bar)</label>
+              <input type="number" id="pfMan" name="pMan" min="0.0" max="10.0" step="0.1" value="9.0" required>
+              <input type="range" id="pfManSlider" class="pres-slider" min="0" max="10" step="0.1" value="9.0" aria-label="Deslizador presión fija o manual">
+            </div>
+            <div class="vault-field" style="justify-content:center;">
+              <div class="ikape-switch-item" style="background:#111; border:1px solid #2b3545; border-radius:6px; padding:8px 10px;">
+                <input id="pfProf" name="pProf" type="checkbox" switch checked>
+                <label for="pfProf" style="font-size:12px; color:#f8fafc;">Activar Perfil Automático de 3 Etapas</label>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset id="pfStagesFieldset" style="border:1px solid #334155; border-radius:8px; padding:10px 12px; margin:0; display:flex; flex-direction:column; gap:10px; background:#161920;">
+          <legend style="color:#fbbf24; font-weight:bold; font-size:12px; padding:0 6px;">📈 PERFIL DE PRESIÓN EN 3 ETAPAS</legend>
+          <div class="pres-stage-grid">
+            <div class="pres-stage-box">
+              <div class="pres-stage-title">
+                <span>1. INICIO POR TIEMPO</span>
+                <span id="pfStg1Badge" style="color:#38bdf8;">3.5b · 5.0s</span>
+              </div>
+              <div class="vault-field">
+                <label for="pfStg1">Presión Inicial hasta segundo (bar)</label>
+                <input type="number" id="pfStg1" name="pStg1" min="0.0" max="10.0" step="0.1" value="3.5" required>
+                <input type="range" id="pfStg1Slider" class="pres-slider" min="0" max="10" step="0.1" value="3.5" aria-label="Presión etapa 1">
+              </div>
+              <div class="vault-field">
+                <label for="pfTime1">Mantener hasta el segundo (s)</label>
+                <input type="number" id="pfTime1" name="tStg1" min="0.0" max="30.0" step="0.5" value="5.0" required>
+              </div>
+            </div>
+
+            <div class="pres-stage-box">
+              <div class="pres-stage-title">
+                <span>2. EXTRACCIÓN PRINCIPAL</span>
+                <span id="pfStg2Badge" style="color:#10b981;">9.0 bar</span>
+              </div>
+              <div class="vault-field">
+                <label for="pfStg2">Subir presión hasta (bar)</label>
+                <input type="number" id="pfStg2" name="pStg2" min="0.5" max="10.0" step="0.1" value="9.0" required>
+                <input type="range" id="pfStg2Slider" class="pres-slider" min="0.5" max="10" step="0.1" value="9.0" aria-label="Presión etapa 2">
+              </div>
+              <span style="font-size:10px; color:#94a3b8;">Entra justo al cumplirse el tiempo de Etapa 1 y se sostiene hasta el tramo final.</span>
+            </div>
+
+            <div class="pres-stage-box">
+              <div class="pres-stage-title">
+                <span>3. ÚLTIMOS GRAMOS</span>
+                <span id="pfStg3Badge" style="color:#f59e0b;">6.0b · -10g</span>
+              </div>
+              <div class="vault-field">
+                <label for="pfStg3">Presión Final últimos gramos (bar)</label>
+                <input type="number" id="pfStg3" name="pStg3" min="0.0" max="10.0" step="0.1" value="6.0" required>
+                <input type="range" id="pfStg3Slider" class="pres-slider" min="0" max="10" step="0.1" value="6.0" aria-label="Presión etapa 3">
+              </div>
+              <div class="vault-field">
+                <label for="pfTailG">Últimos gramos antes de meta (g)</label>
+                <input type="number" id="pfTailG" name="pTailG" min="0.0" max="40.0" step="0.5" value="10.0" required>
+              </div>
+            </div>
+          </div>
+
+          <div id="presTailTriggerHint" style="font-size:11px; color:#fde68a; background:#111; border:1px solid #2b2b2b; border-radius:6px; padding:7px 10px;">
+            Meta actual: -- g → Etapa 3 activará al llegar a -- g
+          </div>
+
+          <div style="block-size:145px; position:relative;">
+            <canvas id="presProfilePreviewCanvas" style="display:block; inline-size:100%; block-size:100%; margin-top:0; background:#0a0a0a; border:1px solid #333; border-radius:6px;"></canvas>
+          </div>
+
+          <div class="pres-preset-row">
+            <button type="button" class="ikape-mini-btn" onclick="aplicarPresetPresion(3.5, 5.0, 9.0, 6.0, 10.0, 10.0, true)">☕ Clásico (3.5→9→6b)</button>
+            <button type="button" class="ikape-mini-btn" onclick="aplicarPresetPresion(2.5, 6.0, 8.5, 5.5, 10.0, 10.0, true)">🍯 Lever Dulce (2.5→8.5→5.5b)</button>
+            <button type="button" class="ikape-mini-btn" onclick="aplicarPresetPresion(3.0, 4.0, 6.0, 4.5, 10.0, 8.5, true)">⚡ Turbo (3→6→4.5b)</button>
+            <button type="button" class="ikape-mini-btn" onclick="aplicarPresetPresion(3.5, 5.0, 9.0, 6.0, 10.0, 10.0, false)">📏 Plano 9.0b</button>
+          </div>
+        </fieldset>
+
+        <button type="submit" class="btn-save" style="margin-top:0;">💾 GUARDAR Y APLICAR CONTROL DE PRESIÓN</button>
       </form>
     </div>
   </dialog>
@@ -1785,6 +2099,17 @@
       const useRatioChk = document.getElementById('wUseRatio');
       if (ratioInp) ratioInp.value = p.tRatio || 2.0;
       if (useRatioChk) useRatioChk.checked = (p.useRatio !== false);
+      if (p.pLim !== undefined) {
+        pressureCfg.pLim = Number(p.pLim);
+        pressureCfg.pProf = (p.pProf !== false);
+        pressureCfg.pMan = Number(p.pMan ?? 9.0);
+        pressureCfg.pStg1 = Number(p.pStg1 ?? 3.5);
+        pressureCfg.tStg1 = Number(p.tStg1 ?? 5.0);
+        pressureCfg.pStg2 = Number(p.pStg2 ?? 9.0);
+        pressureCfg.pStg3 = Number(p.pStg3 ?? 6.0);
+        pressureCfg.pTailG = Number(p.pTailG ?? 10.0);
+        actualizarResumenPresionBbw();
+      }
       actualizarPreviewRatioBbw();
 
       // Solo enviar a la ESP32 al cambiar de pestaña dentro del modal, no al abrirlo
@@ -1823,7 +2148,15 @@
         tWeight: valNum('wWeight'),
         tRatio: valNum('wRatio') || '2.0',
         useRatio: useRatioChecked,
-        grind: valNum('wGrind')
+        grind: valNum('wGrind'),
+        pLim: pressureCfg.pLim,
+        pProf: pressureCfg.pProf,
+        pMan: pressureCfg.pMan,
+        pStg1: pressureCfg.pStg1,
+        tStg1: pressureCfg.tStg1,
+        pStg2: pressureCfg.pStg2,
+        pStg3: pressureCfg.pStg3,
+        pTailG: pressureCfg.pTailG
       };
       localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
 
@@ -1832,6 +2165,11 @@
         ['expTime', 'wExp'], ['tWeight', 'wWeight'], ['tRatio', 'wRatio'], ['grind', 'wGrind']
       ]);
       q += '&useRatio=' + (useRatioChecked ? '1' : '0');
+      if (silencioso && perfilesBbw[perfilActivo].pLim !== undefined) {
+        q += `&pLim=${pressureCfg.pLim}&pProf=${pressureCfg.pProf ? 1 : 0}&pMan=${pressureCfg.pMan}` +
+             `&pStg1=${pressureCfg.pStg1}&tStg1=${pressureCfg.tStg1}&pStg2=${pressureCfg.pStg2}` +
+             `&pStg3=${pressureCfg.pStg3}&pTailG=${pressureCfg.pTailG}`;
+      }
       fetch('http://192.168.1.68/setSettings?' + q).then(() => {
         if (!silencioso) {
           mostrarToast("Perfil " + (perfilActivo === 1 ? "IKAPE" : "ALIKISS") + " Aplicado!", "#10b981", 3000);
@@ -1859,6 +2197,334 @@
         mostrarToast("Ajustes Guardados!", "#10b981", 3000);
       });
     }
+
+    // ==========================================
+    // CONTROL DIGITAL DE PRESIÓN (DIMMERLINK)
+    // ==========================================
+    let pressureCfg = {
+      pLim: 10.0,
+      pProf: true,
+      pMan: 9.0,
+      pStg1: 3.5,
+      tStg1: 5.0,
+      pStg2: 9.0,
+      pStg3: 6.0,
+      pTailG: 10.0,
+      pTarget: 9.0,
+      pStage: 0,
+      pOverride: false,
+      dimmer: 0
+    };
+    let lockPresSliderUntil = 0;
+    let presSendTimer = null;
+
+    function syncPresSlider(slider, unitSuffix = ' bar') {
+      if (!slider) return;
+      const minV = slider.min !== '' ? slider.min : '0';
+      const maxV = slider.max !== '' ? slider.max : '10';
+      slider.style.setProperty('--attr-min', minV);
+      slider.style.setProperty('--attr-max', maxV);
+      slider.style.setProperty('--control-value', slider.value);
+      slider.setAttribute('aria-valuetext', `${Number(slider.value).toFixed(1)}${unitSuffix}`);
+    }
+
+    function actualizarResumenPresionBbw() {
+      const el = document.getElementById('bbwPresSummary');
+      if (!el) return;
+      if (pressureCfg.pProf) {
+        el.innerText = `Presión: ${pressureCfg.pStg1.toFixed(1)}b (${pressureCfg.tStg1.toFixed(1)}s) → ${pressureCfg.pStg2.toFixed(1)}b → ${pressureCfg.pStg3.toFixed(1)}b (-${pressureCfg.pTailG.toFixed(0)}g) · Tope ${pressureCfg.pLim.toFixed(1)}b`;
+      } else {
+        el.innerText = `Presión Fija: ${pressureCfg.pMan.toFixed(1)} bar (Tope ${pressureCfg.pLim.toFixed(1)}b)`;
+      }
+    }
+
+    function enviarPresionRapida(val, immediate = false) {
+      const clamped = Math.max(0, Math.min(pressureCfg.pLim, Math.round(Number(val) * 10) / 10));
+      lockPresSliderUntil = Date.now() + 1800;
+      const saveFlag = state.pmp ? '0' : '1';
+      if (!state.pmp) {
+        pressureCfg.pMan = clamped;
+      } else {
+        pressureCfg.pOverride = true;
+      }
+      pressureCfg.pTarget = clamped;
+
+      const qs = document.getElementById('quickPresSlider');
+      const ls = document.getElementById('liveChartPresSlider');
+      if (qs) { qs.value = clamped.toFixed(1); syncPresSlider(qs); }
+      if (ls) { ls.value = clamped.toFixed(1); syncPresSlider(ls); }
+      const qv = document.getElementById('valQuickPresBar');
+      const lv = document.getElementById('liveChartPresVal');
+      if (qv) qv.innerText = `${clamped.toFixed(1)} bar`;
+      if (lv) lv.innerText = `${clamped.toFixed(1)} bar`;
+
+      const send = () => {
+        fetch(`http://192.168.1.68/setPressure?val=${clamped.toFixed(1)}&save=${saveFlag}`).catch(() => {});
+      };
+      if (presSendTimer) clearTimeout(presSendTimer);
+      if (immediate) send();
+      else presSendTimer = setTimeout(send, 70);
+    }
+
+    function ajustarPresionDelta(delta) {
+      const base = state.pmp ? Number(pressureCfg.pTarget || pressureCfg.pMan) : Number(pressureCfg.pMan);
+      enviarPresionRapida(base + delta, true);
+    }
+
+    function toggleModoPresionRapido() {
+      const sw = document.getElementById('swQuickPresProf');
+      if (!sw) return;
+      lockPresSliderUntil = Date.now() + 2000;
+      pressureCfg.pProf = sw.checked;
+      fetch(`http://192.168.1.68/setSettings?pProf=${pressureCfg.pProf ? 1 : 0}`)
+        .then(() => {
+          actualizarResumenPresionBbw();
+          mostrarToast(pressureCfg.pProf ? 'Perfil de Presión 3 Etapas ACTIVO' : 'Modo Presión Fija Manual ACTIVO', '#38bdf8', 2200);
+        })
+        .catch(() => {});
+    }
+
+    function volverPerfilAutomatico() {
+      lockPresSliderUntil = Date.now() + 1500;
+      pressureCfg.pOverride = false;
+      fetch('http://192.168.1.68/setPressure?auto=1')
+        .then(() => mostrarToast('Control devuelto al perfil automático ✔', '#10b981', 2000))
+        .catch(() => {});
+    }
+
+    function sincronizarLimitesPresionModal() {
+      const limEl = document.getElementById('pfLim');
+      const lim = Math.max(3.0, Math.min(15.0, parseFloat(String(limEl?.value || '10').replace(',', '.')) || 10.0));
+
+      const pairs = [
+        ['pfMan', 'pfManSlider', 0.0],
+        ['pfStg1', 'pfStg1Slider', 0.0],
+        ['pfStg2', 'pfStg2Slider', 0.5],
+        ['pfStg3', 'pfStg3Slider', 0.0]
+      ];
+      pairs.forEach(([numId, sldId, minAllowed]) => {
+        const numEl = document.getElementById(numId);
+        const sldEl = document.getElementById(sldId);
+        if (numEl) {
+          numEl.max = lim.toFixed(1);
+          let v = parseFloat(String(numEl.value).replace(',', '.'));
+          if (!Number.isNaN(v)) {
+            v = Math.max(minAllowed, Math.min(lim, v));
+            numEl.value = v.toFixed(1);
+          }
+        }
+        if (sldEl) {
+          sldEl.max = lim.toFixed(1);
+          if (numEl && numEl.value !== '') sldEl.value = numEl.value;
+          syncPresSlider(sldEl);
+        }
+      });
+
+      const isProf = document.getElementById('pfProf')?.checked ?? true;
+      const fs = document.getElementById('pfStagesFieldset');
+      if (fs) fs.style.opacity = isProf ? '1' : '0.55';
+
+      const s1 = parseFloat(document.getElementById('pfStg1')?.value || '3.5') || 0;
+      const t1 = parseFloat(document.getElementById('pfTime1')?.value || '5.0') || 0;
+      const s2 = parseFloat(document.getElementById('pfStg2')?.value || '9.0') || 0.5;
+      const s3 = parseFloat(document.getElementById('pfStg3')?.value || '6.0') || 0;
+      const tg = parseFloat(document.getElementById('pfTailG')?.value || '10.0') || 0;
+
+      const b1 = document.getElementById('pfStg1Badge');
+      const b2 = document.getElementById('pfStg2Badge');
+      const b3 = document.getElementById('pfStg3Badge');
+      if (b1) b1.innerText = `${s1.toFixed(1)}b · ${t1.toFixed(1)}s`;
+      if (b2) b2.innerText = `${s2.toFixed(1)} bar`;
+      if (b3) b3.innerText = `${s3.toFixed(1)}b · -${tg.toFixed(1)}g`;
+
+      const effW = (lastStatusData && Number(lastStatusData.effWeight) > 0)
+        ? Number(lastStatusData.effWeight)
+        : (ultimaDosisPesada >= 5.0 ? ultimaDosisPesada * Number(lastStatusData?.tRatio || 2.0) : Number(lastStatusData?.tWeight || 36.0));
+      const trigW = Math.max(2.0, effW - tg);
+      const hintEl = document.getElementById('presTailTriggerHint');
+      if (hintEl) {
+        hintEl.innerText = `Meta BBW actual: ${effW.toFixed(1)} g → Etapa 3 (${s3.toFixed(1)} bar) entrará al llegar a ${trigW.toFixed(1)} g (últimos ${tg.toFixed(1)} g).`;
+      }
+      dibujarPreviewPerfilPresion(lim, isProf, parseFloat(document.getElementById('pfMan')?.value || '9.0'), s1, t1, s2, s3, tg);
+    }
+
+    function dibujarPreviewPerfilPresion(pLim, isProf, pMan, s1, t1, s2, s3, tailG) {
+      const c = document.getElementById('presProfilePreviewCanvas');
+      if (!c) return;
+      const ctxP = c.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const w = c.clientWidth || 320;
+      const h = c.clientHeight || 140;
+      c.width = Math.floor(w * dpr);
+      c.height = Math.floor(h * dpr);
+      ctxP.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctxP.clearRect(0, 0, w, h);
+
+      const pad = { top: 14, right: 10, bottom: 18, left: 32 };
+      const plotW = Math.max(20, w - pad.left - pad.right);
+      const plotH = Math.max(20, h - pad.top - pad.bottom);
+      const maxBar = Math.max(12, Math.ceil(pLim + 1));
+      const totalSec = Math.max(28, Number(lastStatusData?.expTime || 30), t1 + 16);
+      const xForS = (sec) => pad.left + (Math.min(totalSec, Math.max(0, sec)) / totalSec) * plotW;
+      const yForB = (bar) => pad.top + plotH - (Math.min(maxBar, Math.max(0, bar)) / maxBar) * plotH;
+
+      // Grid horizontal
+      ctxP.strokeStyle = '#222'; ctxP.lineWidth = 1;
+      [0, 3, 6, 9, 12].forEach((b) => {
+        if (b <= maxBar) {
+          const y = yForB(b);
+          ctxP.beginPath(); ctxP.moveTo(pad.left, y); ctxP.lineTo(pad.left + plotW, y); ctxP.stroke();
+          ctxP.fillStyle = '#64748b'; ctxP.font = '10px monospace'; ctxP.textAlign = 'right';
+          ctxP.fillText(`${b}b`, pad.left - 4, y + 3);
+        }
+      });
+
+      // Línea límite OPV digital
+      const yLim = yForB(pLim);
+      ctxP.save();
+      ctxP.strokeStyle = 'rgba(239, 68, 68, 0.75)';
+      ctxP.setLineDash([4, 4]);
+      ctxP.beginPath(); ctxP.moveTo(pad.left, yLim); ctxP.lineTo(pad.left + plotW, yLim); ctxP.stroke();
+      ctxP.fillStyle = '#fca5a5'; ctxP.font = 'bold 10px monospace'; ctxP.textAlign = 'right';
+      ctxP.fillText(`Tope ${pLim.toFixed(1)}b`, pad.left + plotW - 2, Math.max(10, yLim - 3));
+      ctxP.restore();
+
+      // Curva del perfil
+      ctxP.beginPath();
+      if (!isProf) {
+        ctxP.moveTo(xForS(0), yForB(pMan));
+        ctxP.lineTo(xForS(totalSec), yForB(pMan));
+      } else {
+        const tailStartSec = Math.max(t1 + 3, totalSec * 0.72);
+        ctxP.moveTo(xForS(0), yForB(s1));
+        ctxP.lineTo(xForS(t1), yForB(s1));
+        ctxP.lineTo(xForS(Math.min(totalSec, t1 + 1.2)), yForB(s2));
+        ctxP.lineTo(xForS(tailStartSec), yForB(s2));
+        ctxP.lineTo(xForS(Math.min(totalSec, tailStartSec + 1.0)), yForB(s3));
+        ctxP.lineTo(xForS(totalSec), yForB(s3));
+      }
+      ctxP.strokeStyle = '#38bdf8';
+      ctxP.lineWidth = 2.5;
+      ctxP.stroke();
+
+      ctxP.fillStyle = '#94a3b8'; ctxP.font = '10px monospace'; ctxP.textAlign = 'left';
+      ctxP.fillText('0s', pad.left, h - 4);
+      if (isProf) {
+        ctxP.textAlign = 'center';
+        ctxP.fillStyle = '#38bdf8';
+        ctxP.fillText(`${t1.toFixed(1)}s`, xForS(t1), h - 4);
+        ctxP.fillStyle = '#f59e0b';
+        ctxP.fillText(`-${tailG.toFixed(0)}g`, xForS(Math.max(t1 + 3, totalSec * 0.72)), h - 4);
+      }
+      ctxP.textAlign = 'right'; ctxP.fillStyle = '#94a3b8';
+      ctxP.fillText(`${Math.round(totalSec)}s`, pad.left + plotW, h - 4);
+    }
+
+    function abrirModalPresion() {
+      const dlg = document.getElementById('pressureDialog');
+      if (!dlg) return;
+      document.getElementById('pfLim').value = pressureCfg.pLim.toFixed(1);
+      document.getElementById('pfProf').checked = Boolean(pressureCfg.pProf);
+      document.getElementById('pfMan').value = pressureCfg.pMan.toFixed(1);
+      document.getElementById('pfStg1').value = pressureCfg.pStg1.toFixed(1);
+      document.getElementById('pfTime1').value = pressureCfg.tStg1.toFixed(1);
+      document.getElementById('pfStg2').value = pressureCfg.pStg2.toFixed(1);
+      document.getElementById('pfStg3').value = pressureCfg.pStg3.toFixed(1);
+      document.getElementById('pfTailG').value = pressureCfg.pTailG.toFixed(1);
+      if (!dlg.open) dlg.showModal();
+      sincronizarLimitesPresionModal();
+    }
+
+    function aplicarPresetPresion(s1, t1, s2, s3, tailG, pLim, isProf) {
+      document.getElementById('pfLim').value = pLim.toFixed(1);
+      document.getElementById('pfProf').checked = isProf;
+      document.getElementById('pfMan').value = s2.toFixed(1);
+      document.getElementById('pfStg1').value = s1.toFixed(1);
+      document.getElementById('pfTime1').value = t1.toFixed(1);
+      document.getElementById('pfStg2').value = s2.toFixed(1);
+      document.getElementById('pfStg3').value = s3.toFixed(1);
+      document.getElementById('pfTailG').value = tailG.toFixed(1);
+      sincronizarLimitesPresionModal();
+    }
+
+    (function initPressureControls() {
+      const bindPair = (numId, sldId) => {
+        const numEl = document.getElementById(numId);
+        const sldEl = document.getElementById(sldId);
+        if (sldEl && numEl) {
+          sldEl.addEventListener('input', () => {
+            numEl.value = Number(sldEl.value).toFixed(1);
+            sincronizarLimitesPresionModal();
+          });
+          numEl.addEventListener('input', () => {
+            if (numEl.value !== '') sldEl.value = String(numEl.value).replace(',', '.');
+            sincronizarLimitesPresionModal();
+          });
+        }
+      };
+      bindPair('pfMan', 'pfManSlider');
+      bindPair('pfStg1', 'pfStg1Slider');
+      bindPair('pfStg2', 'pfStg2Slider');
+      bindPair('pfStg3', 'pfStg3Slider');
+
+      ['pfLim', 'pfTime1', 'pfTailG', 'pfProf'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', sincronizarLimitesPresionModal);
+        document.getElementById(id)?.addEventListener('change', sincronizarLimitesPresionModal);
+      });
+
+      const quickSlider = document.getElementById('quickPresSlider');
+      if (quickSlider) {
+        syncPresSlider(quickSlider);
+        quickSlider.addEventListener('input', () => enviarPresionRapida(quickSlider.value, false));
+        quickSlider.addEventListener('change', () => enviarPresionRapida(quickSlider.value, true));
+      }
+
+      const liveSlider = document.getElementById('liveChartPresSlider');
+      if (liveSlider) {
+        syncPresSlider(liveSlider);
+        liveSlider.addEventListener('input', () => enviarPresionRapida(liveSlider.value, false));
+        liveSlider.addEventListener('change', () => enviarPresionRapida(liveSlider.value, true));
+      }
+
+      const pForm = document.getElementById('pressureProfileForm');
+      if (pForm) {
+        pForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          sincronizarLimitesPresionModal();
+          if (!pForm.checkValidity()) {
+            pForm.querySelector(':invalid')?.focus();
+            return;
+          }
+          lockPresSliderUntil = Date.now() + 2500;
+          lockInputsUntil = Date.now() + 2500;
+          const pLim = parseFloat(valNum('pfLim')) || 10.0;
+          const pProf = document.getElementById('pfProf').checked;
+          const pMan = parseFloat(valNum('pfMan')) || 9.0;
+          const pStg1 = parseFloat(valNum('pfStg1')) || 3.5;
+          const tStg1 = parseFloat(valNum('pfTime1')) || 5.0;
+          const pStg2 = parseFloat(valNum('pfStg2')) || 9.0;
+          const pStg3 = parseFloat(valNum('pfStg3')) || 6.0;
+          const pTailG = parseFloat(valNum('pfTailG')) || 10.0;
+
+          Object.assign(pressureCfg, { pLim, pProf, pMan, pStg1, tStg1, pStg2, pStg3, pTailG });
+          if (typeof perfilesBbw !== 'undefined' && perfilesBbw[perfilActivo]) {
+            Object.assign(perfilesBbw[perfilActivo], { pLim, pProf, pMan, pStg1, tStg1, pStg2, pStg3, pTailG });
+            localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
+          }
+          actualizarResumenPresionBbw();
+
+          const q = `pLim=${pLim.toFixed(1)}&pProf=${pProf ? 1 : 0}&pMan=${pMan.toFixed(1)}` +
+                    `&pStg1=${pStg1.toFixed(1)}&tStg1=${tStg1.toFixed(1)}&pStg2=${pStg2.toFixed(1)}` +
+                    `&pStg3=${pStg3.toFixed(1)}&pTailG=${pTailG.toFixed(1)}`;
+          fetch('http://192.168.1.68/setSettings?' + q)
+            .then(() => {
+              document.getElementById('pressureDialog')?.close();
+              mostrarToast('Control digital de presión guardado ✔', '#10b981', 3000);
+            })
+            .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2600));
+        });
+      }
+    })();
 
     const fmtComma = (n) => Number(n).toFixed(1).replace('.', ',');
 
@@ -2573,18 +3239,20 @@
         : (activeReportDosis || 0);
       const brake = obtenerDatosFreno(log, activeReportMeta);
       const stats = calcularAnalisisShot(log, dosis);
-      const lines = ['Tiempo(s),Temperatura(C),Presion(Bar),Peso(g),Caudal(g/s),Ratio(1:X),Dosis(g),Freno'];
+      const tPressArr = Array.isArray(log.targetPres) ? log.targetPres : null;
+      const lines = ['Tiempo(s),Temperatura(C),Presion(Bar),Presion_Meta(Bar),Peso(g),Caudal(g/s),Ratio(1:X),Dosis(g),Freno'];
       for (let i = 0; i < stats.n; i++) {
         const tNum = i * 0.5;
         const t = tNum.toFixed(1);
         const temp = Number(stats.temps[i] || 0).toFixed(1);
         const pres = Number(stats.press[i] || 0).toFixed(1);
+        const pMeta = tPressArr && tPressArr[i] !== undefined ? Number(tPressArr[i]).toFixed(1) : '';
         const w = Number(stats.weights[i] || 0).toFixed(1);
         const flow = Number(stats.flowArr[i] || 0).toFixed(2);
         const ratio = dosis > 0 ? Number(stats.ratioArr[i] || 0).toFixed(2) : '';
         const dStr = dosis > 0 ? dosis.toFixed(1) : '';
         const frenoVal = (brake && tNum >= (Number(brake.graphSec || 0) - 0.25)) ? '1' : '0';
-        lines.push(`${t},${temp},${pres},${w},${flow},${ratio},${dStr},${frenoVal}`);
+        lines.push(`${t},${temp},${pres},${pMeta},${w},${flow},${ratio},${dStr},${frenoVal}`);
       }
       const ratioTag = stats.finalRatio > 0 ? `_1x${stats.finalRatio.toFixed(2)}` : '';
       const doseTag = dosis > 0 ? `_${dosis.toFixed(1)}g` : '';
@@ -2672,7 +3340,16 @@
         ['Extraccion_BBW', 'Tiempo Meta Extraccion', 'expTime', getPidSettingVal('expTime', 'wExp'), 's', '> 0', 'Objetivo de duracion de extraccion'],
         ['Extraccion_BBW', 'Peso Limite BBW', 'tWeight', getPidSettingVal('tWeight', 'wWeight'), 'g', '> 0', 'Peso objetivo de corte en taza'],
         ['Extraccion_BBW', 'Offset Goteo BBW', 'bbwOff', getPidSettingVal('bbwOff'), 'g', '>= 0', 'Compensacion base por goteo residual al cortar bomba'],
-        ['Extraccion_BBW', 'Molienda DF54 Actual', 'grind', getPidSettingVal('grind', 'wGrind'), 'puntos', '0.0-9.0', 'Ajuste actual del molino DF54']
+        ['Extraccion_BBW', 'Molienda DF54 Actual', 'grind', getPidSettingVal('grind', 'wGrind'), 'puntos', '0.0-9.0', 'Ajuste actual del molino DF54'],
+
+        ['Control_Presion', 'Limite Maximo Presion (OPV)', 'pLim', getPidSettingVal('pLim'), 'bar', '3.0-15.0', 'Tope maximo permitido al DimmerLink'],
+        ['Control_Presion', 'Perfil 3 Etapas Activo', 'pProf', getPidSettingVal('pProf'), '-', '0=Fija / 1=3 Etapas', 'Modo de control digital de presion'],
+        ['Control_Presion', 'Presion Fija / Manual', 'pMan', getPidSettingVal('pMan'), 'bar', '0-pLim', 'Objetivo en modo manual'],
+        ['Control_Presion', 'Etapa 1 Presion Inicial', 'pStg1', getPidSettingVal('pStg1'), 'bar', '0-pLim', 'Presion inicial por tiempo'],
+        ['Control_Presion', 'Etapa 1 Duracion', 'tStg1', getPidSettingVal('tStg1'), 's', '0-30', 'Segundo de cambio hacia Etapa 2'],
+        ['Control_Presion', 'Etapa 2 Presion Principal', 'pStg2', getPidSettingVal('pStg2'), 'bar', '0.5-pLim', 'Presion de extraccion principal'],
+        ['Control_Presion', 'Etapa 3 Presion Final', 'pStg3', getPidSettingVal('pStg3'), 'bar', '0-pLim', 'Presion en los ultimos gramos'],
+        ['Control_Presion', 'Etapa 3 Ultimos Gramos', 'pTailG', getPidSettingVal('pTailG'), 'g', '0-40', 'Ventana final en gramos antes de la meta']
       ];
 
       if (Array.isArray(globalHistory) && globalHistory.length > 0) {
@@ -2945,8 +3622,14 @@
           drawSeries(stats.temps, '#e67e22', 2.5, (v) => pad.top + plotH - ((v - minT) / rangeT) * plotH);
         }
 
-        // 3. Trazar Presión
+        // 3. Trazar Presión (real + curva objetivo DimmerLink si existe)
         if (reportLayers.pres) {
+          if (Array.isArray(log.targetPres) && log.targetPres.length >= stats.n && log.targetPres.some((v) => v > 0)) {
+            hCtx.save();
+            hCtx.setLineDash([5, 4]);
+            drawSeries(log.targetPres, 'rgba(125, 211, 252, 0.75)', 1.8, (v) => pad.top + plotH - (v / 15) * plotH);
+            hCtx.restore();
+          }
           drawSeries(stats.press, '#3498db', 2.5, (v) => pad.top + plotH - (v / 15) * plotH);
         }
 
@@ -3131,6 +3814,9 @@
       const phaseBadge = document.getElementById('chartPhaseBadge');
       const keepBtn = document.getElementById('btnKeepChartOpen');
       const csvBtn = document.getElementById('btnDownloadCsv');
+      const livePresBar = document.getElementById('chartLivePresBar');
+
+      if (livePresBar) livePresBar.hidden = (mode !== 'live');
 
       if (mode === 'live') {
         if (phaseBadge) {
@@ -3229,11 +3915,11 @@
           : `${stats.minTVal.toFixed(1)}–${stats.maxTVal.toFixed(1)}°C`;
 
         document.getElementById('statMaxP').innerText = `${curPres.toFixed(1)} bar`;
-        let presHint = `Pico: ${stats.peakPVal.toFixed(1)} bar`;
-        if (liveStatus.freno == 1) presHint = `Freno activo · Pico ${stats.peakPVal.toFixed(1)}b`;
-        else if (curPres >= 8.5 && curPres <= 9.5) presHint = `✔ IDEAL (8.5–9.5b)`;
-        else if (curPres > 9.5) presHint = `▼ BAJAR (>9.5b) · Pico ${stats.peakPVal.toFixed(1)}b`;
-        else if (contactSec > 0) presHint = `▲ SUBIR (<8.5b) · Pico ${stats.peakPVal.toFixed(1)}b`;
+        const tgtP = Number(liveStatus.pTarget !== undefined ? liveStatus.pTarget : pressureCfg.pTarget || 9.0);
+        const dimPct = Number(liveStatus.dimmer !== undefined ? liveStatus.dimmer : 0);
+        let presHint = `Meta: ${tgtP.toFixed(1)}b · Dimmer ${dimPct}% · Pico ${stats.peakPVal.toFixed(1)}b`;
+        if (liveStatus.freno == 1) presHint = `Freno (${tgtP.toFixed(1)}b) · Dimmer ${dimPct}%`;
+        else if (liveStatus.pOverride == 1) presHint = `Manual Vivo (${tgtP.toFixed(1)}b) · Dimmer ${dimPct}%`;
         document.getElementById('statPresSub').innerText = presHint;
       } else {
         document.getElementById('statMaxW').innerText = stats.maxW > 0 ? `${stats.maxW.toFixed(1)} g` : '-- g';
@@ -3309,40 +3995,35 @@
     }
 
     function obtenerLiveHint(d, shot) {
-      const pumpElapsed = shot ? ((performance.now() - shot.startedAt) / 1000) : 0;
-      let phase = 'EXTRACCIÓN';
-      if (d.freno == 1) phase = 'FRENO ACTIVO';
-      else if (d.extMode == 1) {
-        const pre = Number(d.pre || 0);
-        const pausa = Number(d.pausa || 0);
-        if (pumpElapsed <= pre) phase = 'PRE-INFUSIÓN';
-        else if (pumpElapsed <= pre + pausa) phase = 'PAUSA BLOOM';
-        else phase = 'BREW BY WEIGHT';
-      } else {
-        phase = 'FLOW PROFILING';
-      }
+      const pStage = Number(d.pStage || 0);
+      const pTarget = Number(d.pTarget !== undefined ? d.pTarget : 9.0);
+      const dimPct = Number(d.dimmer || 0);
+      const tailG = Number(d.pTailG || 10.0);
+      let phase = (d.extMode == 1) ? 'BREW BY WEIGHT' : 'FLOW PROFILING';
+      if (d.freno == 1 || pStage === 5) phase = 'FRENO ACTIVO';
+      else if (d.pOverride == 1 || pStage === 4) phase = (d.pProf == 1) ? 'MANUAL EN VIVO' : 'PRESIÓN FIJA';
+      else if (pStage === 1) phase = 'ETAPA 1 · PRE-INFUSIÓN';
+      else if (pStage === 2) phase = 'ETAPA 2 · PRINCIPAL';
+      else if (pStage === 3) phase = `ETAPA 3 · ÚLTIMOS ${tailG.toFixed(0)}g`;
 
       const pres = Number(d.presion || 0);
       const peso = Number(d.peso || 0);
-      const tWeight = Number(d.tWeight || 0);
+      const tWeight = Number(d.effWeight !== undefined ? d.effWeight : d.tWeight || 0);
       const expTime = Number(d.expTime || 30);
 
-      let presMsg = `Presión actual: ${pres.toFixed(1)} bar`;
-      if (d.freno == 1) presMsg = `Freno térmico activo (${pres.toFixed(1)} bar)`;
-      else if (pres >= 8.5 && pres <= 9.5) presMsg = `Presión ideal: ${pres.toFixed(1)} bar (zona 9 bar)`;
-      else if (pres > 9.5) presMsg = `Presión alta (${pres.toFixed(1)} bar) — bajar flujo si es manual`;
-      else if (shot && shot.sawSmartTimer) presMsg = `Subiendo presión (${pres.toFixed(1)} bar)`;
+      let presMsg = `DimmerLink: ${pres.toFixed(1)} / Meta ${pTarget.toFixed(1)} bar (Bomba ${dimPct}% · Tope ${Number(d.pLim || 10.0).toFixed(1)}b)`;
+      if (d.freno == 1) presMsg = `Freno activo: ${pres.toFixed(1)} / Meta ${pTarget.toFixed(1)} bar (Dimmer ${dimPct}%)`;
 
       const goalMsg = (d.extMode == 1)
         ? `Objetivo BBW: ${peso.toFixed(1)} / ${tWeight.toFixed(1)}g en ~${expTime}s`
-        : `Modo Flow Profiling manual · Cronómetro: ${Number(d.tiempo || 0).toFixed(1)}s`;
+        : `Modo Flow Profiling digital · Cronómetro: ${Number(d.tiempo || 0).toFixed(1)}s`;
 
       return {
         phase,
         badge: `● EXTRAYENDO EN VIVO · ${phase}`,
         detail: `${Number(d.actual || 0).toFixed(1)}°C / Meta ${Math.round(d.objetivo || 0)}°C`,
         summary: presMsg,
-        adjustment: `${goalMsg} · Al terminar se mostrará el diagnóstico y se cerrará en 10s.`
+        adjustment: `${goalMsg} · Ajusta la presión con el deslizador superior o espera el diagnóstico al terminar.`
       };
     }
 
@@ -3541,7 +4222,9 @@
           kpe: d.kpe, kie: d.kie, kde: d.kde, blow: d.blow, pwrf: d.pwrf,
           kpt: d.kpt, kit: d.kit, kdt: d.kdt, pmin: d.pmin, pmax: d.pmax, pwrb: d.pwrb,
           kpv: d.kpv, kiv: d.kiv, kdv: d.kdv, von: d.von, voff: d.voff,
-          pre: d.pre, pausa: d.pausa, expTime: d.expTime, tWeight: d.tWeight, bbwOff: d.bbwOff, grind: d.grind
+          pre: d.pre, pausa: d.pausa, expTime: d.expTime, tWeight: d.tWeight, bbwOff: d.bbwOff, grind: d.grind,
+          pLim: d.pLim, pProf: d.pProf, pMan: d.pMan, pStg1: d.pStg1, tStg1: d.tStg1,
+          pStg2: d.pStg2, pStg3: d.pStg3, pTailG: d.pTailG
         };
         const pidSig = JSON.stringify(pidSnapshot);
         if (pidSig !== lastPidCacheSig) {
@@ -3552,36 +4235,96 @@
         document.getElementById('valTemp').innerHTML = d.actual.toFixed(1) + '<span class="unit">°C</span>';
         let currentPres = d.presion || 0;
 
-        // ASISTENTE VISUAL WEB (Flechas dinámicas)
+        if (d.pLim !== undefined) {
+          pressureCfg.pLim = Number(d.pLim);
+          pressureCfg.pProf = (d.pProf == 1);
+          pressureCfg.pMan = Number(d.pMan ?? pressureCfg.pMan);
+          pressureCfg.pStg1 = Number(d.pStg1 ?? pressureCfg.pStg1);
+          pressureCfg.tStg1 = Number(d.tStg1 ?? pressureCfg.tStg1);
+          pressureCfg.pStg2 = Number(d.pStg2 ?? pressureCfg.pStg2);
+          pressureCfg.pStg3 = Number(d.pStg3 ?? pressureCfg.pStg3);
+          pressureCfg.pTailG = Number(d.pTailG ?? pressureCfg.pTailG);
+          pressureCfg.pTarget = Number(d.pTarget ?? pressureCfg.pTarget);
+          pressureCfg.pStage = Number(d.pStage || 0);
+          pressureCfg.pOverride = (d.pOverride == 1);
+          pressureCfg.dimmer = Number(d.dimmer || 0);
+        }
+
+        const stageLabels = {
+          1: 'E1 PRE-INF',
+          2: 'E2 PRINCIPAL',
+          3: `E3 -${Number(pressureCfg.pTailG).toFixed(0)}g`,
+          4: pressureCfg.pProf ? 'MANUAL VIVO' : 'FIJA',
+          5: 'FRENO'
+        };
+        const stageTag = stageLabels[pressureCfg.pStage] || '';
+
+        // Telemetría digital de presión (DimmerLink)
         let presStr = currentPres.toFixed(1) + '<span class="unit">bar</span>';
-        if (d.bomba == 1 && d.freno == 0) {
-          if (currentPres < 8.5) presStr = '<span style="color:#f1c40f; font-size:18px; margin-right:10px; text-shadow: 0 0 8px #f1c40f;">▲ SUBIR</span>' + presStr;
-          else if (currentPres > 9.5) presStr = '<span style="color:#e74c3c; font-size:18px; margin-right:10px; text-shadow: 0 0 8px #e74c3c;">▼ BAJAR</span>' + presStr;
-          else presStr = '<span style="color:#2ecc71; font-size:18px; margin-right:10px; text-shadow: 0 0 8px #2ecc71;">✔ IDEAL</span>' + presStr;
+        if (d.bomba == 1 && d.vapor != 1) {
+          const badgeColor = d.freno == 1 ? '#e74c3c' : (pressureCfg.pStage === 3 ? '#f59e0b' : (pressureCfg.pStage === 1 ? '#38bdf8' : '#2ecc71'));
+          presStr = `<span style="color:${badgeColor}; font-size:13px; margin-right:8px;">${stageTag} → ${pressureCfg.pTarget.toFixed(1)}b (${pressureCfg.dimmer}%)</span>` + presStr;
         }
         document.getElementById('valPres').innerHTML = presStr;
 
         state.target = Math.round(d.objetivo);
         document.getElementById('valMeta').innerText = state.target;
-        // NUEVO: Inyectar aviso de freno activado o asistente de presión en el panel lateral
         if (d.freno == 1) {
-          document.getElementById('valTime').innerHTML = '<span style="font-size:16px; color: #e74c3c;">FRENO ACTIVO</span><br>' + d.tiempo.toFixed(1) + '<span class="unit">s</span>';
+          document.getElementById('valTime').innerHTML = `<span style="font-size:14px; color: #e74c3c;">FRENO → ${pressureCfg.pTarget.toFixed(1)}b</span><br>` + d.tiempo.toFixed(1) + '<span class="unit">s</span>';
           document.getElementById('valTime').classList.add('freno-activo');
-        } else if (d.bomba == 1) {
-          // Asistente de 9 bares durante la extracción (8.5 a 9.5)
-          if (currentPres < 8.5) {
-            document.getElementById('valTime').innerHTML = '<span style="font-size:16px; color: #f1c40f;">^^^ SUBIR</span><br>' + d.tiempo.toFixed(1) + '<span class="unit">s</span>';
-          } else if (currentPres > 9.5) {
-            document.getElementById('valTime').innerHTML = '<span style="font-size:16px; color: #e74c3c;">vvv BAJAR</span><br>' + d.tiempo.toFixed(1) + '<span class="unit">s</span>';
-          } else {
-            document.getElementById('valTime').innerHTML = '<span style="font-size:16px; color: #2ecc71;">=== OPTIMO ===</span><br>' + d.tiempo.toFixed(1) + '<span class="unit">s</span>';
-          }
+        } else if (d.bomba == 1 && d.vapor != 1) {
+          document.getElementById('valTime').innerHTML = `<span style="font-size:13px; color: #38bdf8;">${stageTag || 'DIMMER'} · ${pressureCfg.dimmer}%</span><br>` + d.tiempo.toFixed(1) + '<span class="unit">s</span>';
           document.getElementById('valTime').classList.remove('freno-activo');
         } else {
-          // Vista en reposo
           document.getElementById('valTime').innerHTML = d.tiempo.toFixed(1) + '<span class="unit">s</span>';
           document.getElementById('valTime').classList.remove('freno-activo');
         }
+
+        // Actualizar tarjeta rápida de presión y barra de control en vivo
+        const dimBadge = document.getElementById('valDimmerBadge');
+        if (dimBadge) dimBadge.innerText = `Tope: ${pressureCfg.pLim.toFixed(1)}b · ${pressureCfg.dimmer}%`;
+        const qSum = document.getElementById('quickPresSummary');
+        if (qSum) {
+          qSum.innerText = pressureCfg.pProf
+            ? `E1: ${pressureCfg.pStg1.toFixed(1)}b (${pressureCfg.tStg1.toFixed(1)}s) → E2: ${pressureCfg.pStg2.toFixed(1)}b → E3: ${pressureCfg.pStg3.toFixed(1)}b (-${pressureCfg.pTailG.toFixed(0)}g)`
+            : `Presión Fija Manual: ${pressureCfg.pMan.toFixed(1)} bar (Tope ${pressureCfg.pLim.toFixed(1)}b)`;
+        }
+        const btnQAuto = document.getElementById('btnQuickPresAuto');
+        const btnLAuto = document.getElementById('btnLiveChartAuto');
+        const showAutoBtn = (d.bomba == 1 && d.vapor != 1 && pressureCfg.pOverride && pressureCfg.pProf);
+        if (btnQAuto) btnQAuto.hidden = !showAutoBtn;
+        if (btnLAuto) btnLAuto.hidden = !showAutoBtn;
+
+        const qLbl = document.getElementById('quickPresLabel');
+        if (qLbl) qLbl.innerText = (d.bomba == 1 && d.vapor != 1) ? (stageTag || 'Meta en Vivo') : (pressureCfg.pProf ? 'Manual / Vivo' : 'Presión Fija');
+
+        const lInfo = document.getElementById('liveChartDimmerInfo');
+        if (lInfo) lInfo.innerText = `${stageTag || 'PERFIL'} · Dimmer: ${pressureCfg.dimmer}% · Tope: ${pressureCfg.pLim.toFixed(1)}b`;
+
+        if (Date.now() >= lockPresSliderUntil) {
+          const swQP = document.getElementById('swQuickPresProf');
+          if (swQP && document.activeElement !== swQP) swQP.checked = pressureCfg.pProf;
+
+          const activeBar = (d.bomba == 1 && d.vapor != 1) ? pressureCfg.pTarget : pressureCfg.pMan;
+          const qs = document.getElementById('quickPresSlider');
+          if (qs && document.activeElement !== qs) {
+            qs.max = pressureCfg.pLim.toFixed(1);
+            qs.value = activeBar.toFixed(1);
+            syncPresSlider(qs);
+          }
+          const qv = document.getElementById('valQuickPresBar');
+          if (qv) qv.innerText = `${activeBar.toFixed(1)} bar`;
+
+          const ls = document.getElementById('liveChartPresSlider');
+          if (ls && document.activeElement !== ls) {
+            ls.max = pressureCfg.pLim.toFixed(1);
+            ls.value = pressureCfg.pTarget.toFixed(1);
+            syncPresSlider(ls);
+          }
+          const lv = document.getElementById('liveChartPresVal');
+          if (lv) lv.innerText = `${pressureCfg.pTarget.toFixed(1)} bar`;
+        }
+        actualizarResumenPresionBbw();
 
         // Sincronizar dosis enviada directamente por M2M desde la IKAPE hacia la Oster (.68) si el navegador estaba cerrado
         if (d.dose !== undefined && Number(d.dose) >= 5.0 && Math.abs(Number(d.dose) - ultimaDosisPesada) >= 0.09 && !ikapeOnline) {
@@ -3678,6 +4421,7 @@
               } : null,
               temp: [Number(d.actual)],
               pres: [currentPres],
+              targetPres: [Number(d.pTarget !== undefined ? d.pTarget : pressureCfg.pTarget || 0)],
               weight: [currentPeso]
             };
 
@@ -3723,10 +4467,13 @@
             if (nowMs - liveExtraction.lastSampleAt >= 500) {
               liveExtraction.temp.push(Number(d.actual));
               liveExtraction.pres.push(currentPres);
+              if (!Array.isArray(liveExtraction.targetPres)) liveExtraction.targetPres = [];
+              liveExtraction.targetPres.push(Number(d.pTarget !== undefined ? d.pTarget : pressureCfg.pTarget || 0));
               liveExtraction.weight.push(currentPeso);
               if (liveExtraction.temp.length > 128) {
                 liveExtraction.temp.shift();
                 liveExtraction.pres.shift();
+                liveExtraction.targetPres.shift();
                 liveExtraction.weight.shift();
               }
               liveExtraction.lastSampleAt = nowMs;
@@ -3772,10 +4519,13 @@
               if (nowMs - liveExtraction.lastSampleAt >= 150) {
                 liveExtraction.temp.push(Number(d.actual));
                 liveExtraction.pres.push(currentPres);
+                if (!Array.isArray(liveExtraction.targetPres)) liveExtraction.targetPres = [];
+                liveExtraction.targetPres.push(Number(d.pTarget !== undefined ? d.pTarget : pressureCfg.pTarget || 0));
                 liveExtraction.weight.push(currentPeso);
                 if (liveExtraction.temp.length > 128) {
                   liveExtraction.temp.shift();
                   liveExtraction.pres.shift();
+                  liveExtraction.targetPres.shift();
                   liveExtraction.weight.shift();
                 }
               }
