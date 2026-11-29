@@ -1187,6 +1187,60 @@
     .chart-live-pres-bar[hidden] {
       display: none;
     }
+
+    .cal-live-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 8px;
+    }
+
+    .cal-live-cell {
+      background: #11151d;
+      border: 1px solid #2b3545;
+      border-radius: 6px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    .cal-live-cell b {
+      font-size: 14px;
+      color: #f8fafc;
+    }
+
+    .cal-actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .cal-btn-live {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-weight: bold;
+      cursor: pointer;
+      border: 1px solid #38bdf8;
+      background: #142233;
+      color: #7dd3fc;
+      flex: 1 1 200px;
+    }
+
+    .cal-btn-live[aria-pressed="true"] {
+      border-color: #ef4444;
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+    }
+
+    .cal-btn-live:focus-visible,
+    .ikape-mini-btn:focus-visible {
+      outline: 2px solid #38bdf8;
+      outline-offset: 2px;
+    }
   </style>
 </head>
 
@@ -1387,11 +1441,12 @@
           </div>
           <button type="button" id="btnQuickPresAuto" class="ikape-mini-btn" hidden style="border-color:#f59e0b; color:#fde68a; padding:3px 7px; font-size:10px;" onclick="volverPerfilAutomatico()">↺ Auto</button>
         </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:6px; padding-top:6px; border-top:1px dashed #2b3545; font-size:10px; color:#94a3b8;">
-          <span>Mín. Bomba (arranque): <b id="valQuickDimMin" style="color:#fbbf24;">55%</b></span>
-          <div style="display:flex; gap:4px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:6px; padding-top:6px; border-top:1px dashed #2b3545; font-size:10px; color:#94a3b8; flex-wrap:wrap;">
+          <span>Punto 0 bar: <b id="valQuickDimMin" style="color:#fbbf24;">55%</b></span>
+          <div style="display:flex; gap:4px; align-items:center;">
             <button type="button" class="ikape-mini-btn" style="padding:2px 7px; font-size:10px;" onclick="ajustarDimmerMinDelta(-2)">-2%</button>
             <button type="button" class="ikape-mini-btn" style="padding:2px 7px; font-size:10px;" onclick="ajustarDimmerMinDelta(2)">+2%</button>
+            <button type="button" class="ikape-mini-btn" style="padding:2px 7px; font-size:10px; border-color:#38bdf8; color:#7dd3fc;" onclick="abrirCalibracionCeroBar()">🎯 Calibrar</button>
           </div>
         </div>
       </div>
@@ -1771,10 +1826,10 @@
               <span id="pfLimHelp" style="font-size:10px; color:#94a3b8;">Tope OPV digital (3.0–15.0 bar). Ninguna etapa ni ajuste en vivo podrá superarlo.</span>
             </div>
             <div class="vault-field">
-              <label for="pfDimMin">Mínimo del Dimmer (%)</label>
-              <input type="number" id="pfDimMin" name="dMin" min="15" max="85" step="1" value="55" required aria-describedby="pfDimMinHelp">
-              <input type="range" id="pfDimMinSlider" class="pres-slider" min="15" max="85" step="1" value="55" aria-label="Deslizador potencia mínima dimmer">
-              <span id="pfDimMinHelp" style="font-size:10px; color:#94a3b8;">Potencia mínima donde la bomba empieza a extraer agua (ej. 50–65%).</span>
+              <label for="pfDimMin">Mínimo del Dimmer (% · Punto 0 bar)</label>
+              <input type="number" id="pfDimMin" name="dMin" min="5" max="90" step="1" value="55" required aria-describedby="pfDimMinHelp">
+              <input type="range" id="pfDimMinSlider" class="pres-slider" min="5" max="90" step="1" value="55" aria-label="Deslizador potencia mínima dimmer">
+              <span id="pfDimMinHelp" style="font-size:10px; color:#94a3b8;">Potencia mínima (5–90%) donde la bomba recién empieza a mover agua a 0 bar.</span>
             </div>
             <div class="vault-field">
               <label for="pfMan">Presión Fija / Manual (bar)</label>
@@ -1787,6 +1842,60 @@
                 <label for="pfProf" style="font-size:12px; color:#f8fafc;">Activar Perfil Automático de 3 Etapas</label>
               </div>
             </div>
+          </div>
+        </fieldset>
+
+        <fieldset id="pfCalibFieldset" style="border:1px solid #2b4c65; border-radius:8px; padding:10px 12px; margin:0; display:flex; flex-direction:column; gap:10px; background:#121821;">
+          <legend style="color:#38bdf8; font-weight:bold; font-size:12px; padding:0 6px;">🎯 CALIBRACIÓN DE 0 BAR (SENSOR Y DIMMER AC)</legend>
+          <div style="font-size:11px; color:#cbd5e1; line-height:1.4;">
+            El transductor marca ~0.50 V en 0 bar (no 0 V) y el DimmerLink 220V AC necesita saber en qué % empieza a fluir agua sin presión.
+          </div>
+          <div class="cal-live-grid">
+            <div class="cal-live-cell">
+              <span>Voltaje Sensor</span>
+              <b id="calLiveVolts" style="color:#38bdf8;">0.500 V</b>
+              <span>Cero: <span id="calSavedZeroV">0.500 V</span></span>
+            </div>
+            <div class="cal-live-cell">
+              <span>Presión Actual</span>
+              <b id="calLiveBar" style="color:#10b981;">0.0 bar</b>
+              <span>Lectura tras tara</span>
+            </div>
+            <div class="cal-live-cell">
+              <span>Salida Dimmer</span>
+              <b id="calLiveDimOut" style="color:#fbbf24;">0% (~0 V)</b>
+              <span>Estado prueba vivo</span>
+            </div>
+            <div class="cal-live-cell">
+              <span>Caudal Balanza</span>
+              <b id="calLiveFlow">0.0 g/s</b>
+              <span>Flujo en taza</span>
+            </div>
+          </div>
+
+          <div class="cal-actions-row">
+            <button type="button" id="btnCalZeroSensor" class="ikape-mini-btn" style="border-color:#10b981; color:#6ee7b7; padding:8px 12px; min-height:40px; flex:1 1 220px;" onclick="tararCeroSensorPresion()">1️⃣ Tarar Sensor a 0.0 bar (en reposo)</button>
+            <button type="button" id="btnCalResetSensor" class="ikape-mini-btn" style="padding:8px 10px; min-height:40px;" onclick="restaurarCeroSensorFabrica()">↺ 0.50 V fábrica</button>
+          </div>
+
+          <div class="vault-field">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <label for="calDimmerSlider">Potencia de prueba del Dimmer (% / ~V AC en 220V)</label>
+              <span id="calDimmerTargetLabel" style="color:#fbbf24; font-weight:bold; font-size:12px;">55% (~170 V AC)</span>
+            </div>
+            <div class="pres-slider-row">
+              <button type="button" class="ikape-mini-btn" style="padding:6px 9px;" onclick="ajustarSliderCalibracion(-5)">-5%</button>
+              <button type="button" class="ikape-mini-btn" style="padding:6px 9px;" onclick="ajustarSliderCalibracion(-1)">-1%</button>
+              <input type="range" id="calDimmerSlider" name="calPct" class="pres-slider" min="0" max="90" step="1" value="55" aria-describedby="calDimmerHelp">
+              <button type="button" class="ikape-mini-btn" style="padding:6px 9px;" onclick="ajustarSliderCalibracion(1)">+1%</button>
+              <button type="button" class="ikape-mini-btn" style="padding:6px 9px;" onclick="ajustarSliderCalibracion(5)">+5%</button>
+            </div>
+            <span id="calDimmerHelp" style="font-size:10px; color:#94a3b8;">Sin portafiltro, enciende la prueba y sube el % hasta que salga un hilo continuo de agua a 0.0 bar; luego pulsa Guardar Punto 0 Bar.</span>
+          </div>
+
+          <div class="cal-actions-row">
+            <button type="button" id="btnCalTogglePump" class="cal-btn-live" aria-pressed="false" onclick="alternarPruebaCalibracionDimmer()">▶ Probar Bomba en Vivo</button>
+            <button type="button" id="btnCalSaveZeroDimmer" class="ikape-mini-btn" style="border-color:#f59e0b; color:#fde68a; padding:8px 14px; min-height:44px; flex:1 1 220px;" onclick="guardarPuntoCeroDimmer()">2️⃣ Guardar este % como 0 Bar del Dimmer</button>
           </div>
         </fieldset>
 
@@ -2229,10 +2338,24 @@
       pTarget: 9.0,
       pStage: 0,
       pOverride: false,
-      dimmer: 0
+      dimmer: 0,
+      pZeroV: 0.500,
+      vSens: 0.500,
+      calAct: false,
+      calPct: 55
     };
     let lockPresSliderUntil = 0;
     let presSendTimer = null;
+    let lockCalSliderUntil = 0;
+    let calSendTimer = null;
+    let calPingTimer = null;
+
+    function calcularVoltajeAcFase(pct) {
+      const p = Math.max(0, Math.min(1, Number(pct || 0) / 100));
+      if (p <= 0) return 0;
+      if (p >= 1) return 220;
+      return Math.round(220 * Math.sqrt(Math.max(0, p - Math.sin(2 * Math.PI * p) / (2 * Math.PI))));
+    }
 
     function syncPresSlider(slider, unitSuffix = ' bar') {
       if (!slider) return;
@@ -2241,7 +2364,15 @@
       slider.style.setProperty('--attr-min', minV);
       slider.style.setProperty('--attr-max', maxV);
       slider.style.setProperty('--control-value', slider.value);
-      const disp = unitSuffix === '%' ? `${Math.round(Number(slider.value))}%` : `${Number(slider.value).toFixed(1)}${unitSuffix}`;
+      let disp = '';
+      if (unitSuffix === '%') {
+        const pct = Math.round(Number(slider.value));
+        disp = slider.id === 'calDimmerSlider'
+          ? `${pct}% (~${calcularVoltajeAcFase(pct)} V AC)`
+          : `${pct}%`;
+      } else {
+        disp = `${Number(slider.value).toFixed(1)}${unitSuffix}`;
+      }
       slider.setAttribute('aria-valuetext', disp);
     }
 
@@ -2290,12 +2421,193 @@
 
     function ajustarDimmerMinDelta(delta) {
       lockPresSliderUntil = Date.now() + 2000;
-      const nextMin = Math.max(15, Math.min(85, Math.round(Number(pressureCfg.dMin || 55) + delta)));
+      const nextMin = Math.max(5, Math.min(90, Math.round(Number(pressureCfg.dMin || 55) + delta)));
       pressureCfg.dMin = nextMin;
       const el = document.getElementById('valQuickDimMin');
       if (el) el.innerText = `${nextMin}%`;
       fetch(`http://192.168.1.68/setSettings?dMin=${nextMin}`)
-        .then(() => mostrarToast(`Mínimo Dimmer ajustado a ${nextMin}% ✔`, '#38bdf8', 2000))
+        .then(() => mostrarToast(`Punto 0 bar del Dimmer ajustado a ${nextMin}% ✔`, '#38bdf8', 2000))
+        .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
+    }
+
+    function detenerPingCalibracion() {
+      if (calPingTimer) {
+        clearInterval(calPingTimer);
+        calPingTimer = null;
+      }
+    }
+
+    function iniciarPingCalibracion() {
+      detenerPingCalibracion();
+      calPingTimer = setInterval(() => {
+        const dlg = document.getElementById('pressureDialog');
+        if (!pressureCfg.calAct || !dlg || !dlg.open) {
+          detenerPingCalibracion();
+          return;
+        }
+        fetch('http://192.168.1.68/calibrateDimmer?action=ping').catch(() => {});
+      }, 10000);
+    }
+
+    function actualizarUiCalibracionCeroBar() {
+      const calSld = document.getElementById('calDimmerSlider');
+      const targetPct = calSld ? Math.round(Number(calSld.value || pressureCfg.calPct || 55)) : Math.round(Number(pressureCfg.calPct || 55));
+      const vSensEl = document.getElementById('calLiveVolts');
+      const pZeroEl = document.getElementById('calSavedZeroV');
+      const barEl = document.getElementById('calLiveBar');
+      const dimEl = document.getElementById('calLiveDimOut');
+      const flowEl = document.getElementById('calLiveFlow');
+      const lblEl = document.getElementById('calDimmerTargetLabel');
+      const btnToggle = document.getElementById('btnCalTogglePump');
+
+      if (vSensEl) vSensEl.innerText = `${Number(pressureCfg.vSens ?? 0.5).toFixed(3)} V`;
+      if (pZeroEl) pZeroEl.innerText = `${Number(pressureCfg.pZeroV ?? 0.5).toFixed(3)} V`;
+      if (barEl && lastStatusData) barEl.innerText = `${Number(lastStatusData.presion || 0).toFixed(1)} bar`;
+      const outPct = Number(pressureCfg.dimmer || 0);
+      if (dimEl) dimEl.innerText = `${outPct}% (~${calcularVoltajeAcFase(outPct)} V)`;
+      if (flowEl && lastStatusData) flowEl.innerText = `${Number(lastStatusData.flow || 0).toFixed(1)} g/s`;
+      if (lblEl) lblEl.innerText = `${targetPct}% (~${calcularVoltajeAcFase(targetPct)} V AC)`;
+      if (btnToggle) {
+        const active = Boolean(pressureCfg.calAct);
+        btnToggle.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btnToggle.innerText = active
+          ? `⏹ Detener Prueba (${targetPct}%)`
+          : `▶ Probar Bomba en Vivo (${targetPct}%)`;
+      }
+    }
+
+    function abrirCalibracionCeroBar() {
+      abrirModalPresion();
+      const sld = document.getElementById('calDimmerSlider');
+      const fs = document.getElementById('pfCalibFieldset');
+      fs?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      sld?.focus();
+    }
+
+    function aplicarPorcentajeCalibracion(pct, immediate = false) {
+      const clamped = Math.max(0, Math.min(90, Math.round(Number(pct || 0))));
+      lockCalSliderUntil = Date.now() + 1800;
+      pressureCfg.calPct = clamped;
+      const calSld = document.getElementById('calDimmerSlider');
+      if (calSld) {
+        calSld.value = clamped;
+        syncPresSlider(calSld, '%');
+      }
+      actualizarUiCalibracionCeroBar();
+
+      if (pressureCfg.calAct) {
+        const send = () => {
+          fetch(`http://192.168.1.68/calibrateDimmer?action=set&pct=${clamped}`).catch(() => {});
+        };
+        if (calSendTimer) clearTimeout(calSendTimer);
+        if (immediate) send();
+        else calSendTimer = setTimeout(send, 60);
+      }
+    }
+
+    function ajustarSliderCalibracion(delta) {
+      const calSld = document.getElementById('calDimmerSlider');
+      const cur = calSld ? Number(calSld.value) : Number(pressureCfg.calPct || 55);
+      aplicarPorcentajeCalibracion(cur + delta, true);
+    }
+
+    function alternarPruebaCalibracionDimmer() {
+      const calSld = document.getElementById('calDimmerSlider');
+      const pct = calSld ? Math.max(0, Math.min(90, Math.round(Number(calSld.value)))) : Math.round(Number(pressureCfg.calPct || 55));
+      lockCalSliderUntil = Date.now() + 2000;
+      if (pressureCfg.calAct) {
+        detenerPingCalibracion();
+        pressureCfg.calAct = false;
+        actualizarUiCalibracionCeroBar();
+        fetch('http://192.168.1.68/calibrateDimmer?action=stop')
+          .then(r => r.json())
+          .then(res => {
+            pressureCfg.calAct = (res.calAct == 1);
+            actualizarUiCalibracionCeroBar();
+            mostrarToast('Prueba de Dimmer detenida', '#38bdf8', 1800);
+          })
+          .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
+      } else {
+        fetch(`http://192.168.1.68/calibrateDimmer?action=start&pct=${pct}`)
+          .then(async r => {
+            const res = await r.json().catch(() => ({ ok: 0 }));
+            if (!r.ok || res.ok !== 1) {
+              mostrarToast('No se puede probar: bomba ocupada, vapor activo o tanque bajo', '#e67e22', 3000);
+              return;
+            }
+            pressureCfg.calAct = true;
+            pressureCfg.calPct = Number(res.calPct ?? pct);
+            iniciarPingCalibracion();
+            actualizarUiCalibracionCeroBar();
+            mostrarToast(`Prueba Dimmer activa al ${pressureCfg.calPct}% ✔`, '#10b981', 2200);
+          })
+          .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
+      }
+    }
+
+    function guardarPuntoCeroDimmer() {
+      const calSld = document.getElementById('calDimmerSlider');
+      const rawPct = calSld ? Math.round(Number(calSld.value)) : Math.round(Number(pressureCfg.calPct || 55));
+      const pct = Math.max(5, Math.min(90, rawPct));
+      lockPresSliderUntil = Date.now() + 2500;
+      lockCalSliderUntil = Date.now() + 2500;
+      detenerPingCalibracion();
+      fetch(`http://192.168.1.68/calibrateDimmer?action=saveZeroDimmer&pct=${pct}`)
+        .then(r => r.json())
+        .then(res => {
+          const saved = Number(res.dMin ?? pct);
+          pressureCfg.dMin = saved;
+          pressureCfg.calAct = false;
+          const dmNum = document.getElementById('pfDimMin');
+          const dmSld = document.getElementById('pfDimMinSlider');
+          if (dmNum) dmNum.value = saved;
+          if (dmSld) { dmSld.value = saved; syncPresSlider(dmSld, '%'); }
+          const qDimMinEl = document.getElementById('valQuickDimMin');
+          if (qDimMinEl) qDimMinEl.innerText = `${saved}%`;
+          if (typeof perfilesBbw !== 'undefined' && perfilesBbw[perfilActivo]) {
+            perfilesBbw[perfilActivo].dMin = saved;
+            localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
+          }
+          actualizarUiCalibracionCeroBar();
+          mostrarToast(`Punto 0 bar del Dimmer guardado en ${saved}% ✔`, '#10b981', 2800);
+        })
+        .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
+    }
+
+    function tararCeroSensorPresion() {
+      if (state.pmp) {
+        mostrarToast('Apaga la bomba antes de tarar el sensor a 0.0 bar', '#e67e22', 2600);
+        return;
+      }
+      detenerPingCalibracion();
+      fetch('http://192.168.1.68/calibrateDimmer?action=zeroSensor')
+        .then(async r => {
+          const res = await r.json().catch(() => ({ ok: 0 }));
+          if (!r.ok || res.ok !== 1) {
+            mostrarToast('Apaga la bomba antes de tarar el sensor', '#e67e22', 2500);
+            return;
+          }
+          pressureCfg.pZeroV = Number(res.pZeroV ?? 0.5);
+          pressureCfg.vSens = Number(res.vSens ?? pressureCfg.pZeroV);
+          pressureCfg.calAct = false;
+          actualizarUiCalibracionCeroBar();
+          if (pressureCfg.vSens < 0.12) {
+            mostrarToast(`Sensor tarado en ${pressureCfg.vSens.toFixed(3)} V ⚠️ Voltaje muy bajo, revisa cableado`, '#f59e0b', 4200);
+          } else {
+            mostrarToast(`Sensor tarado: 0.0 bar = ${pressureCfg.pZeroV.toFixed(3)} V ✔`, '#10b981', 3000);
+          }
+        })
+        .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
+    }
+
+    function restaurarCeroSensorFabrica() {
+      fetch('http://192.168.1.68/calibrateDimmer?action=resetSensor')
+        .then(r => r.json())
+        .then(res => {
+          pressureCfg.pZeroV = Number(res.pZeroV ?? 0.5);
+          actualizarUiCalibracionCeroBar();
+          mostrarToast('Cero del sensor restaurado a 0.500 V de fábrica ✔', '#38bdf8', 2500);
+        })
         .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
     }
 
@@ -2454,9 +2766,15 @@
       document.getElementById('pfLim').value = pressureCfg.pLim.toFixed(1);
       const dmNum = document.getElementById('pfDimMin');
       const dmSld = document.getElementById('pfDimMinSlider');
-      const dmVal = Math.round(Number(pressureCfg.dMin || 55));
+      const dmVal = Math.max(5, Math.min(90, Math.round(Number(pressureCfg.dMin || 55))));
       if (dmNum) dmNum.value = dmVal;
       if (dmSld) { dmSld.value = dmVal; syncPresSlider(dmSld, '%'); }
+      const calSld = document.getElementById('calDimmerSlider');
+      if (calSld) {
+        const initCal = pressureCfg.calAct ? Math.round(Number(pressureCfg.calPct || dmVal)) : dmVal;
+        calSld.value = Math.max(0, Math.min(90, initCal));
+        syncPresSlider(calSld, '%');
+      }
       document.getElementById('pfProf').checked = Boolean(pressureCfg.pProf);
       document.getElementById('pfMan').value = pressureCfg.pMan.toFixed(1);
       document.getElementById('pfStg1').value = pressureCfg.pStg1.toFixed(1);
@@ -2466,6 +2784,7 @@
       document.getElementById('pfTailG').value = pressureCfg.pTailG.toFixed(1);
       if (!dlg.open) dlg.showModal();
       sincronizarLimitesPresionModal();
+      actualizarUiCalibracionCeroBar();
     }
 
     function aplicarPresetPresion(s1, t1, s2, s3, tailG, pLim, isProf) {
@@ -2510,11 +2829,34 @@
         });
         dmNum.addEventListener('input', () => {
           if (dmNum.value !== '') {
-            dmSld.value = Math.max(15, Math.min(85, Math.round(Number(dmNum.value) || 55)));
+            dmSld.value = Math.max(5, Math.min(90, Math.round(Number(dmNum.value) || 55)));
             syncPresSlider(dmSld, '%');
           }
         });
       }
+
+      const calSld = document.getElementById('calDimmerSlider');
+      if (calSld) {
+        syncPresSlider(calSld, '%');
+        calSld.addEventListener('input', () => aplicarPorcentajeCalibracion(calSld.value, false));
+        calSld.addEventListener('change', () => aplicarPorcentajeCalibracion(calSld.value, true));
+      }
+
+      document.getElementById('pressureDialog')?.addEventListener('close', () => {
+        detenerPingCalibracion();
+        if (pressureCfg.calAct) {
+          pressureCfg.calAct = false;
+          fetch('http://192.168.1.68/calibrateDimmer?action=stop', { keepalive: true }).catch(() => {});
+        }
+      });
+
+      window.addEventListener('pagehide', () => {
+        if (pressureCfg.calAct) {
+          detenerPingCalibracion();
+          pressureCfg.calAct = false;
+          fetch('http://192.168.1.68/calibrateDimmer?action=stop', { keepalive: true }).catch(() => {});
+        }
+      });
 
       ['pfLim', 'pfTime1', 'pfTailG', 'pfProf'].forEach((id) => {
         document.getElementById(id)?.addEventListener('input', sincronizarLimitesPresionModal);
@@ -2547,7 +2889,7 @@
           lockPresSliderUntil = Date.now() + 2500;
           lockInputsUntil = Date.now() + 2500;
           const pLim = parseFloat(valNum('pfLim')) || 10.0;
-          const dMin = Math.max(15, Math.min(85, Math.round(parseFloat(valNum('pfDimMin')) || 55)));
+          const dMin = Math.max(5, Math.min(90, Math.round(parseFloat(valNum('pfDimMin')) || 55)));
           const pProf = document.getElementById('pfProf').checked;
           const pMan = parseFloat(valNum('pfMan')) || 9.0;
           const pStg1 = parseFloat(valNum('pfStg1')) || 3.5;
@@ -4300,6 +4642,20 @@
           pressureCfg.pStage = Number(d.pStage || 0);
           pressureCfg.pOverride = (d.pOverride == 1);
           pressureCfg.dimmer = Number(d.dimmer || 0);
+          if (d.pZeroV !== undefined) pressureCfg.pZeroV = Number(d.pZeroV);
+          if (d.vSens !== undefined) pressureCfg.vSens = Number(d.vSens);
+          if (d.calAct !== undefined) pressureCfg.calAct = (d.calAct == 1);
+          if (d.calPct !== undefined && Date.now() >= lockCalSliderUntil) pressureCfg.calPct = Number(d.calPct);
+        }
+
+        const pDlgOpen = document.getElementById('pressureDialog')?.open;
+        if (pDlgOpen) {
+          const calSld = document.getElementById('calDimmerSlider');
+          if (calSld && pressureCfg.calAct && Date.now() >= lockCalSliderUntil && document.activeElement !== calSld) {
+            calSld.value = Math.max(0, Math.min(90, Math.round(Number(pressureCfg.calPct || 0))));
+            syncPresSlider(calSld, '%');
+          }
+          actualizarUiCalibracionCeroBar();
         }
 
         const stageLabels = {
