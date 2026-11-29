@@ -1381,11 +1381,18 @@
           <input type="range" id="quickPresSlider" name="quickPres" class="pres-slider" min="0" max="10" step="0.1" value="9.0">
           <button type="button" class="ikape-mini-btn" style="padding:3px 8px;" onclick="ajustarPresionDelta(0.5)">+0.5</button>
         </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:2px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px;">
           <div id="quickPresSummary" style="font-size:10px; color:#94a3b8; line-height:1.3;">
             E1: 3.5b (5.0s) → E2: 9.0b → E3: 6.0b (-10g)
           </div>
           <button type="button" id="btnQuickPresAuto" class="ikape-mini-btn" hidden style="border-color:#f59e0b; color:#fde68a; padding:3px 7px; font-size:10px;" onclick="volverPerfilAutomatico()">↺ Auto</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:6px; padding-top:6px; border-top:1px dashed #2b3545; font-size:10px; color:#94a3b8;">
+          <span>Mín. Bomba (arranque): <b id="valQuickDimMin" style="color:#fbbf24;">55%</b></span>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="ikape-mini-btn" style="padding:2px 7px; font-size:10px;" onclick="ajustarDimmerMinDelta(-2)">-2%</button>
+            <button type="button" class="ikape-mini-btn" style="padding:2px 7px; font-size:10px;" onclick="ajustarDimmerMinDelta(2)">+2%</button>
+          </div>
         </div>
       </div>
 
@@ -1756,12 +1763,18 @@
 
       <form id="pressureProfileForm" aria-labelledby="pressureDialogTitle" style="display:flex; flex-direction:column; gap:12px;">
         <fieldset style="border:1px solid #334155; border-radius:8px; padding:10px 12px; margin:0; display:flex; flex-direction:column; gap:10px; background:#161920;">
-          <legend style="color:#7dd3fc; font-weight:bold; font-size:12px; padding:0 6px;">🛡️ LÍMITE MÁXIMO Y MODO DE OPERACIÓN</legend>
+          <legend style="color:#7dd3fc; font-weight:bold; font-size:12px; padding:0 6px;">🛡️ LÍMITE MÁXIMO, MÍNIMO DIMMER Y MODO</legend>
           <div class="vault-form-grid">
             <div class="vault-field">
               <label for="pfLim">Límite Máximo de Presión (bar)</label>
               <input type="number" id="pfLim" name="pLim" min="3.0" max="15.0" step="0.1" value="10.0" required aria-describedby="pfLimHelp">
               <span id="pfLimHelp" style="font-size:10px; color:#94a3b8;">Tope OPV digital (3.0–15.0 bar). Ninguna etapa ni ajuste en vivo podrá superarlo.</span>
+            </div>
+            <div class="vault-field">
+              <label for="pfDimMin">Mínimo del Dimmer (%)</label>
+              <input type="number" id="pfDimMin" name="dMin" min="15" max="85" step="1" value="55" required aria-describedby="pfDimMinHelp">
+              <input type="range" id="pfDimMinSlider" class="pres-slider" min="15" max="85" step="1" value="55" aria-label="Deslizador potencia mínima dimmer">
+              <span id="pfDimMinHelp" style="font-size:10px; color:#94a3b8;">Potencia mínima donde la bomba empieza a extraer agua (ej. 50–65%).</span>
             </div>
             <div class="vault-field">
               <label for="pfMan">Presión Fija / Manual (bar)</label>
@@ -2101,6 +2114,7 @@
       if (useRatioChk) useRatioChk.checked = (p.useRatio !== false);
       if (p.pLim !== undefined) {
         pressureCfg.pLim = Number(p.pLim);
+        if (p.dMin !== undefined) pressureCfg.dMin = Number(p.dMin);
         pressureCfg.pProf = (p.pProf !== false);
         pressureCfg.pMan = Number(p.pMan ?? 9.0);
         pressureCfg.pStg1 = Number(p.pStg1 ?? 3.5);
@@ -2150,6 +2164,7 @@
         useRatio: useRatioChecked,
         grind: valNum('wGrind'),
         pLim: pressureCfg.pLim,
+        dMin: pressureCfg.dMin,
         pProf: pressureCfg.pProf,
         pMan: pressureCfg.pMan,
         pStg1: pressureCfg.pStg1,
@@ -2166,7 +2181,7 @@
       ]);
       q += '&useRatio=' + (useRatioChecked ? '1' : '0');
       if (silencioso && perfilesBbw[perfilActivo].pLim !== undefined) {
-        q += `&pLim=${pressureCfg.pLim}&pProf=${pressureCfg.pProf ? 1 : 0}&pMan=${pressureCfg.pMan}` +
+        q += `&dMin=${pressureCfg.dMin}&pLim=${pressureCfg.pLim}&pProf=${pressureCfg.pProf ? 1 : 0}&pMan=${pressureCfg.pMan}` +
              `&pStg1=${pressureCfg.pStg1}&tStg1=${pressureCfg.tStg1}&pStg2=${pressureCfg.pStg2}` +
              `&pStg3=${pressureCfg.pStg3}&pTailG=${pressureCfg.pTailG}`;
       }
@@ -2202,6 +2217,7 @@
     // CONTROL DIGITAL DE PRESIÓN (DIMMERLINK)
     // ==========================================
     let pressureCfg = {
+      dMin: 55,
       pLim: 10.0,
       pProf: true,
       pMan: 9.0,
@@ -2225,7 +2241,8 @@
       slider.style.setProperty('--attr-min', minV);
       slider.style.setProperty('--attr-max', maxV);
       slider.style.setProperty('--control-value', slider.value);
-      slider.setAttribute('aria-valuetext', `${Number(slider.value).toFixed(1)}${unitSuffix}`);
+      const disp = unitSuffix === '%' ? `${Math.round(Number(slider.value))}%` : `${Number(slider.value).toFixed(1)}${unitSuffix}`;
+      slider.setAttribute('aria-valuetext', disp);
     }
 
     function actualizarResumenPresionBbw() {
@@ -2269,6 +2286,17 @@
     function ajustarPresionDelta(delta) {
       const base = state.pmp ? Number(pressureCfg.pTarget || pressureCfg.pMan) : Number(pressureCfg.pMan);
       enviarPresionRapida(base + delta, true);
+    }
+
+    function ajustarDimmerMinDelta(delta) {
+      lockPresSliderUntil = Date.now() + 2000;
+      const nextMin = Math.max(15, Math.min(85, Math.round(Number(pressureCfg.dMin || 55) + delta)));
+      pressureCfg.dMin = nextMin;
+      const el = document.getElementById('valQuickDimMin');
+      if (el) el.innerText = `${nextMin}%`;
+      fetch(`http://192.168.1.68/setSettings?dMin=${nextMin}`)
+        .then(() => mostrarToast(`Mínimo Dimmer ajustado a ${nextMin}% ✔`, '#38bdf8', 2000))
+        .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
     }
 
     function toggleModoPresionRapido() {
@@ -2424,6 +2452,11 @@
       const dlg = document.getElementById('pressureDialog');
       if (!dlg) return;
       document.getElementById('pfLim').value = pressureCfg.pLim.toFixed(1);
+      const dmNum = document.getElementById('pfDimMin');
+      const dmSld = document.getElementById('pfDimMinSlider');
+      const dmVal = Math.round(Number(pressureCfg.dMin || 55));
+      if (dmNum) dmNum.value = dmVal;
+      if (dmSld) { dmSld.value = dmVal; syncPresSlider(dmSld, '%'); }
       document.getElementById('pfProf').checked = Boolean(pressureCfg.pProf);
       document.getElementById('pfMan').value = pressureCfg.pMan.toFixed(1);
       document.getElementById('pfStg1').value = pressureCfg.pStg1.toFixed(1);
@@ -2467,6 +2500,22 @@
       bindPair('pfStg2', 'pfStg2Slider');
       bindPair('pfStg3', 'pfStg3Slider');
 
+      const dmNum = document.getElementById('pfDimMin');
+      const dmSld = document.getElementById('pfDimMinSlider');
+      if (dmNum && dmSld) {
+        syncPresSlider(dmSld, '%');
+        dmSld.addEventListener('input', () => {
+          dmNum.value = Math.round(Number(dmSld.value));
+          syncPresSlider(dmSld, '%');
+        });
+        dmNum.addEventListener('input', () => {
+          if (dmNum.value !== '') {
+            dmSld.value = Math.max(15, Math.min(85, Math.round(Number(dmNum.value) || 55)));
+            syncPresSlider(dmSld, '%');
+          }
+        });
+      }
+
       ['pfLim', 'pfTime1', 'pfTailG', 'pfProf'].forEach((id) => {
         document.getElementById(id)?.addEventListener('input', sincronizarLimitesPresionModal);
         document.getElementById(id)?.addEventListener('change', sincronizarLimitesPresionModal);
@@ -2498,6 +2547,7 @@
           lockPresSliderUntil = Date.now() + 2500;
           lockInputsUntil = Date.now() + 2500;
           const pLim = parseFloat(valNum('pfLim')) || 10.0;
+          const dMin = Math.max(15, Math.min(85, Math.round(parseFloat(valNum('pfDimMin')) || 55)));
           const pProf = document.getElementById('pfProf').checked;
           const pMan = parseFloat(valNum('pfMan')) || 9.0;
           const pStg1 = parseFloat(valNum('pfStg1')) || 3.5;
@@ -2506,14 +2556,14 @@
           const pStg3 = parseFloat(valNum('pfStg3')) || 6.0;
           const pTailG = parseFloat(valNum('pfTailG')) || 10.0;
 
-          Object.assign(pressureCfg, { pLim, pProf, pMan, pStg1, tStg1, pStg2, pStg3, pTailG });
+          Object.assign(pressureCfg, { dMin, pLim, pProf, pMan, pStg1, tStg1, pStg2, pStg3, pTailG });
           if (typeof perfilesBbw !== 'undefined' && perfilesBbw[perfilActivo]) {
-            Object.assign(perfilesBbw[perfilActivo], { pLim, pProf, pMan, pStg1, tStg1, pStg2, pStg3, pTailG });
+            Object.assign(perfilesBbw[perfilActivo], { dMin, pLim, pProf, pMan, pStg1, tStg1, pStg2, pStg3, pTailG });
             localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
           }
           actualizarResumenPresionBbw();
 
-          const q = `pLim=${pLim.toFixed(1)}&pProf=${pProf ? 1 : 0}&pMan=${pMan.toFixed(1)}` +
+          const q = `dMin=${dMin}&pLim=${pLim.toFixed(1)}&pProf=${pProf ? 1 : 0}&pMan=${pMan.toFixed(1)}` +
                     `&pStg1=${pStg1.toFixed(1)}&tStg1=${tStg1.toFixed(1)}&pStg2=${pStg2.toFixed(1)}` +
                     `&pStg3=${pStg3.toFixed(1)}&pTailG=${pTailG.toFixed(1)}`;
           fetch('http://192.168.1.68/setSettings?' + q)
@@ -3342,6 +3392,7 @@
         ['Extraccion_BBW', 'Offset Goteo BBW', 'bbwOff', getPidSettingVal('bbwOff'), 'g', '>= 0', 'Compensacion base por goteo residual al cortar bomba'],
         ['Extraccion_BBW', 'Molienda DF54 Actual', 'grind', getPidSettingVal('grind', 'wGrind'), 'puntos', '0.0-9.0', 'Ajuste actual del molino DF54'],
 
+        ['Control_Presion', 'Minimo Dimmer (Arranque Bomba)', 'dMin', getPidSettingVal('dMin'), '%', '15-85', 'Potencia minima para vencer valvula y extraer agua'],
         ['Control_Presion', 'Limite Maximo Presion (OPV)', 'pLim', getPidSettingVal('pLim'), 'bar', '3.0-15.0', 'Tope maximo permitido al DimmerLink'],
         ['Control_Presion', 'Perfil 3 Etapas Activo', 'pProf', getPidSettingVal('pProf'), '-', '0=Fija / 1=3 Etapas', 'Modo de control digital de presion'],
         ['Control_Presion', 'Presion Fija / Manual', 'pMan', getPidSettingVal('pMan'), 'bar', '0-pLim', 'Objetivo en modo manual'],
@@ -4223,7 +4274,7 @@
           kpt: d.kpt, kit: d.kit, kdt: d.kdt, pmin: d.pmin, pmax: d.pmax, pwrb: d.pwrb,
           kpv: d.kpv, kiv: d.kiv, kdv: d.kdv, von: d.von, voff: d.voff,
           pre: d.pre, pausa: d.pausa, expTime: d.expTime, tWeight: d.tWeight, bbwOff: d.bbwOff, grind: d.grind,
-          pLim: d.pLim, pProf: d.pProf, pMan: d.pMan, pStg1: d.pStg1, tStg1: d.tStg1,
+          dMin: d.dMin, pLim: d.pLim, pProf: d.pProf, pMan: d.pMan, pStg1: d.pStg1, tStg1: d.tStg1,
           pStg2: d.pStg2, pStg3: d.pStg3, pTailG: d.pTailG
         };
         const pidSig = JSON.stringify(pidSnapshot);
@@ -4236,6 +4287,7 @@
         let currentPres = d.presion || 0;
 
         if (d.pLim !== undefined) {
+          if (d.dMin !== undefined && Date.now() >= lockPresSliderUntil) pressureCfg.dMin = Number(d.dMin);
           pressureCfg.pLim = Number(d.pLim);
           pressureCfg.pProf = (d.pProf == 1);
           pressureCfg.pMan = Number(d.pMan ?? pressureCfg.pMan);
@@ -4282,7 +4334,9 @@
 
         // Actualizar tarjeta rápida de presión y barra de control en vivo
         const dimBadge = document.getElementById('valDimmerBadge');
-        if (dimBadge) dimBadge.innerText = `Tope: ${pressureCfg.pLim.toFixed(1)}b · ${pressureCfg.dimmer}%`;
+        if (dimBadge) dimBadge.innerText = `Mín:${pressureCfg.dMin}% · Tope:${pressureCfg.pLim.toFixed(1)}b · ${pressureCfg.dimmer}%`;
+        const qDimMinEl = document.getElementById('valQuickDimMin');
+        if (qDimMinEl) qDimMinEl.innerText = `${pressureCfg.dMin}%`;
         const qSum = document.getElementById('quickPresSummary');
         if (qSum) {
           qSum.innerText = pressureCfg.pProf
