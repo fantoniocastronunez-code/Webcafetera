@@ -2413,7 +2413,76 @@
       return parts.join('&');
     };
 
-    function setModoExtrac(m) { fetch('http://192.168.1.68/setSettings?extMode=' + m); }
+    let lockExtModeUntil = 0;
+    let pendingExtModeVal = null;
+
+    function isModoBbwActivo() {
+      if (Date.now() < lockExtModeUntil && pendingExtModeVal !== null) {
+        return pendingExtModeVal == 1;
+      }
+      return Boolean(lastStatusData && lastStatusData.extMode == 1);
+    }
+
+    function aplicarEstadoModoVisual(isBbwMode) {
+      const btn0 = document.getElementById('btnModo0');
+      const btn1 = document.getElementById('btnModo1');
+      if (btn1 && btn0) {
+        btn1.style.background = isBbwMode ? 'var(--accent)' : '#222';
+        btn1.style.color = isBbwMode ? '#000' : '#aaa';
+        btn0.style.background = isBbwMode ? '#222' : 'var(--accent)';
+        btn0.style.color = isBbwMode ? '#aaa' : '#000';
+      }
+      const pCardTitle = document.getElementById('presCardTitle');
+      if (pCardTitle) pCardTitle.innerText = isBbwMode ? '⚖️ BREW BY WEIGHT' : '🎚️ FLOW PROFILING';
+      const cfgBtn = document.getElementById('btnOpenModeConfig');
+      if (cfgBtn) cfgBtn.innerText = isBbwMode ? '⚖️ Configurar Brew By Weight' : '🎚️ Configurar Flow Profiling';
+      const qLbl = document.getElementById('quickPresLabel');
+      if (qLbl && !state.pmp) {
+        qLbl.innerText = isBbwMode ? 'Límite Extracción BBW' : 'Presión Principal (E2)';
+      }
+      if (!state.pmp) {
+        const activeBar = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pStg2 || 9.0);
+        const qs = document.getElementById('quickPresSlider');
+        if (qs) {
+          qs.min = isBbwMode ? '4.0' : '0';
+          qs.max = isBbwMode ? '12.0' : Number(pressureCfg.pLim || 10.0).toFixed(1);
+          qs.value = activeBar.toFixed(1);
+          syncPresSlider(qs);
+        }
+        const qv = document.getElementById('valQuickPresBar');
+        if (qv) qv.innerText = `${activeBar.toFixed(1)} bar`;
+        const dimBadge = document.getElementById('valDimmerBadge');
+        const activeCeil = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
+        if (dimBadge) dimBadge.innerText = `${pressureCfg.dimmer}% · Tope ${activeCeil.toFixed(1)}b`;
+      }
+    }
+
+    function setModoExtrac(m) {
+      const mVal = Number(m) ? 1 : 0;
+      pendingExtModeVal = mVal;
+      lockExtModeUntil = Date.now() + 4500;
+      if (lastStatusData) lastStatusData.extMode = mVal;
+      aplicarEstadoModoVisual(mVal === 1);
+
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      fetch('http://192.168.1.68/setSettings?extMode=' + mVal, { signal: ctrl.signal })
+        .then(r => {
+          clearTimeout(timer);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.text();
+        })
+        .then(() => {
+          pedirDatos();
+        })
+        .catch(() => {
+          clearTimeout(timer);
+          lockExtModeUntil = 0;
+          pendingExtModeVal = null;
+          mostrarToast('⚠️ Sin respuesta de la cafetera (.68) al cambiar modo', '#e74c3c', 3200);
+          pedirDatos();
+        });
+    }
 
     // --- GESTIÓN DE PERFILES BBW (Memoria Local del Navegador) ---
     let perfilActivo = 1;
@@ -2639,33 +2708,63 @@
     }
 
     function enviarPresionRapida(val, immediate = false) {
-      const isBbw = (lastStatusData && lastStatusData.extMode == 1);
-      const activeCeil = isBbw ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
-      const clamped = Math.max(0, Math.min(activeCeil, Math.round(Number(val) * 10) / 10));
+      const isBbw = isModoBbwActivo();
+      const numVal = Math.round(Number(val) * 10) / 10;
+      let minVal = 0.0;
+      let maxVal = Number(pressureCfg.pLim || 10.0);
+      if (state.pmp) {
+        maxVal = isBbw ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
+      } else if (isBbw) {
+        minVal = 4.0;
+        maxVal = 12.0;
+      } else {
+        minVal = 0.5;
+      }
+      const clamped = Math.max(minVal, Math.min(maxVal, numVal));
       lockPresSliderUntil = Date.now() + 1800;
-      const saveFlag = state.pmp ? '0' : '1';
+
+      let reqUrl;
       if (!state.pmp) {
-        if (isBbw) pressureCfg.bMaxP = Math.max(4.0, clamped);
-        else {
-          pressureCfg.pStg2 = Math.max(0.5, clamped);
-          pressureCfg.pMan = pressureCfg.pStg2;
+        if (isBbw) {
+          pressureCfg.bMaxP = clamped;
+          reqUrl = `http://192.168.1.68/setSettings?bMaxP=${clamped.toFixed(1)}`;
+        } else {
+          pressureCfg.pStg2 = clamped;
+          pressureCfg.pMan = clamped;
+          reqUrl = `http://192.168.1.68/setPressure?val=${clamped.toFixed(1)}&save=1`;
         }
       } else {
         pressureCfg.pOverride = true;
+        reqUrl = `http://192.168.1.68/setPressure?val=${clamped.toFixed(1)}&save=0`;
       }
       pressureCfg.pTarget = clamped;
 
       const qs = document.getElementById('quickPresSlider');
       const ls = document.getElementById('liveChartPresSlider');
-      if (qs) { qs.value = clamped.toFixed(1); syncPresSlider(qs); }
-      if (ls) { ls.value = clamped.toFixed(1); syncPresSlider(ls); }
+      if (qs) {
+        qs.min = minVal === 4.0 ? '4.0' : '0';
+        qs.max = maxVal.toFixed(1);
+        qs.value = clamped.toFixed(1);
+        syncPresSlider(qs);
+      }
+      if (ls) {
+        ls.min = (isBbw && !state.pmp) ? '4.0' : '0';
+        ls.max = maxVal.toFixed(1);
+        ls.value = clamped.toFixed(1);
+        syncPresSlider(ls);
+      }
       const qv = document.getElementById('valQuickPresBar');
       const lv = document.getElementById('liveChartPresVal');
       if (qv) qv.innerText = `${clamped.toFixed(1)} bar`;
       if (lv) lv.innerText = `${clamped.toFixed(1)} bar`;
+      const dimBadge = document.getElementById('valDimmerBadge');
+      if (dimBadge) {
+        const ceilDisp = isBbw ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
+        dimBadge.innerText = `${pressureCfg.dimmer}% · Tope ${ceilDisp.toFixed(1)}b`;
+      }
 
       const send = () => {
-        fetch(`http://192.168.1.68/setPressure?val=${clamped.toFixed(1)}&save=${saveFlag}`).catch(() => {});
+        fetch(reqUrl).catch(() => mostrarToast('⚠️ Sin conexión (.68) al ajustar presión', '#e74c3c', 2200));
       };
       if (presSendTimer) clearTimeout(presSendTimer);
       if (immediate) send();
@@ -2673,7 +2772,7 @@
     }
 
     function ajustarPresionDelta(delta) {
-      const isBbw = (lastStatusData && lastStatusData.extMode == 1);
+      const isBbw = isModoBbwActivo();
       const base = state.pmp ? Number(pressureCfg.pTarget || 9.0) : Number(isBbw ? pressureCfg.bMaxP : pressureCfg.pStg2);
       enviarPresionRapida(base + delta, true);
     }
@@ -4852,22 +4951,25 @@
         let currentPres = d.presion || 0;
 
         if (d.pLim !== undefined) {
-          if (d.dMin !== undefined && Date.now() >= lockPresSliderUntil) pressureCfg.dMin = Number(d.dMin);
+          const sliderUnlocked = (Date.now() >= lockPresSliderUntil);
+          if (d.dMin !== undefined && sliderUnlocked) pressureCfg.dMin = Number(d.dMin);
           pressureCfg.pLim = Number(d.pLim);
           pressureCfg.pProf = (d.pProf == 1);
-          pressureCfg.pMan = Number(d.pMan ?? pressureCfg.pMan);
+          if (sliderUnlocked) pressureCfg.pMan = Number(d.pMan ?? pressureCfg.pMan);
           pressureCfg.pStg1 = Number(d.pStg1 ?? pressureCfg.pStg1);
           pressureCfg.tStg1 = Number(d.tStg1 ?? pressureCfg.tStg1);
-          pressureCfg.pStg2 = Number(d.pStg2 ?? pressureCfg.pStg2);
+          if (sliderUnlocked) pressureCfg.pStg2 = Number(d.pStg2 ?? pressureCfg.pStg2);
           pressureCfg.pStg3 = Number(d.pStg3 ?? pressureCfg.pStg3);
           pressureCfg.pTailG = Number(d.pTailG ?? pressureCfg.pTailG);
-          pressureCfg.pTarget = Number(d.pTarget ?? pressureCfg.pTarget);
+          if (sliderUnlocked) {
+            pressureCfg.pTarget = Number(d.pTarget ?? pressureCfg.pTarget);
+            pressureCfg.pOverride = (d.pOverride == 1);
+          }
           pressureCfg.pStage = Number(d.pStage || 0);
-          pressureCfg.pOverride = (d.pOverride == 1);
           pressureCfg.dimmer = Number(d.dimmer || 0);
           if (d.bPreM !== undefined) pressureCfg.bPreM = Number(d.bPreM);
           if (d.bPreP !== undefined) pressureCfg.bPreP = Number(d.bPreP);
-          if (d.bMaxP !== undefined) pressureCfg.bMaxP = Number(d.bMaxP);
+          if (d.bMaxP !== undefined && sliderUnlocked) pressureCfg.bMaxP = Number(d.bMaxP);
           if (d.pZeroV !== undefined) pressureCfg.pZeroV = Number(d.pZeroV);
           if (d.vSens !== undefined) pressureCfg.vSens = Number(d.vSens);
           if (d.calAct !== undefined) pressureCfg.calAct = (d.calAct == 1);
@@ -4884,7 +4986,14 @@
           actualizarUiCalibracionCeroBar();
         }
 
-        const isBbwMode = (d.extMode == 1);
+        if (Date.now() < lockExtModeUntil && pendingExtModeVal !== null) {
+          if (d.extMode == pendingExtModeVal) {
+            lockExtModeUntil = 0;
+            pendingExtModeVal = null;
+          }
+        }
+        const effExtMode = (Date.now() < lockExtModeUntil && pendingExtModeVal !== null) ? pendingExtModeVal : d.extMode;
+        const isBbwMode = (effExtMode == 1);
         const stageLabels = {
           1: 'E1 PRE-INF',
           2: isBbwMode ? 'EXTRACCIÓN BBW' : 'E2 PRINCIPAL',
@@ -4960,9 +5069,12 @@
           const activeBar = (d.bomba == 1 && d.vapor != 1)
             ? pressureCfg.pTarget
             : (isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pStg2 || 9.0));
+          const idleOrLiveMin = (isBbwMode && d.bomba != 1) ? '4.0' : '0';
+          const idleOrLiveMax = (isBbwMode ? (d.bomba == 1 ? activeCeil : 12.0) : pressureCfg.pLim).toFixed(1);
           const qs = document.getElementById('quickPresSlider');
           if (qs && document.activeElement !== qs) {
-            qs.max = (isBbwMode ? Math.max(activeCeil, 12.0) : pressureCfg.pLim).toFixed(1);
+            qs.min = idleOrLiveMin;
+            qs.max = idleOrLiveMax;
             qs.value = activeBar.toFixed(1);
             syncPresSlider(qs);
           }
@@ -4971,7 +5083,8 @@
 
           const ls = document.getElementById('liveChartPresSlider');
           if (ls && document.activeElement !== ls) {
-            ls.max = activeCeil.toFixed(1);
+            ls.min = idleOrLiveMin;
+            ls.max = (d.bomba == 1 ? activeCeil : Number(idleOrLiveMax)).toFixed(1);
             ls.value = pressureCfg.pTarget.toFixed(1);
             syncPresSlider(ls);
           }
@@ -5313,7 +5426,7 @@
         }
 
         // Botones de Modo Visuales
-        if (d.extMode == 1) {
+        if (isBbwMode) {
           document.getElementById('btnModo1').style.background = 'var(--accent)';
           document.getElementById('btnModo1').style.color = '#000';
           document.getElementById('btnModo0').style.background = '#222';
