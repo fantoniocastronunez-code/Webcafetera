@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 
 <head>
@@ -1398,6 +1398,442 @@
     .eng-tabpanel[hidden] {
       display: none;
     }
+
+    /* --- PREVIEW HMI WAVESHARE 7" (1024x600) --- */
+    dialog.hmi-preview-dialog {
+      inline-size: min(98vw, 1100px);
+      max-inline-size: 98vw;
+      max-block-size: 96dvh;
+      background: #0b0f17;
+      border-color: #1e293b;
+    }
+
+    dialog.hmi-preview-dialog.is-native-scale {
+      inline-size: fit-content;
+      max-inline-size: 99vw;
+    }
+
+    .hmi-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .hmi-toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hmi-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid #334155;
+      background: #111827;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .hmi-pill.is-on {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+    }
+
+    .hmi-pill.is-sim {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+    }
+
+    .hmi-bezel {
+      background: linear-gradient(145deg, #1b2230, #0c1018);
+      border: 2px solid #2b364a;
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+
+    .hmi-viewport {
+      position: relative;
+      inline-size: 100%;
+      aspect-ratio: 1024 / 600;
+      margin-inline: auto;
+      background: #070a0f;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    dialog.hmi-preview-dialog.is-native-scale .hmi-viewport {
+      inline-size: 1024px;
+      block-size: 600px;
+    }
+
+    .hmi-stage {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      inline-size: 1024px;
+      block-size: 600px;
+      transform-origin: top left;
+      background: radial-gradient(circle at 18% 12%, #131c2e 0%, #090d14 62%, #06080c 100%);
+      color: #f1f5f9;
+      display: grid;
+      grid-template-rows: 52px minmax(0, 1fr) 54px;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      user-select: none;
+    }
+
+    .hmi-stage * {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    .hmi-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid #1e293b;
+      gap: 10px;
+    }
+
+    .hmi-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      font-size: 15px;
+      color: #f59e0b;
+    }
+
+    .hmi-chip-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hmi-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #111827;
+      border: 1px solid #293548;
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+
+    .hmi-chip.ok {
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    .hmi-chip.warn {
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.14);
+    }
+
+    .hmi-chip.info {
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .hmi-chip.danger {
+      border-color: rgba(239, 68, 68, 0.6);
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.18);
+    }
+
+    .hmi-body {
+      padding: 12px 14px;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hmi-view {
+      display: none;
+      flex: 1 1 auto;
+      min-block-size: 0;
+    }
+
+    .hmi-view.active {
+      display: grid;
+    }
+
+    .hmi-home-grid {
+      grid-template-columns: 310px minmax(0, 1fr) 216px;
+      gap: 12px;
+      block-size: 100%;
+    }
+
+    .hmi-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-block-size: 0;
+    }
+
+    .hmi-card {
+      background: rgba(17, 24, 39, 0.88);
+      border: 1px solid #243044;
+      border-radius: 12px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hmi-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #94a3b8;
+    }
+
+    .hmi-big-num {
+      font-size: 38px;
+      font-weight: 800;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px;
+    }
+
+    .hmi-sub-num {
+      font-size: 14px;
+      font-weight: 700;
+      color: #94a3b8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hmi-step-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .hmi-tbtn {
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      min-block-size: 40px;
+      padding: 0 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s, filter 0.12s;
+    }
+
+    .hmi-tbtn:active {
+      transform: scale(0.97);
+    }
+
+    .hmi-tbtn.primary {
+      background: linear-gradient(180deg, #10b981, #059669);
+      border-color: #34d399;
+      color: #052e16;
+    }
+
+    .hmi-tbtn.stop {
+      background: linear-gradient(180deg, #ef4444, #b91c1c);
+      border-color: #f87171;
+      color: #fff;
+    }
+
+    .hmi-tbtn.amber {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: #f59e0b;
+      color: #fde68a;
+    }
+
+    .hmi-tbtn.blue {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: #38bdf8;
+      color: #bae6fd;
+    }
+
+    .hmi-tbtn.purple {
+      background: rgba(168, 85, 247, 0.2);
+      border-color: #a855f7;
+      color: #e9d5ff;
+    }
+
+    .hmi-dimmer-track {
+      block-size: 9px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid #293548;
+      overflow: hidden;
+    }
+
+    .hmi-dimmer-fill {
+      block-size: 100%;
+      inline-size: 0%;
+      background: linear-gradient(90deg, #38bdf8, #10b981 65%, #f59e0b);
+      transition: inline-size 0.12s linear;
+    }
+
+    .hmi-chart-card {
+      flex: 1 1 auto;
+      min-block-size: 0;
+      justify-content: space-between;
+    }
+
+    .hmi-chart-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-block-size: 0;
+      background: #06090f;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .hmi-chart-wrap canvas {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      margin-top: 0;
+      background: transparent;
+      border: 0;
+    }
+
+    .hmi-action-hero {
+      flex: 1 1 auto;
+      min-block-size: 132px;
+      border-radius: 14px;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .hmi-timer-box {
+      font-size: 32px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      padding: 6px 0;
+      background: #0b111c;
+      border: 1px solid #243044;
+      border-radius: 10px;
+    }
+
+    .hmi-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 6px 14px;
+      background: rgba(11, 16, 27, 0.96);
+      border-top: 1px solid #1e293b;
+    }
+
+    .hmi-nav-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #94a3b8;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .hmi-nav-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+    }
+
+    .hmi-two-col {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      block-size: 100%;
+    }
+
+    .hmi-param-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .hmi-param-tile {
+      background: #0e1522;
+      border: 1px solid #223047;
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hmi-param-tile span {
+      font-size: 11px;
+      color: #94a3b8;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .hmi-param-ctrl {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .hmi-param-ctrl b {
+      font-size: 16px;
+      color: #f8fafc;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hmi-param-ctrl button {
+      min-inline-size: 38px;
+      min-block-size: 36px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+    }
   </style>
 </head>
 
@@ -1408,6 +1844,7 @@
     <img class="header-logo" src="data:image/webp;base64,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" alt="ESP-RESSO" width="520" height="340" fetchpriority="high">
     <span class="header-sub">OSTER 7200 PRO / ESP32-S3</span>
     <div class="header-actions">
+      <button type="button" id="btnPreviewHmi" class="header-pill-btn" onclick="abrirHmi7Preview()">📱 HMI 7" 1024×600</button>
       <button type="button" id="btnVerOled" class="header-pill-btn" onclick="abrirOledModal()">🖥️ OLED</button>
       <button type="button" class="header-pill-btn" onclick="abrirAjustesMaquina('t-maq')">⚙️ Ajustes Máquina</button>
     </div>
@@ -2221,6 +2658,263 @@
         <button type="button" class="ikape-mini-btn" onclick="tararBalanzaGranos()">⚖️ TARE 0.0g</button>
         <button type="button" class="ikape-mini-btn" onclick="comandoPourover('reset', false)">↺ REINICIAR</button>
         <button type="button" class="ikape-mini-btn" style="border-color:#f59e0b; color:#fde68a;" onclick="descargarCsvPourover()">📥 CSV V60</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- PREVIEW DEDICADO: PANTALLA WAVESHARE ESP32-S3 TOUCH 7" (1024x600) -->
+  <dialog id="hmiPreviewDialog" class="app-dialog hmi-preview-dialog" closedby="any" aria-labelledby="hmiPreviewTitle">
+    <div class="app-dialog-shell" style="padding: 12px 14px; gap: 10px;">
+      <div class="hmi-toolbar">
+        <div>
+          <h1 id="hmiPreviewTitle" class="report-title-heading">📱 PREVIEW INTERFAZ WAVESHARE 7" (1024×600)</h1>
+          <div style="font-size:11px; color:#94a3b8; margin-top:2px;">
+            Simula la pantalla LVGL dedicada conectada por WebSocket (`ws://192.168.1.68:81`) reemplazando OLED y botones físicos
+          </div>
+        </div>
+        <div class="hmi-toolbar-actions">
+          <span id="hmiSourceBadge" class="hmi-pill">🔌 Esperando conexión</span>
+          <button type="button" id="btnHmiSimToggle" class="hmi-pill" onclick="toggleHmiDemoSim()">🧪 Simular Shot 9 bar</button>
+          <button type="button" id="btnHmiScaleToggle" class="hmi-pill" onclick="toggleHmiNativeScale()">📐 Escala 1:1</button>
+          <button type="button" class="chart-close-btn" aria-label="Cerrar preview 7 pulgadas" onclick="cerrarHmi7Preview()">✖</button>
+        </div>
+      </div>
+
+      <div class="hmi-bezel">
+        <div id="hmiViewport" class="hmi-viewport">
+          <div id="hmiStage" class="hmi-stage">
+            <!-- Barra superior HMI -->
+            <div class="hmi-topbar">
+              <div class="hmi-brand">
+                <span>☕ OSTER 7200 PRO</span>
+                <button type="button" id="hmiTopModeBtn" class="hmi-chip info" onclick="hmiToggleExtMode()">FLOW PROFILING</button>
+              </div>
+              <div class="hmi-chip-row">
+                <span id="hmiChipHeat" class="hmi-chip">● CALDERA OFF</span>
+                <span id="hmiChipWs" class="hmi-chip">WS --</span>
+                <span id="hmiChipBle" class="hmi-chip">BLE --</span>
+                <span id="hmiChipIkape" class="hmi-chip">IKAPE --</span>
+                <button type="button" id="hmiChipTank" class="hmi-chip info" onclick="hmiSwitchTab('machine')">💧 1000 ml</button>
+              </div>
+            </div>
+
+            <!-- Cuerpo principal (4 pantallas táctiles) -->
+            <div class="hmi-body">
+              <!-- VISTA 1: INICIO / EXTRACCIÓN -->
+              <section id="hmiViewHome" class="hmi-view hmi-home-grid active" aria-label="Pantalla principal 7 pulgadas">
+                <!-- Columna Izquierda: Telemetría táctil -->
+                <div class="hmi-col">
+                  <div class="hmi-card">
+                    <div class="hmi-card-head">
+                      <span>Temp. Bloque</span>
+                      <span id="hmiTempTargetBadge" style="color:#f59e0b;">Meta 93°C</span>
+                    </div>
+                    <div style="display:flex; align-items:baseline; justify-content:space-between;">
+                      <div id="hmiValTemp" class="hmi-big-num" style="color:#f59e0b;">93.0<span style="font-size:18px; color:#94a3b8;"> °C</span></div>
+                      <span id="hmiHeatReadyText" style="font-size:12px; font-weight:700; color:#94a3b8;">EN ESPERA</span>
+                    </div>
+                    <div class="hmi-step-row">
+                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustTemp(-1)">-1°</button>
+                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustTemp(1)">+1°</button>
+                      <button type="button" id="hmiBtnBoiler" class="hmi-tbtn amber" style="flex:1;" onclick="hmiToggleBoiler()">🔥 CALDERA OFF</button>
+                    </div>
+                  </div>
+
+                  <div class="hmi-card">
+                    <div class="hmi-card-head">
+                      <span>Presión &amp; DimmerLink</span>
+                      <span id="hmiStageBadge" style="color:#38bdf8;">REPOSO</span>
+                    </div>
+                    <div style="display:flex; align-items:baseline; justify-content:space-between;">
+                      <div id="hmiValPres" class="hmi-big-num" style="color:#38bdf8;">0.0<span style="font-size:18px; color:#94a3b8;"> bar</span></div>
+                      <div id="hmiDimmerPctTxt" class="hmi-sub-num" style="color:#10b981;">Bomba 0%</div>
+                    </div>
+                    <div class="hmi-dimmer-track" title="Intensidad continua de bomba (DimmerLink)">
+                      <div id="hmiDimmerBar" class="hmi-dimmer-fill"></div>
+                    </div>
+                  </div>
+
+                  <div class="hmi-card" style="flex:1; justify-content:space-between;">
+                    <div class="hmi-card-head">
+                      <span>Balanza Timemore</span>
+                      <span id="hmiValRatio" style="color:#10b981;">1:0.0</span>
+                    </div>
+                    <div style="display:flex; align-items:baseline; justify-content:space-between;">
+                      <div id="hmiValWeight" class="hmi-big-num" style="color:#10b981;">0.0<span style="font-size:18px; color:#94a3b8;"> g</span></div>
+                      <div style="text-align:right;">
+                        <div id="hmiValFlow" style="font-size:16px; font-weight:800; color:#e2e8f0;">0.0 g/s</div>
+                        <div id="hmiWeightGoalSub" style="font-size:11px; color:#94a3b8;">Meta: 36.0 g</div>
+                      </div>
+                    </div>
+                    <button type="button" class="hmi-tbtn" style="inline-size:100%;" onclick="hmiSendCmd('TARE')">⚖️ TARAR BALANZA 0.0g</button>
+                  </div>
+                </div>
+
+                <!-- Columna Central: Gráfico Multi-Curva + Control Presión en Vivo -->
+                <div class="hmi-col">
+                  <div class="hmi-card hmi-chart-card">
+                    <div class="hmi-card-head">
+                      <span id="hmiChartPhaseTitle">CURVA EN VIVO · PRESIÓN / TEMP / PESO</span>
+                      <span style="display:flex; gap:10px; font-size:11px;">
+                        <span style="color:#38bdf8;">■ Bar</span>
+                        <span style="color:#f59e0b;">■ °C</span>
+                        <span style="color:#10b981;">■ g</span>
+                      </span>
+                    </div>
+                    <div id="hmiCooldownAlert" style="display:none; background:rgba(56,189,248,0.16); border:1px solid #38bdf8; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:700; color:#e0f2fe; justify-content:space-between; align-items:center;">
+                      <span>❄️ ENFRIANDO BLOQUE — PURGA AGUA HASTA META</span>
+                      <button type="button" class="hmi-tbtn blue" style="min-block-size:28px; font-size:11px;" onclick="hmiSendCmd('COOLDOWN_SKIP')">Omitir</button>
+                    </div>
+                    <div class="hmi-chart-wrap">
+                      <canvas id="hmiLiveCanvas"></canvas>
+                    </div>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding-top:2px;">
+                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustPres(-0.5)">-0.5</button>
+                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustPres(-0.1)">-0.1</button>
+                      <div style="flex:1; text-align:center;">
+                        <div style="font-size:10px; color:#94a3b8; font-weight:700; text-transform:uppercase;">Meta Presión</div>
+                        <div id="hmiPresTargetTxt" style="font-size:18px; font-weight:800; color:#7dd3fc;">9.0 bar</div>
+                      </div>
+                      <button type="button" id="hmiBtnPresAuto" class="hmi-tbtn amber" style="display:none; font-size:12px;" onclick="hmiResetPresAuto()">AUTO</button>
+                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustPres(0.1)">+0.1</button>
+                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustPres(0.5)">+0.5</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Columna Derecha: Reemplazo de Botones Físicos -->
+                <div class="hmi-col">
+                  <div class="hmi-timer-box">
+                    <div style="font-size:10px; color:#94a3b8; font-weight:700; text-transform:uppercase; letter-spacing:0.8px;">Cronómetro</div>
+                    <div id="hmiValTimer">0.0 s</div>
+                  </div>
+
+                  <button type="button" id="hmiBtnPumpHero" class="hmi-tbtn primary hmi-action-hero" onclick="hmiTogglePump()">
+                    <span style="font-size:28px;">▶</span>
+                    <span>EXTRAER</span>
+                  </button>
+
+                  <button type="button" id="hmiBtnSteamHero" class="hmi-tbtn blue" style="min-block-size:66px; font-size:15px; flex-direction:column; gap:2px;" onclick="hmiAdvanceSteam()">
+                    <span>💨 VAPOR</span>
+                    <span id="hmiSteamSubTxt" style="font-size:11px; opacity:0.85;">Paso 0/4 · Reposo</span>
+                  </button>
+
+                  <button type="button" id="hmiBtnFrenoHero" class="hmi-tbtn purple" style="min-block-size:52px; font-size:14px;" onclick="hmiToggleFreno()">
+                    <span>🛑 FRENO MANUAL</span>
+                  </button>
+
+                  <button type="button" class="hmi-tbtn" style="min-block-size:44px; font-size:12px;" onclick="hmiSwitchTab('history')">
+                    <span>📊 VER POST-SHOT / DF54</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- VISTA 2: PERFILES FP / BBW -->
+              <section id="hmiViewProfiles" class="hmi-view hmi-two-col" aria-label="Perfiles táctiles">
+                <div class="hmi-card">
+                  <div class="hmi-card-head">
+                    <span>🎚️ Flow Profiling (3 Etapas)</span>
+                    <button type="button" class="hmi-tbtn blue" style="min-block-size:32px; font-size:11px;" onclick="hmiSetModeDirect(0)">Activar FP</button>
+                  </div>
+                  <div class="hmi-param-grid">
+                    <div class="hmi-param-tile"><span>P. Inicial</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pStg1',-0.5)">-</button><b id="hmiCfgPStg1">3.5b</b><button type="button" onclick="hmiEditCfg('pStg1',0.5)">+</button></div></div>
+                    <div class="hmi-param-tile"><span>T. Inicial</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('tStg1',-0.5)">-</button><b id="hmiCfgTStg1">5.0s</b><button type="button" onclick="hmiEditCfg('tStg1',0.5)">+</button></div></div>
+                    <div class="hmi-param-tile"><span>P. Principal</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pStg2',-0.2)">-</button><b id="hmiCfgPStg2">9.0b</b><button type="button" onclick="hmiEditCfg('pStg2',0.2)">+</button></div></div>
+                    <div class="hmi-param-tile"><span>P. Final</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pStg3',-0.5)">-</button><b id="hmiCfgPStg3">6.0b</b><button type="button" onclick="hmiEditCfg('pStg3',0.5)">+</button></div></div>
+                    <div class="hmi-param-tile"><span>Últimos g</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pTailG',-1)">-</button><b id="hmiCfgPTailG">10g</b><button type="button" onclick="hmiEditCfg('pTailG',1)">+</button></div></div>
+                    <div class="hmi-param-tile"><span>Tope OPV</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pLim',-0.5)">-</button><b id="hmiCfgPLim">10.0b</b><button type="button" onclick="hmiEditCfg('pLim',0.5)">+</button></div></div>
+                  </div>
+                </div>
+
+                <div class="hmi-card">
+                  <div class="hmi-card-head">
+                    <span>⚖️ Brew By Weight (BBW)</span>
+                    <button type="button" class="hmi-tbtn primary" style="min-block-size:32px; font-size:11px;" onclick="hmiSetModeDirect(1)">Activar BBW</button>
+                  </div>
+                  <div class="hmi-param-grid">
+                    <div class="hmi-param-tile"><span>Pre-infusión</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pre',-1)">-</button><b id="hmiCfgPre">3s</b><button type="button" onclick="hmiEditCfg('pre',1)">+</button></div></div>
+                    <div class="hmi-param-tile"><span>Pausa Bloom</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pausa',-1)">-</button><b id="hmiCfgPausa">3s</b><button type="button" onclick="hmiEditCfg('pausa',1)">+</button></div></div>
+                    <div class="hmi-param-tile"><span>Pres. Pre-inf</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('bPreP',-0.5)">-</button><b id="hmiCfgBPreP">3.0b</b><button type="button" onclick="hmiEditCfg('bPreP',0.5)">+</button></div></div>
+                    <div class="hmi-param-tile"><span>Límite BBW</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('bMaxP',-0.2)">-</button><b id="hmiCfgBMaxP">9.0b</b><button type="button" onclick="hmiEditCfg('bMaxP',0.2)">+</button></div></div>
+                    <div class="hmi-param-tile"><span>Ratio Meta</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('tRatio',-0.1)">-</button><b id="hmiCfgTRatio">1:2.0</b><button type="button" onclick="hmiEditCfg('tRatio',0.1)">+</button></div></div>
+                    <div class="hmi-param-tile"><span>Molienda DF54</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('grind',-0.1)">-</button><b id="hmiCfgGrind">2,5</b><button type="button" onclick="hmiEditCfg('grind',0.1)">+</button></div></div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- VISTA 3: HISTORIAL Y POST-SHOT DF54 -->
+              <section id="hmiViewHistory" class="hmi-view hmi-two-col" aria-label="Post-shot e historial">
+                <div class="hmi-card" style="justify-content:space-between;">
+                  <div class="hmi-card-head">
+                    <span>🎯 Resumen Post-Shot &amp; DF54</span>
+                    <span id="hmiPostSummaryMeta" style="color:#38bdf8;">Último shot</span>
+                  </div>
+                  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+                    <div class="hmi-param-tile"><span>Score Temp</span><b id="hmiPostScoreT" style="font-size:24px; color:#f59e0b;">--%</b></div>
+                    <div class="hmi-param-tile"><span>Score Presión</span><b id="hmiPostScoreP" style="font-size:24px; color:#38bdf8;">--%</b></div>
+                    <div class="hmi-param-tile"><span>Pico Presión</span><b id="hmiPostPeakP" style="font-size:24px; color:#10b981;">-- b</b></div>
+                  </div>
+                  <div style="background:#0e1522; border:1px solid #26354d; border-radius:10px; padding:12px; text-align:center;">
+                    <div style="font-size:11px; color:#94a3b8; font-weight:700; text-transform:uppercase;">Asistente Molienda DF54</div>
+                    <div id="hmiPostDf54Action" style="font-size:26px; font-weight:800; color:#fde68a; margin-top:4px;">MANTEN 2,5</div>
+                    <div id="hmiPostDf54Sub" style="font-size:12px; color:#cbd5e1; margin-top:4px;">Extrae o ejecuta un shot demo para ver el diagnóstico</div>
+                  </div>
+                  <button type="button" class="hmi-tbtn amber" onclick="toggleHmiDemoSim()">🧪 Simular Shot Completo en Preview</button>
+                </div>
+
+                <div class="hmi-card">
+                  <div class="hmi-card-head">
+                    <span>📈 Últimos Shots Guardados</span>
+                    <span id="hmiHistCount">0 registros</span>
+                  </div>
+                  <div id="hmiHistoryList" style="display:flex; flex-direction:column; gap:8px; overflow-y:auto; min-block-size:0;"></div>
+                </div>
+              </section>
+
+              <!-- VISTA 4: MÁQUINA, TANQUE Y CALIBRACIÓN -->
+              <section id="hmiViewMachine" class="hmi-view hmi-two-col" aria-label="Ajustes de máquina">
+                <div class="hmi-card" style="justify-content:space-between;">
+                  <div class="hmi-card-head">
+                    <span>💧 Nivel del Tanque</span>
+                    <span id="hmiTankBigTxt" style="color:#38bdf8; font-size:15px;">1000 ml</span>
+                  </div>
+                  <div class="hmi-dimmer-track" style="block-size:18px;">
+                    <div id="hmiTankFillBar" class="hmi-dimmer-fill" style="inline-size:66%; background:linear-gradient(90deg,#0284c7,#38bdf8);"></div>
+                  </div>
+                  <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px;">
+                    <button type="button" class="hmi-tbtn blue" onclick="hmiSetTank(250, true)">+250 ml</button>
+                    <button type="button" class="hmi-tbtn blue" onclick="hmiSetTank(500, true)">+500 ml</button>
+                    <button type="button" class="hmi-tbtn primary" onclick="hmiSetTank(1000, false)">Llenar 1000 ml</button>
+                    <button type="button" class="hmi-tbtn primary" onclick="hmiSetTank(1500, false)">Llenar 1500 ml</button>
+                  </div>
+                </div>
+
+                <div class="hmi-card" style="justify-content:space-between;">
+                  <div class="hmi-card-head">
+                    <span>⚙️ Calibración DimmerLink &amp; Sensor</span>
+                    <span style="color:#94a3b8;">ESP32 .68</span>
+                  </div>
+                  <div class="hmi-param-grid">
+                    <div class="hmi-param-tile"><span>Mínimo Dimmer</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('dMin',-2)">-</button><b id="hmiCfgDMin">60%</b><button type="button" onclick="hmiEditCfg('dMin',2)">+</button></div></div>
+                    <div class="hmi-param-tile"><span>Offset Termopar</span><div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('offset',-0.5)">-</button><b id="hmiCfgOffset">-5.0C</b><button type="button" onclick="hmiEditCfg('offset',0.5)">+</button></div></div>
+                  </div>
+                  <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px;">
+                    <button type="button" class="hmi-tbtn" onclick="abrirPantallaCalibracion()">🎯 Calibrar Mínimo</button>
+                    <button type="button" class="hmi-tbtn" onclick="tararCeroSensorPresion()">⚖️ Cero Sensor 0.0b</button>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- Barra inferior de navegación táctil -->
+            <nav class="hmi-nav" aria-label="Navegación pantalla 7 pulgadas">
+              <button type="button" class="hmi-nav-btn active" data-hmi-tab="home" onclick="hmiSwitchTab('home')">☕ Extracción</button>
+              <button type="button" class="hmi-nav-btn" data-hmi-tab="profiles" onclick="hmiSwitchTab('profiles')">🎚️ Perfiles</button>
+              <button type="button" class="hmi-nav-btn" data-hmi-tab="history" onclick="hmiSwitchTab('history')">📈 Post-Shot</button>
+              <button type="button" class="hmi-nav-btn" data-hmi-tab="machine" onclick="hmiSwitchTab('machine')">⚙️ Tanque &amp; Calib</button>
+            </nav>
+          </div>
+        </div>
       </div>
     </div>
   </dialog>
@@ -4930,6 +5624,7 @@
         return r.json();
       }).then(d => {
         lastStatusData = d;
+        if (typeof hmiOnLiveStatus === 'function') hmiOnLiveStatus(d, 'http');
         const pidSnapshot = {
           objetivo: d.objetivo, offset: d.offset, extMode: d.extMode,
           sTemp: d.sTemp, sPres: d.sPres, tiempo: d.tiempo, peakP: d.peakP,
@@ -6390,6 +7085,640 @@
         oledPollTimer = setTimeout(actualizarEspejoOled, 150);
       }).catch(() => {
         if (oledMirrorActive) oledPollTimer = setTimeout(actualizarEspejoOled, 400);
+      });
+    }
+
+    // =========================================================
+    // PREVIEW PANTALLA WAVESHARE 7" (1024x600) + WEBSOCKET :81
+    // =========================================================
+    let hmiWs = null;
+    let hmiWsConnected = false;
+    let hmiWsReconnectTimer = null;
+    let hmiNativeScale = false;
+    let hmiDemoActive = false;
+    let hmiDemoTimer = null;
+    let hmiDemoStep = 0;
+    let hmiActiveTab = 'home';
+    let hmiSeries = { t: [], p: [], pt: [], w: [] };
+    let hmiState = {
+      actual: 93.0, objetivo: 93, estado: 0, rele: 0, vapor: 0, steamStep: 0, bomba: 0,
+      presion: 0.0, pTarget: 9.0, pStage: 0, pOverride: 0, dimmer: 0, freno: 0,
+      tiempo: 0.0, peso: 0.0, flow: 0.0, ble: 0, bat: 0, cooldown: 0,
+      extMode: 0, tWeight: 36.0, effWeight: 36.0, tRatio: 2.0, dose: 18.0, bean: '',
+      tank: 1000, tEmpty: 0, dMin: 60, offset: -5.0,
+      pStg1: 3.5, tStg1: 5.0, pStg2: 9.0, pStg3: 6.0, pTailG: 10.0, pLim: 10.0,
+      pre: 3, pausa: 3, bPreP: 3.0, bMaxP: 9.0, grind: 2.5, recGrind: 2.5,
+      prevGrind: 2.5, grindDelta: 0.0, grindUm: 0, grindReason: 'OK',
+      sTemp: 0, sPres: 0, peakP: 0.0, hasAdvice: 0
+    };
+
+    function isHmiPreviewOpen() {
+      const dlg = document.getElementById('hmiPreviewDialog');
+      return Boolean(dlg && dlg.open);
+    }
+
+    function updateHmiStageScale() {
+      const vp = document.getElementById('hmiViewport');
+      const st = document.getElementById('hmiStage');
+      if (!vp || !st) return;
+      if (hmiNativeScale) {
+        st.style.transform = 'scale(1)';
+        return;
+      }
+      const scale = Math.min(vp.clientWidth / 1024, vp.clientHeight / 600);
+      st.style.transform = `scale(${Math.max(0.2, scale).toFixed(4)})`;
+    }
+
+    (function initHmiScaleObserver() {
+      const vp = document.getElementById('hmiViewport');
+      if (vp && 'ResizeObserver' in window) {
+        new ResizeObserver(() => updateHmiStageScale()).observe(vp);
+      }
+      window.addEventListener('resize', () => {
+        if (isHmiPreviewOpen()) updateHmiStageScale();
+      });
+      const dlg = document.getElementById('hmiPreviewDialog');
+      if (dlg) {
+        dlg.addEventListener('close', () => {
+          stopHmiDemoSim();
+          disconnectHmiWs();
+        });
+      }
+    })();
+
+    function connectHmiWs() {
+      if (hmiWs && (hmiWs.readyState === WebSocket.OPEN || hmiWs.readyState === WebSocket.CONNECTING)) return;
+      try {
+        hmiWs = new WebSocket('ws://192.168.1.68:81/');
+      } catch {
+        updateHmiSourceBadge();
+        return;
+      }
+      hmiWs.onopen = () => {
+        hmiWsConnected = true;
+        updateHmiSourceBadge();
+      };
+      hmiWs.onmessage = (ev) => {
+        try {
+          const d = JSON.parse(ev.data);
+          if (d && d.actual !== undefined) {
+            hmiOnLiveStatus(d, 'ws');
+          } else if (d && d.err === 'TANK_EMPTY') {
+            mostrarToast('Tanque bajo (<100 ml)', '#e74c3c', 2200);
+          }
+        } catch {}
+      };
+      hmiWs.onclose = () => {
+        hmiWsConnected = false;
+        hmiWs = null;
+        updateHmiSourceBadge();
+        if (isHmiPreviewOpen() && !hmiDemoActive) {
+          clearTimeout(hmiWsReconnectTimer);
+          hmiWsReconnectTimer = setTimeout(connectHmiWs, 2500);
+        }
+      };
+      hmiWs.onerror = () => {
+        hmiWsConnected = false;
+        updateHmiSourceBadge();
+      };
+    }
+
+    function disconnectHmiWs() {
+      clearTimeout(hmiWsReconnectTimer);
+      if (hmiWs) {
+        try { hmiWs.close(); } catch {}
+        hmiWs = null;
+      }
+      hmiWsConnected = false;
+    }
+
+    function updateHmiSourceBadge() {
+      const badge = document.getElementById('hmiSourceBadge');
+      const wsChip = document.getElementById('hmiChipWs');
+      if (badge) {
+        badge.className = 'hmi-pill';
+        if (hmiDemoActive) {
+          badge.classList.add('is-sim');
+          badge.textContent = '🧪 SIMULADOR DEMO';
+        } else if (hmiWsConnected) {
+          badge.classList.add('is-on');
+          badge.textContent = '⚡ WS EN VIVO :81 (10 Hz)';
+        } else if (lastStatusData) {
+          badge.classList.add('is-on');
+          badge.textContent = '🌐 HTTP EN VIVO :80';
+        } else {
+          badge.textContent = '🔌 Sin conexión (.68) · Usa Simulador';
+        }
+      }
+      if (wsChip) {
+        wsChip.className = 'hmi-chip ' + (hmiDemoActive ? 'warn' : (hmiWsConnected ? 'ok' : (lastStatusData ? 'info' : '')));
+        wsChip.textContent = hmiDemoActive ? 'DEMO' : (hmiWsConnected ? 'WS :81' : (lastStatusData ? 'HTTP' : 'OFFLINE'));
+      }
+    }
+
+    function abrirHmi7Preview() {
+      const dlg = document.getElementById('hmiPreviewDialog');
+      if (!dlg) return;
+      if (lastStatusData && !hmiDemoActive) {
+        Object.assign(hmiState, lastStatusData);
+      }
+      if (!dlg.open) dlg.showModal();
+      requestAnimationFrame(() => updateHmiStageScale());
+      connectHmiWs();
+      updateHmiSourceBadge();
+      renderHmiUi();
+      renderHmiHistoryList();
+    }
+
+    function cerrarHmi7Preview() {
+      const dlg = document.getElementById('hmiPreviewDialog');
+      if (dlg && dlg.open) dlg.close();
+    }
+
+    function toggleHmiNativeScale() {
+      const dlg = document.getElementById('hmiPreviewDialog');
+      const btn = document.getElementById('btnHmiScaleToggle');
+      hmiNativeScale = !hmiNativeScale;
+      if (dlg) dlg.classList.toggle('is-native-scale', hmiNativeScale);
+      if (btn) btn.classList.toggle('is-on', hmiNativeScale);
+      requestAnimationFrame(() => updateHmiStageScale());
+    }
+
+    function hmiSwitchTab(tab) {
+      hmiActiveTab = tab;
+      const map = { home: 'hmiViewHome', profiles: 'hmiViewProfiles', history: 'hmiViewHistory', machine: 'hmiViewMachine' };
+      Object.entries(map).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('active', k === tab);
+      });
+      document.querySelectorAll('[data-hmi-tab]').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-hmi-tab') === tab);
+      });
+      if (tab === 'home') renderHmiChart();
+      if (tab === 'history') renderHmiHistoryList();
+    }
+
+    function hmiSendCmd(cmd, httpUrl) {
+      if (hmiDemoActive) {
+        handleHmiDemoCmd(cmd);
+        return;
+      }
+      if (hmiWs && hmiWs.readyState === WebSocket.OPEN) {
+        hmiWs.send(cmd);
+        return;
+      }
+      if (httpUrl) {
+        fetch(httpUrl).catch(() => {});
+        return;
+      }
+      // Traducción automática de comando WS a HTTP si aún no hay WS
+      if (cmd.startsWith('PUMP:')) fetch(`http://192.168.1.68/setPump?state=${cmd.endsWith('1') ? 1 : 0}`).catch(() => {});
+      else if (cmd.startsWith('POWER:')) fetch(`http://192.168.1.68/setPower?state=${cmd.endsWith('1') ? 1 : 0}`).catch(() => {});
+      else if (cmd.startsWith('TEMP:')) fetch(`http://192.168.1.68/setTemp?val=${cmd.slice(5)}`).catch(() => {});
+      else if (cmd === 'PRES:AUTO') fetch('http://192.168.1.68/setPressure?auto=1').catch(() => {});
+      else if (cmd.startsWith('PRES:')) fetch(`http://192.168.1.68/setPressure?val=${cmd.slice(5)}&save=${hmiState.bomba ? 0 : 1}`).catch(() => {});
+      else if (cmd.startsWith('MODE:')) fetch(`http://192.168.1.68/setSettings?extMode=${cmd.slice(5)}`).catch(() => {});
+      else if (cmd === 'TARE') fetch('http://192.168.1.68/tare').catch(() => {});
+      else if (cmd.startsWith('TANK:')) fetch(`http://192.168.1.68/setTank?val=${cmd.slice(5)}`).catch(() => {});
+      else if (cmd.startsWith('STEAM:')) fetch(`http://192.168.1.68/setSteam?state=${cmd.endsWith('1') ? 1 : 0}`).catch(() => {});
+    }
+
+    function hmiToggleBoiler() {
+      hmiSendCmd(`POWER:${hmiState.estado ? 0 : 1}`);
+    }
+
+    function hmiAdjustTemp(delta) {
+      if (hmiState.vapor) return;
+      const next = Math.max(80, Math.min(105, Math.round(Number(hmiState.objetivo || 93) + delta)));
+      hmiState.objetivo = next;
+      hmiSendCmd(`TEMP:${next}`);
+      renderHmiUi();
+    }
+
+    function hmiTogglePump() {
+      hmiSendCmd(`PUMP:${hmiState.bomba ? 0 : 1}`);
+    }
+
+    function hmiAdvanceSteam() {
+      hmiSendCmd('STEAM_NEXT');
+    }
+
+    function hmiToggleFreno() {
+      if (!hmiState.bomba || hmiState.vapor) return;
+      hmiSendCmd('FRENO');
+    }
+
+    function hmiAdjustPres(delta) {
+      const ceil = hmiState.extMode == 1 ? Number(hmiState.bMaxP || 9.0) : Number(hmiState.pLim || 10.0);
+      const cur = Number(hmiState.pTarget ?? 9.0);
+      const next = Math.max(0, Math.min(ceil, Math.round((cur + delta) * 10) / 10));
+      hmiState.pTarget = next;
+      if (hmiState.bomba) hmiState.pOverride = 1;
+      hmiSendCmd(`PRES:${next.toFixed(1)}`);
+      renderHmiUi();
+    }
+
+    function hmiResetPresAuto() {
+      hmiState.pOverride = 0;
+      hmiSendCmd('PRES:AUTO');
+      renderHmiUi();
+    }
+
+    function hmiToggleExtMode() {
+      const next = hmiState.extMode == 1 ? 0 : 1;
+      hmiState.extMode = next;
+      hmiSendCmd(`MODE:${next}`);
+      renderHmiUi();
+    }
+
+    function hmiSetModeDirect(m) {
+      hmiState.extMode = m;
+      hmiSendCmd(`MODE:${m}`);
+      renderHmiUi();
+    }
+
+    function hmiSetTank(val, isAdd) {
+      const next = isAdd
+        ? Math.min(2000, Math.max(0, Number(hmiState.tank || 0) + val))
+        : Math.min(2000, Math.max(0, val));
+      hmiState.tank = next;
+      hmiState.tEmpty = next <= 100 ? 1 : 0;
+      hmiSendCmd(`TANK:${Math.round(next)}`);
+      renderHmiUi();
+    }
+
+    function hmiEditCfg(key, delta) {
+      const bounds = {
+        pStg1: [0, 15, 1], tStg1: [0, 30, 1], pStg2: [0.5, 15, 1],
+        pStg3: [0, 15, 1], pTailG: [0, 40, 0], pLim: [3, 15, 1],
+        pre: [0, 15, 0], pausa: [0, 15, 0], bPreP: [1, 9.5, 1],
+        bMaxP: [4, 12, 1], tRatio: [1, 4, 1], grind: [0, 9, 1],
+        dMin: [5, 90, 0], offset: [-25, 15, 1]
+      };
+      const [minV, maxV, dec] = bounds[key] || [0, 100, 1];
+      const cur = Number(hmiState[key] ?? 0);
+      const next = Math.max(minV, Math.min(maxV, Number((cur + delta).toFixed(dec))));
+      hmiState[key] = next;
+      if (!hmiDemoActive) {
+        fetch(`http://192.168.1.68/setSettings?${key}=${next.toFixed(dec)}`).catch(() => {});
+      }
+      renderHmiUi();
+    }
+
+    function hmiOnLiveStatus(d, src) {
+      if (hmiDemoActive) return;
+      if (src === 'ws' && !hmiWsConnected) {
+        hmiWsConnected = true;
+      }
+      const wasPump = Boolean(hmiState.bomba);
+      Object.assign(hmiState, d);
+      if (d.bomba == 1 && !wasPump) {
+        hmiSeries = { t: [], p: [], pt: [], w: [] };
+      }
+      if (d.bomba == 1 || hmiSeries.t.length === 0) {
+        hmiSeries.t.push(Number(d.actual || 0));
+        hmiSeries.p.push(Number(d.presion || 0));
+        hmiSeries.pt.push(Number(d.pTarget || 0));
+        hmiSeries.w.push(Number(d.peso || 0));
+        if (hmiSeries.t.length > 180) {
+          hmiSeries.t.shift(); hmiSeries.p.shift(); hmiSeries.pt.shift(); hmiSeries.w.shift();
+        }
+      }
+      if (isHmiPreviewOpen()) {
+        updateHmiSourceBadge();
+        renderHmiUi();
+      }
+    }
+
+    function toggleHmiDemoSim() {
+      if (hmiDemoActive) {
+        stopHmiDemoSim();
+      } else {
+        startHmiDemoSim();
+      }
+    }
+
+    function startHmiDemoSim() {
+      hmiDemoActive = true;
+      hmiDemoStep = 0;
+      hmiSeries = { t: [], p: [], pt: [], w: [] };
+      const btn = document.getElementById('btnHmiSimToggle');
+      if (btn) {
+        btn.classList.add('is-sim');
+        btn.textContent = '⏹ Detener Simulador';
+      }
+      Object.assign(hmiState, {
+        actual: 93.1, objetivo: 93, estado: 1, rele: 1, vapor: 0, steamStep: 0, bomba: 1,
+        presion: 0.2, pTarget: 3.5, pStage: 1, pOverride: 0, dimmer: 72, freno: 0,
+        tiempo: 0.0, peso: 0.0, flow: 0.0, ble: 1, bat: 88, cooldown: 0,
+        extMode: 1, effWeight: 36.0, dose: 18.0, bean: 'Colombia Tabi', tank: 920
+      });
+      hmiSwitchTab('home');
+      updateHmiSourceBadge();
+      clearInterval(hmiDemoTimer);
+      hmiDemoTimer = setInterval(() => {
+        hmiDemoStep++;
+        const sec = hmiDemoStep * 0.2; // 5 Hz demo
+        hmiState.tiempo = sec;
+        if (sec < 3.0) {
+          hmiState.pStage = 1;
+          hmiState.pTarget = 3.5;
+          hmiState.presion = Math.min(3.5, sec * 1.3);
+          hmiState.dimmer = 68;
+          hmiState.actual = 93.1 - sec * 0.15;
+          hmiState.peso = 0.0;
+          hmiState.flow = 0.0;
+        } else if (sec < 5.0) {
+          hmiState.pStage = 6;
+          hmiState.pTarget = 0.0;
+          hmiState.presion = Math.max(1.2, hmiState.presion - 0.18);
+          hmiState.dimmer = 0;
+        } else if (sec < 26.0) {
+          hmiState.pStage = 2;
+          hmiState.pTarget = 9.0;
+          const climb = Math.min(9.05, 1.5 + (sec - 5.0) * 3.2);
+          hmiState.presion = climb >= 8.95 ? (9.0 + Math.sin(sec * 2.4) * 0.08) : climb;
+          // Muestra visualmente cómo el DimmerLink baja la intensidad en vez de apagar la bomba
+          hmiState.dimmer = climb >= 8.9 ? Math.round(74 - Math.sin(sec * 2.4) * 3) : 95;
+          hmiState.actual = 92.6 + Math.sin(sec * 0.6) * 0.35;
+          hmiState.flow = Math.min(2.1, Math.max(0.4, (sec - 6.0) * 0.16));
+          hmiState.peso = Math.min(36.0, Math.max(0, (sec - 6.0) * 1.8));
+        } else {
+          hmiState.bomba = 0;
+          hmiState.dimmer = 0;
+          hmiState.pStage = 0;
+          hmiState.presion = 0.0;
+          hmiState.sTemp = 96;
+          hmiState.sPres = 94;
+          hmiState.peakP = 9.1;
+          hmiState.hasAdvice = 1;
+          hmiState.prevGrind = 2.5;
+          hmiState.recGrind = 2.4;
+          hmiState.grindDelta = -0.1;
+          hmiState.grindUm = -9;
+          hmiState.grindReason = 'RAPIDO';
+          clearInterval(hmiDemoTimer);
+          hmiDemoTimer = null;
+          renderHmiUi();
+          renderHmiHistoryList();
+          hmiSwitchTab('history');
+          return;
+        }
+        hmiSeries.t.push(hmiState.actual);
+        hmiSeries.p.push(hmiState.presion);
+        hmiSeries.pt.push(hmiState.pTarget);
+        hmiSeries.w.push(hmiState.peso);
+        renderHmiUi();
+      }, 200);
+    }
+
+    function stopHmiDemoSim() {
+      hmiDemoActive = false;
+      clearInterval(hmiDemoTimer);
+      hmiDemoTimer = null;
+      const btn = document.getElementById('btnHmiSimToggle');
+      if (btn) {
+        btn.classList.remove('is-sim');
+        btn.textContent = '🧪 Simular Shot 9 bar';
+      }
+      if (lastStatusData) Object.assign(hmiState, lastStatusData);
+      updateHmiSourceBadge();
+      renderHmiUi();
+    }
+
+    function handleHmiDemoCmd(cmd) {
+      if (cmd === 'POWER:1' || cmd === 'POWER:0') hmiState.estado = cmd.endsWith('1') ? 1 : 0;
+      else if (cmd.startsWith('TEMP:')) hmiState.objetivo = Number(cmd.slice(5));
+      else if (cmd === 'PUMP:0') { clearInterval(hmiDemoTimer); hmiState.bomba = 0; hmiState.dimmer = 0; hmiState.presion = 0; }
+      else if (cmd === 'PUMP:1') startHmiDemoSim();
+      else if (cmd === 'FRENO') hmiState.freno = hmiState.freno ? 0 : 1;
+      else if (cmd === 'TARE') { hmiState.peso = 0; hmiState.flow = 0; }
+      else if (cmd === 'STEAM_NEXT') {
+        hmiState.steamStep = (Number(hmiState.steamStep || 0) % 4) + 1;
+        hmiState.vapor = hmiState.steamStep < 4 ? 1 : 0;
+        if (hmiState.steamStep === 4) { hmiState.steamStep = 0; hmiState.cooldown = 1; }
+      } else if (cmd === 'COOLDOWN_SKIP') hmiState.cooldown = 0;
+      renderHmiUi();
+    }
+
+    function renderHmiUi() {
+      const d = hmiState;
+      const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      const tempVal = document.getElementById('hmiValTemp');
+      if (tempVal) tempVal.innerHTML = `${Number(d.actual || 0).toFixed(1)}<span style="font-size:18px; color:#94a3b8;"> °C</span>`;
+      setTxt('hmiTempTargetBadge', `Meta ${Math.round(d.objetivo || 93)}°C`);
+
+      const chipHeat = document.getElementById('hmiChipHeat');
+      const btnBoiler = document.getElementById('hmiBtnBoiler');
+      const readyTxt = document.getElementById('hmiHeatReadyText');
+      if (chipHeat) {
+        const ready = d.estado == 1 && Number(d.actual) >= Number(d.objetivo) - 0.5;
+        chipHeat.className = 'hmi-chip ' + (d.estado ? (ready ? 'ok' : 'warn') : '');
+        chipHeat.textContent = d.estado ? (ready ? '✓ LISTA' : '🔥 CALENTANDO') : '● CALDERA OFF';
+      }
+      if (btnBoiler) {
+        btnBoiler.className = 'hmi-tbtn ' + (d.estado ? 'primary' : 'amber');
+        btnBoiler.textContent = d.estado ? '🔥 CALDERA ON' : 'CALDERA OFF';
+      }
+      if (readyTxt) {
+        readyTxt.textContent = d.estado ? (Number(d.actual) >= Number(d.objetivo) - 0.5 ? 'LISTA' : 'SUBIENDO') : 'EN ESPERA';
+        readyTxt.style.color = d.estado ? '#6ee7b7' : '#94a3b8';
+      }
+
+      const topModeBtn = document.getElementById('hmiTopModeBtn');
+      if (topModeBtn) {
+        topModeBtn.textContent = d.extMode == 1 ? '⚖️ BREW BY WEIGHT' : '🎚️ FLOW PROFILING';
+        topModeBtn.className = 'hmi-chip ' + (d.extMode == 1 ? 'ok' : 'info');
+      }
+
+      const chipBle = document.getElementById('hmiChipBle');
+      if (chipBle) {
+        chipBle.className = 'hmi-chip ' + (d.ble ? 'ok' : '');
+        chipBle.textContent = d.ble ? `BLE ${d.bat || 0}%` : 'BLE OFF';
+      }
+
+      const chipIkape = document.getElementById('hmiChipIkape');
+      if (chipIkape) {
+        const hasD = Number(d.dose || 0) >= 5.0;
+        chipIkape.className = 'hmi-chip ' + (hasD ? 'warn' : '');
+        chipIkape.textContent = hasD ? `☕ ${Number(d.dose).toFixed(1)}g` : 'IKAPE --';
+      }
+
+      const chipTank = document.getElementById('hmiChipTank');
+      if (chipTank) {
+        chipTank.className = 'hmi-chip ' + (d.tEmpty ? 'danger' : 'info');
+        chipTank.textContent = `💧 ${Math.round(d.tank || 0)} ml`;
+      }
+
+      const presEl = document.getElementById('hmiValPres');
+      if (presEl) presEl.innerHTML = `${Number(d.presion || 0).toFixed(1)}<span style="font-size:18px; color:#94a3b8;"> bar</span>`;
+      setTxt('hmiDimmerPctTxt', `Bomba ${Math.round(d.dimmer || 0)}%`);
+      const dimBar = document.getElementById('hmiDimmerBar');
+      if (dimBar) dimBar.style.inlineSize = `${Math.max(0, Math.min(100, Number(d.dimmer || 0)))}%`;
+
+      const stages = { 0: 'REPOSO', 1: 'E1 PRE-INF', 2: d.extMode == 1 ? 'BBW 9 BAR' : 'E2 PRINCIPAL', 3: 'E3 FINAL', 4: 'MANUAL/FIJA', 5: 'FRENO', 6: 'PAUSA BLOOM' };
+      setTxt('hmiStageBadge', d.vapor ? 'VAPOR' : (stages[d.pStage || 0] || 'REPOSO'));
+
+      const wEl = document.getElementById('hmiValWeight');
+      if (wEl) wEl.innerHTML = `${Number(d.peso || 0).toFixed(1)}<span style="font-size:18px; color:#94a3b8;"> g</span>`;
+      setTxt('hmiValFlow', `${Number(d.flow || 0).toFixed(1)} g/s`);
+      setTxt('hmiWeightGoalSub', `Meta: ${Number(d.effWeight || d.tWeight || 36).toFixed(1)} g`);
+      const dose = Number(d.dose || 0);
+      setTxt('hmiValRatio', dose >= 5 ? `1:${(Math.max(0, Number(d.peso || 0)) / dose).toFixed(1)}` : '1:--');
+
+      setTxt('hmiPresTargetTxt', `${Number(d.pTarget ?? 9.0).toFixed(1)} bar`);
+      const btnAuto = document.getElementById('hmiBtnPresAuto');
+      if (btnAuto) btnAuto.style.display = (d.bomba && !d.vapor && d.pOverride) ? 'inline-flex' : 'none';
+
+      const coolEl = document.getElementById('hmiCooldownAlert');
+      if (coolEl) coolEl.style.display = (d.cooldown && !d.vapor) ? 'flex' : 'none';
+
+      setTxt('hmiValTimer', `${Number(d.tiempo || 0).toFixed(1)} s`);
+
+      const pumpBtn = document.getElementById('hmiBtnPumpHero');
+      if (pumpBtn) {
+        pumpBtn.className = 'hmi-tbtn hmi-action-hero ' + (d.bomba ? 'stop' : 'primary');
+        pumpBtn.innerHTML = d.bomba
+          ? '<span style="font-size:28px;">⏹</span><span>DETENER</span>'
+          : '<span style="font-size:28px;">▶</span><span>EXTRAER</span>';
+      }
+
+      const steamNames = ['Reposo', 'Paso 1/4 Precal.', 'Paso 2/4 Vapor!', 'Paso 3/4 Pausa', 'Paso 4/4 Salir'];
+      const sStep = Number(d.steamStep || 0);
+      setTxt('hmiSteamSubTxt', steamNames[sStep] || 'Reposo');
+
+      const frenoBtn = document.getElementById('hmiBtnFrenoHero');
+      if (frenoBtn) {
+        frenoBtn.className = 'hmi-tbtn ' + (d.freno ? 'stop' : 'purple');
+        frenoBtn.style.opacity = (d.bomba && !d.vapor) ? '1' : '0.55';
+      }
+
+      // Perfiles y calibración
+      setTxt('hmiCfgPStg1', `${Number(d.pStg1 ?? 3.5).toFixed(1)}b`);
+      setTxt('hmiCfgTStg1', `${Number(d.tStg1 ?? 5.0).toFixed(1)}s`);
+      setTxt('hmiCfgPStg2', `${Number(d.pStg2 ?? 9.0).toFixed(1)}b`);
+      setTxt('hmiCfgPStg3', `${Number(d.pStg3 ?? 6.0).toFixed(1)}b`);
+      setTxt('hmiCfgPTailG', `${Math.round(d.pTailG ?? 10)}g`);
+      setTxt('hmiCfgPLim', `${Number(d.pLim ?? 10.0).toFixed(1)}b`);
+      setTxt('hmiCfgPre', `${Math.round(d.pre ?? 3)}s`);
+      setTxt('hmiCfgPausa', `${Math.round(d.pausa ?? 3)}s`);
+      setTxt('hmiCfgBPreP', `${Number(d.bPreP ?? 3.0).toFixed(1)}b`);
+      setTxt('hmiCfgBMaxP', `${Number(d.bMaxP ?? 9.0).toFixed(1)}b`);
+      setTxt('hmiCfgTRatio', `1:${Number(d.tRatio ?? 2.0).toFixed(1)}`);
+      setTxt('hmiCfgGrind', String(Number(d.grind ?? 2.5).toFixed(1)).replace('.', ','));
+      setTxt('hmiCfgDMin', `${Math.round(d.dMin ?? 60)}%`);
+      setTxt('hmiCfgOffset', `${Number(d.offset ?? -5.0).toFixed(1)}C`);
+      setTxt('hmiTankBigTxt', `${Math.round(d.tank || 0)} ml`);
+      const tBar = document.getElementById('hmiTankFillBar');
+      if (tBar) tBar.style.inlineSize = `${Math.min(100, (Number(d.tank || 0) / 1500) * 100).toFixed(1)}%`;
+
+      // Post-shot resumen
+      setTxt('hmiPostScoreT', `${Math.round(d.sTemp || 0)}%`);
+      setTxt('hmiPostScoreP', `${Math.round(d.sPres || 0)}%`);
+      setTxt('hmiPostPeakP', `${Number(d.peakP || 0).toFixed(1)} b`);
+      if (d.hasAdvice) {
+        const delta = Number(d.grindDelta || 0);
+        const recTxt = String(Number(d.recGrind || d.grind || 2.5).toFixed(1)).replace('.', ',');
+        let act = `MANTEN ${recTxt}`;
+        if (delta > 0.01) act = `SUBE A ${recTxt}`;
+        else if (delta < -0.01) act = `BAJA A ${recTxt}`;
+        else if (d.grindReason === 'REVISAR PREP' || d.grindReason === 'FLUJO BAJO') act = d.grindReason;
+        setTxt('hmiPostDf54Action', act);
+        setTxt('hmiPostDf54Sub', `Anterior ${String(Number(d.prevGrind || 2.5).toFixed(1)).replace('.', ',')} · ${d.grindUm > 0 ? '+' : ''}${d.grindUm || 0} um (${d.grindReason || 'OK'})`);
+      }
+
+      if (hmiActiveTab === 'home') renderHmiChart();
+    }
+
+    function renderHmiChart() {
+      const c = document.getElementById('hmiLiveCanvas');
+      if (!c) return;
+      const w = Math.max(200, c.clientWidth || 430);
+      const h = Math.max(120, c.clientHeight || 260);
+      const dpr = window.devicePixelRatio || 1;
+      if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+        c.width = Math.round(w * dpr);
+        c.height = Math.round(h * dpr);
+      }
+      const g = c.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+
+      // Rejilla suave de presión (0 - 12 bar)
+      g.strokeStyle = 'rgba(148,163,184,0.12)';
+      g.lineWidth = 1;
+      g.font = '10px system-ui, sans-serif';
+      g.fillStyle = '#64748b';
+      for (let b = 3; b <= 12; b += 3) {
+        const y = h - (b / 12) * (h - 16) - 8;
+        g.beginPath();
+        g.moveTo(0, y);
+        g.lineTo(w, y);
+        g.stroke();
+        g.fillText(`${b}b`, 6, y - 3);
+      }
+
+      const len = hmiSeries.p.length;
+      if (len < 2) {
+        g.fillStyle = '#64748b';
+        g.font = 'bold 13px system-ui, sans-serif';
+        g.textAlign = 'center';
+        g.fillText('Listo para extraer · Pulsa ▶ EXTRAER o 🧪 Simular Shot', w / 2, h / 2);
+        g.textAlign = 'left';
+        return;
+      }
+
+      const drawLine = (arr, color, mapY, dashed) => {
+        g.save();
+        g.strokeStyle = color;
+        g.lineWidth = dashed ? 1.5 : 2.5;
+        if (dashed) g.setLineDash([5, 4]);
+        g.beginPath();
+        for (let i = 0; i < len; i++) {
+          const x = (i / Math.max(1, len - 1)) * (w - 12) + 6;
+          const y = mapY(arr[i]);
+          if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        g.stroke();
+        g.restore();
+      };
+
+      drawLine(hmiSeries.pt, 'rgba(125,211,252,0.55)', (v) => h - (Math.max(0, Math.min(12, v)) / 12) * (h - 16) - 8, true);
+      drawLine(hmiSeries.p, '#38bdf8', (v) => h - (Math.max(0, Math.min(12, v)) / 12) * (h - 16) - 8, false);
+      drawLine(hmiSeries.t, '#f59e0b', (v) => h - (Math.max(0, Math.min(15, v - 85)) / 15) * (h - 16) - 8, false);
+      drawLine(hmiSeries.w, '#10b981', (v) => h - (Math.max(0, Math.min(50, v)) / 50) * (h - 16) - 8, false);
+    }
+
+    function renderHmiHistoryList() {
+      const box = document.getElementById('hmiHistoryList');
+      const cnt = document.getElementById('hmiHistCount');
+      if (!box) return;
+      box.innerHTML = '';
+      const list = Array.isArray(globalHistory) ? globalHistory : [];
+      if (cnt) cnt.textContent = `${list.length} registros`;
+      if (list.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'color:#64748b; font-size:13px; padding:18px; text-align:center;';
+        empty.textContent = 'Aún no hay extracciones guardadas en la memoria de la ESP32.';
+        box.appendChild(empty);
+        return;
+      }
+      list.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hmi-tbtn';
+        btn.style.cssText = 'justify-content:space-between; padding:10px 12px; min-block-size:52px; inline-size:100%;';
+        const left = document.createElement('span');
+        left.textContent = `#${idx + 1} · ${item.isSteam ? '💨 Vapor' : '☕ Espresso'} ${Number(item.duration || 0).toFixed(1)}s`;
+        const right = document.createElement('span');
+        right.style.color = '#38bdf8';
+        right.textContent = `Pico ${Number(item.maxP || 0).toFixed(1)}b · ${Number(item.maxT || 0).toFixed(1)}°C`;
+        btn.append(left, right);
+        btn.addEventListener('click', () => {
+          cerrarHmi7Preview();
+          verGraficoHistorial(idx);
+        });
+        box.appendChild(btn);
       });
     }
 
