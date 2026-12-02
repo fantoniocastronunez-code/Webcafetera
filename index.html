@@ -3379,6 +3379,13 @@
               <input type="text" id="bfRoaster" name="roaster" maxlength="23" placeholder="Ej. Triciclo / Origen">
             </div>
             <div class="vault-field">
+              <label for="bfBrewType">Uso Principal *</label>
+              <select id="bfBrewType" name="brewType" onchange="actualizarTipoGranoFormulario()">
+                <option value="espresso">☕ Espresso</option>
+                <option value="filter">🫖 Filtrados / Pour-Over</option>
+              </select>
+            </div>
+            <div class="vault-field">
               <label for="bfProcess">Proceso</label>
               <select id="bfProcess" name="process">
                 <option value="Lavado">Lavado</option>
@@ -3400,6 +3407,14 @@
               <label for="bfRemG">Stock Restante (g)</label>
               <input type="number" id="bfRemG" name="remGrams" step="0.1" min="0" max="5000" value="250" required>
             </div>
+          </div>
+
+          <div id="bfFilterHint" hidden
+            style="font-size:11px; color:#7dd3fc; background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.35); border-radius:6px; padding:8px 10px;">
+            🫖 Modo <b>Filtrados / Pour-Over</b>: no se anotan dosis fija, ratio, temperatura de caldera, molienda DF54 ni pre-infusión. El stock se descuenta directo al preparar en Pour-Over.
+          </div>
+
+          <div id="bfEspressoSection" class="vault-form-grid">
             <div class="vault-field">
               <label for="bfDose">Dosis Receta (g)</label>
               <input type="number" id="bfDose" name="doseGrams" step="0.1" min="7" max="30" value="19.0" required>
@@ -7959,6 +7974,43 @@
     if (!Array.isArray(pastBeansArchive)) pastBeansArchive = [];
     let beanRealCupsMap = JSON.parse(localStorage.getItem('ikape_bean_real_cups') || '{}');
     if (!beanRealCupsMap || typeof beanRealCupsMap !== 'object' || Array.isArray(beanRealCupsMap)) beanRealCupsMap = {};
+    let beanBrewTypesMap = JSON.parse(localStorage.getItem('ikape_bean_brew_types') || '{}');
+    if (!beanBrewTypesMap || typeof beanBrewTypesMap !== 'object' || Array.isArray(beanBrewTypesMap)) beanBrewTypesMap = {};
+
+    function parsearProcesoYTipoGrano(b) {
+      const rawProc = String((b && b.process) || 'Lavado').trim();
+      const hasPrefix = rawProc.startsWith('F|');
+      const cleanProc = hasPrefix ? (rawProc.slice(2).trim() || 'Lavado') : (rawProc || 'Lavado');
+      const key = claveGranoTazas(b);
+      const localType = key ? beanBrewTypesMap[key] : null;
+      const isFilter = hasPrefix || (b && b.brewType === 'filter') || localType === 'filter';
+      return {
+        isFilter,
+        brewType: isFilter ? 'filter' : 'espresso',
+        process: cleanProc
+      };
+    }
+
+    function guardarTipoGranoLocal(b, isFilter) {
+      const key = claveGranoTazas(b);
+      if (!key) return;
+      beanBrewTypesMap[key] = isFilter ? 'filter' : 'espresso';
+      localStorage.setItem('ikape_bean_brew_types', JSON.stringify(beanBrewTypesMap));
+    }
+
+    function actualizarTipoGranoFormulario() {
+      const typeSel = document.getElementById('bfBrewType');
+      const espSec = document.getElementById('bfEspressoSection');
+      const fltHint = document.getElementById('bfFilterHint');
+      if (!typeSel || !espSec) return;
+      const isFilter = (typeSel.value === 'filter');
+      espSec.hidden = isFilter;
+      if (fltHint) fltHint.hidden = !isFilter;
+      espSec.querySelectorAll('input').forEach((inp) => {
+        inp.required = !isFilter;
+        inp.disabled = isFilter;
+      });
+    }
 
     function claveGranoTazas(b) {
       if (!b) return '';
@@ -8293,7 +8345,9 @@
         listEl.innerHTML = '<div style="color:#94a3b8; font-size:12px;">No hay bolsas con stock disponible. Agrega una nueva bolsa abajo o repón una de Cafés Pasados.</div>';
       } else {
         activeBeans.forEach((b) => {
-          const isAct = Number(b.id) === Number(vaultActiveBeanId);
+          const tipoInfo = parsearProcesoYTipoGrano(b);
+          const isFilter = tipoInfo.isFilter;
+          const isAct = !isFilter && Number(b.id) === Number(vaultActiveBeanId);
           const initG = Math.max(1, Number(b.initGrams || 250));
           const remG = Math.max(0, Number(b.remGrams || 0));
           const doseG = Math.max(7, Number(b.doseGrams || 18.5));
@@ -8302,6 +8356,18 @@
           const fresh = calcularFrescuraPostTueste(b.roastDate);
           const outW = (doseG * Number(b.targetRatio || 2.0)).toFixed(1);
           const cupsInfo = obtenerInfoTazasCafe(b);
+          const typeBadgeHtml = isFilter
+            ? `<span class="fresh-badge" style="color:#7dd3fc; border-color:rgba(56,189,248,0.45); background:rgba(56,189,248,0.12);">🫖 FILTRADOS</span>`
+            : `<span class="fresh-badge" style="color:#fde68a; border-color:rgba(245,158,11,0.40); background:rgba(245,158,11,0.10);">☕ ESPRESSO</span>`;
+
+          const recipeHtml = isFilter
+            ? `<div style="font-size:11px; color:#bae6fd; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.28); border-radius:5px; padding:6px 8px;">
+                🫖 Grano exclusivo para <b>Filtrados / Pour-Over</b> (sin parámetros de espresso)
+              </div>`
+            : `<div style="font-size:11px; color:#e2e8f0; background:#121212; border:1px solid #2b2b2b; border-radius:5px; padding:6px 8px;">
+                Dosis <b>${doseG.toFixed(1)}g</b> → <b>${outW}g</b> (1:${Number(b.targetRatio || 2).toFixed(1)})<br>
+                Bloque <b>${Math.round(b.targetTemp || 93)}°C</b> · DF54 <b>${fmtComma(b.grindDf54 || 2.0)}</b> · Pre ${b.preSec || 3}s / Pausa ${b.pauseSec || 3}s
+              </div>`;
 
           const card = document.createElement('div');
           card.className = 'bean-card' + (isAct ? ' is-active' : '');
@@ -8312,35 +8378,47 @@
                   ${isAct ? '★ ' : ''}${escapeHtmlSafe(b.name)}
                 </div>
                 <div style="font-size:11px; color:#94a3b8;">
-                  ${escapeHtmlSafe(b.roaster || 'Tostador local')} · ${escapeHtmlSafe(b.process || 'Lavado')}
+                  ${escapeHtmlSafe(b.roaster || 'Tostador local')} · ${escapeHtmlSafe(tipoInfo.process)}
                 </div>
               </div>
-              <span class="fresh-badge ${fresh.cls}">${escapeHtmlSafe(fresh.label)}</span>
+              <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+                ${typeBadgeHtml}
+                <span class="fresh-badge ${fresh.cls}">${escapeHtmlSafe(fresh.label)}</span>
+              </div>
             </div>
 
             <div>
               <div style="display:flex; justify-content:space-between; font-size:11px; color:#cbd5e1;">
                 <span>Stock: <b>${remG.toFixed(1)}g</b> / ${initG.toFixed(0)}g</span>
-                <span style="color:${shotsLeft <= 2 ? '#f87171' : '#94a3b8'};">~${shotsLeft} shots · ☕ ${escapeHtmlSafe(cupsInfo.label)}</span>
+                <span style="color:${(!isFilter && shotsLeft <= 2) ? '#f87171' : '#94a3b8'};">${isFilter ? '' : `~${shotsLeft} shots · `}☕ ${escapeHtmlSafe(cupsInfo.label)}</span>
               </div>
               <div class="dose-progress-track" style="margin-top:4px;">
                 <div class="dose-progress-fill" style="inline-size:${pct}%; background:${pct < 20 ? '#ef4444' : '#10b981'};"></div>
               </div>
             </div>
 
-            <div style="font-size:11px; color:#e2e8f0; background:#121212; border:1px solid #2b2b2b; border-radius:5px; padding:6px 8px;">
-              Dosis <b>${doseG.toFixed(1)}g</b> → <b>${outW}g</b> (1:${Number(b.targetRatio || 2).toFixed(1)})<br>
-              Bloque <b>${Math.round(b.targetTemp || 93)}°C</b> · DF54 <b>${fmtComma(b.grindDf54 || 2.0)}</b> · Pre ${b.preSec || 3}s / Pausa ${b.pauseSec || 3}s
-            </div>
+            ${recipeHtml}
 
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto;">
-              <button type="button" class="ikape-mini-btn" style="flex:1 1 130px; border-color:#10b981; color:#6ee7b7;" data-act="select">⚡ ${isAct ? 'RE-APLICAR A OSTER' : 'ACTIVAR Y ENVIAR'}</button>
+              ${isFilter
+                ? `<button type="button" class="ikape-mini-btn" style="flex:1 1 130px; border-color:#38bdf8; color:#7dd3fc;" data-act="use-po">🫖 USAR EN POUR-OVER</button>`
+                : `<button type="button" class="ikape-mini-btn" style="flex:1 1 130px; border-color:#10b981; color:#6ee7b7;" data-act="select">⚡ ${isAct ? 'RE-APLICAR A OSTER' : 'ACTIVAR Y ENVIAR'}</button>`
+              }
               <button type="button" class="ikape-mini-btn" data-act="edit" aria-label="Editar ${escapeHtmlSafe(b.name)}">✏️</button>
               <button type="button" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" data-act="del" aria-label="Eliminar ${escapeHtmlSafe(b.name)}">🗑️</button>
             </div>
           `;
 
-          card.querySelector('[data-act="select"]').addEventListener('click', () => activarBolsaEnSistema(b.id, b.name));
+          if (isFilter) {
+            card.querySelector('[data-act="use-po"]').addEventListener('click', () => {
+              poSelectedBeanId = Number(b.id);
+              localStorage.setItem('po_selected_bean_id', String(poSelectedBeanId));
+              document.getElementById('beansVaultDialog')?.close();
+              setMainView('pourover');
+            });
+          } else {
+            card.querySelector('[data-act="select"]').addEventListener('click', () => activarBolsaEnSistema(b.id, b.name));
+          }
           card.querySelector('[data-act="edit"]').addEventListener('click', () => cargarBolsaEnFormulario(b));
           card.querySelector('[data-act="del"]').addEventListener('click', () => eliminarBolsaDeIkape(b.id, b.name));
           listEl.appendChild(card);
@@ -8357,6 +8435,8 @@
         pastListEl.innerHTML = '';
 
         combinedPast.forEach((b) => {
+          const tipoInfo = parsearProcesoYTipoGrano(b);
+          const isFilter = tipoInfo.isFilter;
           const initG = Math.max(1, Number(b.initGrams || 250));
           const doseG = Math.max(7, Number(b.doseGrams || 18.5));
           const outW = (doseG * Number(b.targetRatio || 2.0)).toFixed(1);
@@ -8364,16 +8444,25 @@
           const roastTxt = b.roastDate ? ` · Tueste ${escapeHtmlSafe(b.roastDate)}` : '';
           const finishedTxt = b.finishedAt ? ` · Fin ${escapeHtmlSafe(b.finishedAt)}` : '';
 
+          const pastRecipeHtml = isFilter
+            ? `<div style="font-size:11px; color:#7dd3fc; background:#121212; border:1px solid #262930; border-radius:5px; padding:6px 8px;">
+                🫖 Bolsa de Filtrados / Pour-Over
+              </div>`
+            : `<div style="font-size:11px; color:#cbd5e1; background:#121212; border:1px solid #262930; border-radius:5px; padding:6px 8px;">
+                Última receta: <b>${doseG.toFixed(1)}g</b> → <b>${outW}g</b> (1:${Number(b.targetRatio || 2).toFixed(1)})<br>
+                Bloque <b>${Math.round(b.targetTemp || 93)}°C</b> · DF54 <b>${fmtComma(b.grindDf54 || 2.0)}</b> · Pre ${b.preSec || 3}s / Pausa ${b.pauseSec || 3}s
+              </div>`;
+
           const card = document.createElement('div');
           card.className = 'bean-card is-depleted';
           card.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
               <div>
                 <div style="font-weight:bold; font-size:14px; color:#e2e8f0;">
-                  ${escapeHtmlSafe(b.name)}
+                  ${isFilter ? '🫖 ' : '☕ '}${escapeHtmlSafe(b.name)}
                 </div>
                 <div style="font-size:11px; color:#94a3b8;">
-                  ${escapeHtmlSafe(b.roaster || 'Tostador local')} · ${escapeHtmlSafe(b.process || 'Lavado')}${roastTxt}
+                  ${escapeHtmlSafe(b.roaster || 'Tostador local')} · ${escapeHtmlSafe(tipoInfo.process)}${roastTxt}
                 </div>
               </div>
               <span class="fresh-badge" style="color:#fca5a5; border-color:rgba(239,68,68,0.45); background:rgba(239,68,68,0.12);">${b._archived ? 'ARCHIVADO' : 'AGOTADO'}</span>
@@ -8384,10 +8473,7 @@
               <span style="font-size:10px; color:#64748b;">Bolsa ${initG.toFixed(0)}g${finishedTxt}</span>
             </div>
 
-            <div style="font-size:11px; color:#cbd5e1; background:#121212; border:1px solid #262930; border-radius:5px; padding:6px 8px;">
-              Última receta: <b>${doseG.toFixed(1)}g</b> → <b>${outW}g</b> (1:${Number(b.targetRatio || 2).toFixed(1)})<br>
-              Bloque <b>${Math.round(b.targetTemp || 93)}°C</b> · DF54 <b>${fmtComma(b.grindDf54 || 2.0)}</b> · Pre ${b.preSec || 3}s / Pausa ${b.pauseSec || 3}s
-            </div>
+            ${pastRecipeHtml}
 
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto;">
               ${b._archived
@@ -8424,6 +8510,7 @@
 
     function archivarCafeAgotado(b) {
       const cupsInfo = obtenerInfoTazasCafe(b);
+      const tipoInfo = parsearProcesoYTipoGrano(b);
       if (!confirm(`¿Archivar «${b.name}» (${cupsInfo.label}) en Cafés Pasados y liberar su espacio en la ESP32 IKAPE?`)) return;
       fetch(`http://192.168.1.190/deleteBean?id=${b.id}`)
         .then(r => {
@@ -8434,7 +8521,8 @@
             name: b.name,
             roaster: b.roaster || '',
             roastDate: b.roastDate || '',
-            process: b.process || 'Lavado',
+            process: tipoInfo.process,
+            brewType: tipoInfo.brewType,
             initGrams: Number(b.initGrams || 250),
             remGrams: 0,
             doseGrams: Number(b.doseGrams || 18.5),
@@ -8481,10 +8569,13 @@
     }
 
     function cargarBolsaEnFormulario(b) {
+      const tipoInfo = parsearProcesoYTipoGrano(b);
       document.getElementById('bfId').value = b.id;
       document.getElementById('bfName').value = b.name || '';
       document.getElementById('bfRoaster').value = b.roaster || '';
-      document.getElementById('bfProcess').value = b.process || 'Lavado';
+      const btEl = document.getElementById('bfBrewType');
+      if (btEl) btEl.value = tipoInfo.brewType;
+      document.getElementById('bfProcess').value = tipoInfo.process || 'Lavado';
       document.getElementById('bfRoastDate').value = b.roastDate || '';
       document.getElementById('bfInitG').value = b.initGrams || 250;
       document.getElementById('bfRemG').value = b.remGrams ?? 250;
@@ -8495,6 +8586,7 @@
       document.getElementById('bfPre').value = b.preSec ?? 3;
       document.getElementById('bfPausa').value = b.pauseSec ?? 3;
       document.getElementById('bfExp').value = b.expSec ?? 30;
+      actualizarTipoGranoFormulario();
       document.getElementById('beanFormLegend').innerText = `✏️ EDITANDO BOLSA: ${b.name}`;
       document.getElementById('bfName').focus();
     }
@@ -8502,6 +8594,9 @@
     function limpiarFormularioBolsa() {
       document.getElementById('bfId').value = '-1';
       document.getElementById('beanVaultForm').reset();
+      const btEl = document.getElementById('bfBrewType');
+      if (btEl) btEl.value = 'espresso';
+      actualizarTipoGranoFormulario();
       document.getElementById('beanFormLegend').innerText = '➕ AGREGAR / EDITAR BOLSA DE CAFÉ';
     }
 
@@ -8523,23 +8618,35 @@
         form.querySelector(':invalid')?.focus();
         return;
       }
+      const brewType = document.getElementById('bfBrewType')?.value || 'espresso';
+      const isFilter = (brewType === 'filter');
+      const rawName = String(document.getElementById('bfName')?.value || '').trim();
+      const rawId = String(document.getElementById('bfId')?.value || '-1').trim();
+      const rawProcess = String(document.getElementById('bfProcess')?.value || 'Lavado').trim().replace(/^F\|/, '');
+
       const params = new URLSearchParams();
       new FormData(form).forEach((val, key) => {
+        if (key === 'brewType' || key === 'process') return;
         const cleanVal = String(val).trim();
         if (key === 'id' && cleanVal === '-1') return;
         params.append(key, ['initGrams', 'remGrams', 'doseGrams', 'targetRatio', 'targetTemp', 'grindDf54'].includes(key)
           ? cleanVal.replace(',', '.')
           : cleanVal);
       });
+      const encodedProc = isFilter ? ('F|' + rawProcess).slice(0, 15) : rawProcess.slice(0, 15);
+      params.set('process', encodedProc);
+
       fetch('http://192.168.1.190/saveBean?' + params.toString())
         .then(r => {
           if (r.status === 409) throw new Error('FULL');
           return r.json();
         })
-        .then(() => {
+        .then((res) => {
+          const savedId = (res && res.id !== undefined) ? res.id : (rawId !== '-1' ? Number(rawId) : null);
+          guardarTipoGranoLocal({ id: savedId, name: rawName }, isFilter);
           limpiarFormularioBolsa();
           cargarBovedaDesdeIkape(false);
-          mostrarToastIkape('Bolsa guardada en memoria Flash IKAPE ✔', '#10b981');
+          mostrarToastIkape(`Bolsa (${isFilter ? 'Filtrados' : 'Espresso'}) guardada en ESP32 IKAPE ✔`, '#10b981');
         })
         .catch((err) => {
           mostrarToastIkape(err.message === 'FULL' ? 'Bóveda llena (máx. 8 bolsas)' : 'Sin conexión con ESP32 IKAPE (.190)', '#e74c3c');
@@ -8623,7 +8730,12 @@
       const sel = document.getElementById('poBeanSel');
       if (!sel) return;
       const allBeans = Array.isArray(vaultBeansCache) ? vaultBeansCache : [];
-      const availableBeans = allBeans.filter((b) => Number(b.remGrams || 0) > 0.05);
+      const sortedBeans = [...allBeans].sort((a, b) => {
+        const af = parsearProcesoYTipoGrano(a).isFilter ? 0 : 1;
+        const bf = parsearProcesoYTipoGrano(b).isFilter ? 0 : 1;
+        return af - bf;
+      });
+      const availableBeans = sortedBeans.filter((b) => Number(b.remGrams || 0) > 0.05);
 
       sel.innerHTML = '';
       const noneOpt = document.createElement('option');
@@ -8633,12 +8745,14 @@
         : '-- Sin descontar de la bóveda --';
       sel.appendChild(noneOpt);
 
-      allBeans.forEach((b) => {
+      sortedBeans.forEach((b) => {
         const rem = Math.max(0, Number(b.remGrams || 0));
-        const isAct = Number(b.id) === Number(vaultActiveBeanId);
+        const isFilter = parsearProcesoYTipoGrano(b).isFilter;
+        const isAct = !isFilter && Number(b.id) === Number(vaultActiveBeanId);
         const opt = document.createElement('option');
         opt.value = String(b.id);
-        opt.textContent = `${isAct ? '★ ' : ''}${b.name} (${rem.toFixed(1)}g disp.)${rem <= 0.05 ? ' · Agotado' : ''}`;
+        const typePrefix = isFilter ? '🫖 ' : '☕ ';
+        opt.textContent = `${typePrefix}${isAct ? '★ ' : ''}${b.name} (${rem.toFixed(1)}g disp.)${rem <= 0.05 ? ' · Agotado' : ''}`;
         if (rem <= 0.05 && Number(b.id) !== poSelectedBeanId) {
           opt.disabled = true;
         }
@@ -8647,8 +8761,10 @@
 
       const hasChosen = poSelectedBeanId !== null && allBeans.some((b) => Number(b.id) === Number(poSelectedBeanId));
       if (!hasChosen) {
+        const firstFilterAvail = availableBeans.find((b) => parsearProcesoYTipoGrano(b).isFilter);
         const actOk = availableBeans.find((b) => Number(b.id) === Number(vaultActiveBeanId));
-        if (actOk) poSelectedBeanId = Number(actOk.id);
+        if (firstFilterAvail) poSelectedBeanId = Number(firstFilterAvail.id);
+        else if (actOk) poSelectedBeanId = Number(actOk.id);
         else if (availableBeans.length > 0) poSelectedBeanId = Number(availableBeans[0].id);
         else poSelectedBeanId = null;
       }
@@ -8744,6 +8860,11 @@
 
       bean.remGrams = newRem;
       bean.cups = newCups;
+      const cupKey = claveGranoTazas(bean);
+      if (cupKey) {
+        beanRealCupsMap[cupKey] = Math.max(Number(beanRealCupsMap[cupKey] || 0) + 1, newCups);
+        localStorage.setItem('ikape_bean_real_cups', JSON.stringify(beanRealCupsMap));
+      }
       poDeductedForRun = true;
       localStorage.setItem('ikape_beans_vault_cache', JSON.stringify(vaultBeansCache));
       poblarSelectorGranosPourover();
