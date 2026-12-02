@@ -2999,10 +2999,15 @@
                 <span>☕ OSTER 7200 PRO</span>
                 <button type="button" id="hmiTopModeBtn" class="hmi-chip info" onclick="hmiToggleExtMode()">FLOW
                   PROFILING</button>
+                <button type="button" id="hmiChipBean" class="hmi-chip" onclick="abrirBovedaCafes()"
+                  title="Grano en uso actual (clic para abrir Bóveda de Cafés)"
+                  style="max-inline-size:200px;"><span id="hmiChipBeanTxt"
+                    style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🫘 --</span></button>
               </div>
               <div class="hmi-chip-row">
                 <span id="hmiChipHeat" class="hmi-chip">● CALDERA OFF</span>
-                <span id="hmiChipWs" class="hmi-chip">WS --</span>
+                <span id="hmiChipWs" class="hmi-chip"
+                  title="WebSocket en tiempo real (puerto 81: ws://192.168.1.68:81)">WS --</span>
                 <span id="hmiChipBle" class="hmi-chip">BLE --</span>
                 <span id="hmiChipIkape" class="hmi-chip">IKAPE --</span>
                 <button type="button" id="hmiChipTank" class="hmi-chip info" onclick="hmiSwitchTab('machine')">💧 1000
@@ -6886,6 +6891,9 @@
       } else {
         sumEl.innerHTML = `🫘 Grano activo: <span style="color:#94a3b8;">Abre «Bóveda Cafés» para elegir</span>`;
       }
+      if (typeof isHmiPreviewOpen === 'function' && isHmiPreviewOpen() && typeof renderHmiUi === 'function') {
+        renderHmiUi();
+      }
     }
     actualizarResumenGranoActivoDashboard();
 
@@ -8252,6 +8260,22 @@
       if (topModeBtn) {
         topModeBtn.textContent = d.extMode == 1 ? '⚖️ BREW BY WEIGHT' : '🎚️ FLOW PROFILING';
         topModeBtn.className = 'hmi-chip ' + (d.extMode == 1 ? 'ok' : 'info');
+      }
+
+      const chipBean = document.getElementById('hmiChipBean');
+      const chipBeanTxt = document.getElementById('hmiChipBeanTxt');
+      if (chipBean && chipBeanTxt) {
+        const activeVaultBean = (!hmiDemoActive && typeof vaultBeansCache !== 'undefined')
+          ? vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId))
+          : null;
+        const beanName = String(
+          (activeVaultBean && activeVaultBean.name) ||
+          d.bean ||
+          (!hmiDemoActive && typeof perfilesBbw !== 'undefined' && perfilesBbw[perfilActivo]?.bean) ||
+          ''
+        ).trim();
+        chipBean.className = 'hmi-chip ' + (beanName ? 'warn' : '');
+        chipBeanTxt.textContent = beanName ? `🫘 ${beanName}` : '🫘 Sin grano';
       }
 
       const chipBle = document.getElementById('hmiChipBle');
