@@ -1641,6 +1641,7 @@
       border-color: var(--danger);
     }
 
+    .espresso-main-view,
     .po-main-view {
       display: flex;
       flex-direction: column;
@@ -1648,9 +1649,9 @@
       width: 100%;
     }
 
-    .po-main-view[hidden],
-    #espressoMainView[hidden] {
-      display: none;
+    .espresso-main-view[hidden],
+    .po-main-view[hidden] {
+      display: none !important;
     }
 
     .po-header-bar {
@@ -2589,7 +2590,7 @@
   </header>
 
   <div class="dashboard">
-    <section id="espressoMainView" style="display:flex; flex-direction:column; gap:16px; width:100%;">
+    <section id="espressoMainView" class="espresso-main-view">
     <!-- FILA HERO: 4 TARJETAS KPI (WARM SPECIALTY ATELIER) -->
     <section class="atelier-kpi-row" aria-label="Telemetría principal">
       <!-- 1. Temperatura Caldera con Arc Gauge -->
