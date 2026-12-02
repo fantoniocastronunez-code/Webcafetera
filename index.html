@@ -453,8 +453,9 @@
       border: none;
       display: flex;
       flex-direction: column;
-      padding: max(14px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
-      background: #121212;
+      padding: max(12px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+      background: #0d1117;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       overflow-y: auto;
       overscroll-behavior: contain;
       gap: 10px;
@@ -463,16 +464,16 @@
     .report-header {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
+      align-items: center;
+      gap: 12px;
       flex-wrap: wrap;
-      border-bottom: 1px solid #333;
-      padding-bottom: 8px;
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 10px;
     }
 
     .report-header-info {
       min-inline-size: 0;
-      flex: 1 1 220px;
+      flex: 1 1 260px;
     }
 
     .report-title-row {
@@ -483,11 +484,20 @@
     }
 
     .report-title-heading {
-      color: var(--accent);
-      font-size: 18px;
-      font-weight: bold;
+      color: #f8fafc;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
       margin: 0;
       text-wrap: balance;
+    }
+
+    .report-meta-row {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 4px;
+      line-height: 1.35;
+      font-variant-numeric: tabular-nums;
     }
 
     .report-header-actions {
@@ -495,6 +505,100 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+    }
+
+    .report-shot-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .report-shot-nav[hidden] {
+      display: none;
+    }
+
+    .report-nav-btn {
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      min-block-size: 32px;
+      min-inline-size: 32px;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .report-nav-btn:hover:not(:disabled) {
+      background: #21262d;
+      color: #fff;
+    }
+
+    .report-nav-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .report-select {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      min-block-size: 32px;
+      max-inline-size: 210px;
+      cursor: pointer;
+    }
+
+    .report-select:focus-visible,
+    .report-nav-btn:focus-visible,
+    .report-header-btn:focus-visible {
+      outline: 2px solid #38bdf8;
+      outline-offset: 2px;
+    }
+
+    .report-header-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      min-block-size: 36px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .report-header-btn:hover {
+      background: #21262d;
+      border-color: #475569;
+    }
+
+    .report-header-btn.is-csv {
+      border-color: rgba(59, 130, 246, 0.5);
+      background: rgba(59, 130, 246, 0.14);
+      color: #93c5fd;
+    }
+
+    .report-header-btn.is-csv:hover {
+      background: rgba(59, 130, 246, 0.24);
+      color: #fff;
+    }
+
+    .report-header-btn[hidden] {
+      display: none;
     }
 
     .phase-badge {
@@ -585,55 +689,96 @@
     }
 
     .chart-close-btn {
-      background: #1f1f1f;
-      border: 1px solid #444;
-      color: var(--danger);
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 16px;
-      font-weight: bold;
+      background: #161b22;
+      border: 1px solid #30363d;
+      color: #f87171;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
       cursor: pointer;
+      min-block-size: 36px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .chart-close-btn:hover {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(248, 113, 113, 0.55);
     }
 
     .report-stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
       gap: 8px;
-      background: #181818;
-      padding: 10px;
-      border-radius: 8px;
-      border: 1px solid #333;
-      font-family: monospace;
+      background: #161b22;
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid #21262d;
     }
 
     .report-stat-card {
-      background: #111;
-      border: 1px solid #2b2b2b;
-      border-radius: 6px;
-      padding: 7px 9px;
+      background: #0d1117;
+      border: 1px solid #21262d;
+      border-radius: 8px;
+      padding: 8px 11px;
       min-inline-size: 0;
-      min-block-size: 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .report-stat-card.is-highlight {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, #0d1117 100%);
     }
 
     .report-stat-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
       font-size: 10px;
-      color: #888;
+      font-weight: 700;
+      color: #8b949e;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.06em;
+    }
+
+    .report-stat-val-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .report-stat-val {
-      font-size: 16px;
-      font-weight: bold;
-      color: #fff;
-      margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 18px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.2;
       overflow-wrap: break-word;
     }
 
+    .report-dose-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
     .report-stat-sub {
-      font-size: 10px;
+      font-size: 11px;
       color: #94a3b8;
-      margin-top: 2px;
+      line-height: 1.3;
+      font-variant-numeric: tabular-nums;
       overflow-wrap: break-word;
     }
 
@@ -749,7 +894,11 @@
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 8px 12px;
+      padding: 6px 10px;
+      background: #161b22;
+      border: 1px solid #21262d;
+      border-radius: 10px;
     }
 
     .report-layer-bar {
@@ -759,21 +908,46 @@
       align-items: center;
     }
 
+    .report-toolbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-inline-start: auto;
+    }
+
+    .report-compare-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    .report-compare-wrap[hidden] {
+      display: none;
+    }
+
     .layer-pill {
-      background: #1a1a1a;
-      border: 1px solid #444;
-      color: #888;
-      padding: 4px 9px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      color: #8b949e;
+      padding: 4px 10px;
       border-radius: 999px;
       font-size: 11px;
-      font-weight: bold;
+      font-weight: 700;
       cursor: pointer;
-      transition: 0.15s;
+      min-block-size: 30px;
+      transition: background 0.15s, opacity 0.15s, border-color 0.15s;
     }
 
     .layer-pill.active {
-      background: #242424;
-      color: #fff;
+      background: #1c2128;
+      color: #f8fafc;
+    }
+
+    .layer-pill:not(.active) {
+      opacity: 0.45;
     }
 
     .report-milestones {
@@ -782,20 +956,21 @@
       gap: 6px;
       align-items: center;
       font-size: 11px;
+      font-variant-numeric: tabular-nums;
     }
 
     .milestone-chip {
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.4);
-      color: #fbbf24;
+      background: rgba(148, 163, 184, 0.10);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #cbd5e1;
       padding: 3px 8px;
-      border-radius: 4px;
-      font-weight: bold;
+      border-radius: 6px;
+      font-weight: 600;
     }
 
     .report-canvas-wrap {
-      flex: 1 1 260px;
-      min-block-size: 240px;
+      flex: 1 1 360px;
+      min-block-size: clamp(320px, 50dvh, 560px);
       position: relative;
     }
 
@@ -804,9 +979,9 @@
       inline-size: 100%;
       block-size: 100%;
       margin-top: 0;
-      background: #0a0a0a;
-      border: 1px solid #333;
-      border-radius: 6px;
+      background: #090d13;
+      border: 1px solid #21262d;
+      border-radius: 10px;
       touch-action: none;
     }
 
@@ -2480,61 +2655,72 @@
             <h1 id="chartTitle" class="report-title-heading">EXTRACCIÓN</h1>
             <span id="chartPhaseBadge" class="phase-badge" hidden></span>
           </div>
-          <div id="chartMetaRow" style="font-size: 11px; color: #94a3b8; text-transform: none; margin-top: 3px;"></div>
+          <div id="chartMetaRow" class="report-meta-row"></div>
         </div>
         <div class="report-header-actions">
+          <div id="chartShotNavGroup" class="report-shot-nav" hidden>
+            <button type="button" id="btnPrevShot" class="report-nav-btn" title="Extracción más reciente"
+              aria-label="Extracción más reciente">◀</button>
+            <label for="chartShotSelect" class="visually-hidden">Seleccionar extracción guardada</label>
+            <select id="chartShotSelect" class="report-select" title="Cambiar extracción"></select>
+            <button type="button" id="btnNextShot" class="report-nav-btn" title="Extracción anterior"
+              aria-label="Extracción anterior">▶</button>
+          </div>
           <button type="button" id="btnKeepChartOpen" class="chart-keep-btn" hidden>📌 Mantener abierto</button>
+          <button type="button" id="btnDownloadCsv" class="report-header-btn is-csv"
+            title="Descargar curvas completas en CSV">📥 CSV</button>
           <button type="button" id="btnCloseChartHeader" class="chart-close-btn"
-            aria-label="Cerrar gráfico de extracción">✖</button>
+            aria-label="Cerrar gráfico de extracción">✖ Cerrar</button>
         </div>
       </div>
 
       <div id="chartLiveAnnouncer" class="visually-hidden" aria-live="polite"></div>
 
       <div id="chartStats" class="report-stats-grid">
-        <div class="report-stat-card" style="border-color: rgba(245, 158, 11, 0.45);">
-          <div class="report-stat-label">RATIO EXTRACCIÓN</div>
-          <div class="report-stat-val" id="statRatio" style="color: #f59e0b;">--</div>
-          <div class="report-stat-sub" id="statRatioSub">Sin dosis</div>
-        </div>
-        <div class="report-stat-card">
-          <div class="report-stat-label">DOSIS CAFÉ <button id="btnEditDose" type="button" title="Editar dosis del shot"
+        <div class="report-stat-card is-highlight">
+          <div class="report-stat-label">
+            <span>RATIO &amp; DOSIS</span>
+            <button id="btnEditDose" type="button" title="Editar dosis del shot"
               aria-label="Editar dosis del shot"
-              style="background:transparent; border:none; color:#f59e0b; cursor:pointer; font-size:11px; padding:0 3px;">✏️</button>
+              style="background:transparent; border:none; color:#f59e0b; cursor:pointer; font-size:12px; padding:0 3px;">✏️</button>
           </div>
-          <div class="report-stat-val" id="statDoseVal" style="color: #fbbf24;">-- g</div>
+          <div class="report-stat-val-row">
+            <div class="report-stat-val" id="statRatio" style="color: #f59e0b;">--</div>
+            <span class="report-dose-pill" id="statDoseVal">-- g</span>
+          </div>
           <div id="statDoseEditWrap" style="display:none; gap:4px; align-items:center; margin-top:3px;">
             <label for="statDoseInput" class="visually-hidden">Dosis de café en gramos</label>
             <input type="number" id="statDoseInput" step="0.1" min="1" max="50"
-              style="width:62px; background:#0a0a0a; border:1px solid #f59e0b; color:#fff; border-radius:4px; padding:2px 4px; font-size:12px;">
+              style="width:64px; background:#090d13; border:1px solid #f59e0b; color:#fff; border-radius:4px; padding:2px 6px; font-size:12px;">
             <button type="button" id="btnSaveDoseInline"
-              style="background:#10b981; color:#000; border:none; border-radius:4px; padding:2px 6px; font-size:11px; font-weight:bold; cursor:pointer;">OK</button>
+              style="background:#10b981; color:#000; border:none; border-radius:4px; padding:3px 8px; font-size:11px; font-weight:bold; cursor:pointer;">OK</button>
           </div>
-          <div class="report-stat-sub" id="statDoseSub">IKAPE</div>
+          <div class="report-stat-sub" id="statRatioSub">Sin dosis</div>
+          <div class="report-stat-sub" id="statDoseSub" style="font-size:10px; opacity:0.85;">IKAPE</div>
         </div>
         <div class="report-stat-card">
           <div class="report-stat-label">PESO EN TAZA</div>
-          <div class="report-stat-val" id="statMaxW" style="color: #10b981;">--</div>
+          <div class="report-stat-val" id="statMaxW" style="color: #34d399;">--</div>
           <div class="report-stat-sub" id="statEndW">Final: --</div>
         </div>
         <div class="report-stat-card">
           <div class="report-stat-label">TIEMPO / 1ª GOTA</div>
-          <div class="report-stat-val" id="statDur" style="color: #fff;">--</div>
+          <div class="report-stat-val" id="statDur" style="color: #f8fafc;">--</div>
           <div class="report-stat-sub" id="statDurSub">1ª gota: --</div>
         </div>
         <div class="report-stat-card">
           <div class="report-stat-label">CAUDAL (FLOW)</div>
-          <div class="report-stat-val" id="statFlowAvg" style="color: #38bdf8;">--</div>
+          <div class="report-stat-val" id="statFlowAvg" style="color: #c4b5fd;">--</div>
           <div class="report-stat-sub" id="statFlowPeak">Pico: --</div>
         </div>
         <div class="report-stat-card">
           <div class="report-stat-label">TEMPERATURA</div>
-          <div class="report-stat-val" id="statMaxT" style="color: #e67e22;">--</div>
+          <div class="report-stat-val" id="statMaxT" style="color: #fb7185;">--</div>
           <div class="report-stat-sub" id="statTempSub">Rango: --</div>
         </div>
         <div class="report-stat-card">
           <div class="report-stat-label">PRESIÓN</div>
-          <div class="report-stat-val" id="statMaxP" style="color: #3498db;">--</div>
+          <div class="report-stat-val" id="statMaxP" style="color: #60a5fa;">--</div>
           <div class="report-stat-sub" id="statPresSub">Prom: --</div>
         </div>
       </div>
@@ -2550,18 +2736,24 @@
 
       <div class="report-toolbar">
         <div id="chartLayerBar" class="report-layer-bar">
-          <button type="button" id="toggleTemp" class="layer-pill active" aria-pressed="true"
-            style="border-color:#e67e22; color:#e67e22;">● Temp</button>
           <button type="button" id="togglePres" class="layer-pill active" aria-pressed="true"
-            style="border-color:#3498db; color:#3498db;">● Presión</button>
-          <button type="button" id="toggleWeight" class="layer-pill active" aria-pressed="true"
-            style="border-color:#10b981; color:#10b981;">● Peso</button>
+            style="border-color:#3b82f6; color:#60a5fa;">● Presión</button>
           <button type="button" id="toggleFlow" class="layer-pill active" aria-pressed="true"
-            style="border-color:#38bdf8; color:#38bdf8;">● Caudal</button>
-          <button type="button" id="toggleRatio" class="layer-pill active" aria-pressed="true"
-            style="border-color:#f59e0b; color:#f59e0b;">● Ratio</button>
+            style="border-color:#a78bfa; color:#c4b5fd;">● Caudal</button>
+          <button type="button" id="toggleWeight" class="layer-pill active" aria-pressed="true"
+            style="border-color:#10b981; color:#34d399;">● Peso</button>
+          <button type="button" id="toggleTemp" class="layer-pill active" aria-pressed="true"
+            style="border-color:#f43f5e; color:#fb7185;">● Temp</button>
+          <button type="button" id="toggleRatio" class="layer-pill" aria-pressed="false"
+            style="border-color:#f59e0b; color:#fbbf24;">○ Ratio</button>
         </div>
-        <div id="chartMilestones" class="report-milestones"></div>
+        <div class="report-toolbar-right">
+          <div id="chartCompareWrap" class="report-compare-wrap" hidden>
+            <label for="chartCompareSelect">👻 Comparar:</label>
+            <select id="chartCompareSelect" class="report-select" title="Superponer curva de otro shot"></select>
+          </div>
+          <div id="chartMilestones" class="report-milestones"></div>
+        </div>
       </div>
 
       <div id="chartLivePresBar" class="chart-live-pres-bar" hidden>
@@ -2583,13 +2775,6 @@
 
       <div class="report-canvas-wrap">
         <canvas id="historyCanvas"></canvas>
-      </div>
-
-      <div style="display: flex; gap: 10px; margin-top: 2px; flex-wrap: wrap;">
-        <button type="button" id="btnDownloadCsv" class="btn-save report-action-btn"
-          style="background: #3498db; color: #fff; margin-top: 0; flex: 1 1 180px;">📥 DESCARGAR CSV COMPLETO</button>
-        <button type="button" id="btnCloseChartFooter" class="btn-save report-action-btn"
-          style="background: #dc2626; color: #fff; margin-top: 0; flex: 1 1 120px;">✖ CERRAR</button>
       </div>
     </div>
   </dialog>
@@ -5129,7 +5314,8 @@
     }
 
     let currentChartId = null; // Índice en globalHistory cuando proviene del historial
-    let reportLayers = { temp: true, pres: true, weight: true, flow: true, ratio: true };
+    let compareShotIndex = null; // Índice en globalHistory para curva fantasma comparativa
+    let reportLayers = { temp: true, pres: true, weight: true, flow: true, ratio: false };
     let lastCursorIndex = -1;
     let chartResizeHandler = null;
 
@@ -5188,12 +5374,19 @@
     function toggleReportLayer(layer) {
       pausarAutoCierreChart();
       reportLayers[layer] = !reportLayers[layer];
-      const map = { temp: 'toggleTemp', pres: 'togglePres', weight: 'toggleWeight', flow: 'toggleFlow', ratio: 'toggleRatio' };
-      const btn = document.getElementById(map[layer]);
+      const map = {
+        temp: { id: 'toggleTemp', label: 'Temp' },
+        pres: { id: 'togglePres', label: 'Presión' },
+        weight: { id: 'toggleWeight', label: 'Peso' },
+        flow: { id: 'toggleFlow', label: 'Caudal' },
+        ratio: { id: 'toggleRatio', label: 'Ratio' }
+      };
+      const cfg = map[layer];
+      const btn = cfg ? document.getElementById(cfg.id) : null;
       if (btn) {
         btn.classList.toggle('active', reportLayers[layer]);
         btn.setAttribute('aria-pressed', String(reportLayers[layer]));
-        btn.style.opacity = reportLayers[layer] ? '1' : '0.42';
+        btn.textContent = `${reportLayers[layer] ? '●' : '○'} ${cfg.label}`;
       }
       if (typeof window.updateGraphCursor === 'function') {
         window.updateGraphCursor(lastCursorIndex);
@@ -5216,7 +5409,7 @@
         inp.select();
       } else {
         wrap.style.display = 'none';
-        valEl.style.display = 'block';
+        valEl.style.display = 'inline-block';
       }
     }
 
@@ -5225,7 +5418,7 @@
       const inp = document.getElementById('statDoseInput');
       const val = parseFloat(String(inp.value).replace(',', '.'));
       document.getElementById('statDoseEditWrap').style.display = 'none';
-      document.getElementById('statDoseVal').style.display = 'block';
+      document.getElementById('statDoseVal').style.display = 'inline-block';
 
       if (currentChartId !== null && globalHistory[currentChartId]) {
         if (Number.isNaN(val) || val <= 0 || val > 50) {
@@ -5530,135 +5723,343 @@
       adjustment.innerText = diag.adjustment || '';
     }
 
+    function drawRoundedBox(ctx, x, y, w, h, r = 8) {
+      if (typeof ctx.roundRect === 'function') {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+        return;
+      }
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
     function renderReportCanvas(log, stats, dosis, options = {}) {
       const hCanvas = document.getElementById('historyCanvas');
       if (!hCanvas) return;
       const hCtx = hCanvas.getContext('2d');
       const isLiveRunning = Boolean(options.isLiveRunning);
       const targetTempRef = Number(options.targetTemp || 0);
+      const targetWeightRef = Number(options.targetWeight || 0);
       const brakeInfo = formatearFrenoInfo(options.brake);
-      let w = 0, h = 0;
 
+      let cmpLog = null;
+      let cmpStats = null;
+      let cmpLabel = '';
+      if (!isLiveRunning && compareShotIndex !== null && compareShotIndex !== currentChartId && globalHistory[compareShotIndex] && !globalHistory[compareShotIndex].isSteam) {
+        cmpLog = globalHistory[compareShotIndex];
+        const cmpDose = parseFloat(dosisPorShot[compareShotIndex] || cmpLog.dose || 0) || 0;
+        cmpStats = calcularAnalisisShot(cmpLog, cmpDose);
+        cmpLabel = `#${compareShotIndex + 1}`;
+      }
+
+      let w = 0, h = 0;
       const resizeCanvas = () => {
         const dpr = window.devicePixelRatio || 1;
-        w = hCanvas.clientWidth;
-        h = hCanvas.clientHeight;
+        w = hCanvas.clientWidth || 640;
+        h = hCanvas.clientHeight || 360;
         hCanvas.width = Math.max(1, Math.floor(w * dpr));
         hCanvas.height = Math.max(1, Math.floor(h * dpr));
         hCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       };
       resizeCanvas();
 
-      const validTemps = (log.temp || []).filter((t) => t > 0);
+      const validTemps = [
+        ...(log.temp || []).filter((t) => t > 0),
+        ...(cmpLog && cmpLog.temp ? cmpLog.temp.filter((t) => t > 0) : [])
+      ];
       const minTRef = validTemps.length ? Math.min(...validTemps, targetTempRef || Infinity) : (targetTempRef || 90);
       const maxTRef = validTemps.length ? Math.max(...validTemps, targetTempRef || -Infinity) : (targetTempRef || 95);
-      let minT = Math.floor(minTRef - 2);
-      let maxT = Math.ceil(maxTRef + 2);
-      let rangeT = maxT - minT; if (rangeT < 5) rangeT = 5;
+      const minT = Math.floor(minTRef - 2);
+      const maxT = Math.ceil(maxTRef + 2);
+      const rangeT = Math.max(5, maxT - minT);
 
-      const maxScaleW = Math.max(40, Math.ceil(Math.max(stats.maxW, Number(options.targetWeight || 0)) / 10) * 10 + 10);
-      const maxScaleF = Math.max(3.0, Math.ceil(stats.peakFlow) + 0.5);
+      const peakPCombined = Math.max(stats.peakPVal || 0, cmpStats ? (cmpStats.peakPVal || 0) : 0);
+      const maxScaleP = peakPCombined > 12 ? 15 : 12;
+      const maxScaleF = Math.max(3.0, Math.ceil(Math.max(stats.peakFlow || 0, cmpStats ? (cmpStats.peakFlow || 0) : 0)) + 0.5);
+      const maxScaleW = Math.max(40, Math.ceil(Math.max(stats.maxW || 0, cmpStats ? (cmpStats.maxW || 0) : 0, targetWeightRef) / 10) * 10 + 10);
       const maxRatioPeak = stats.ratioArr.length ? Math.max(...stats.ratioArr) : 0;
       const maxScaleR = Math.max(2.5, Math.ceil(maxRatioPeak * 2) / 2 + 0.5);
 
-      const pad = { top: 18, right: 10, bottom: 22, left: 10 };
-      const liveAxisSec = isLiveRunning
+      const pad = { top: 18, right: 54, bottom: 26, left: 52 };
+      const curAxisSec = isLiveRunning
         ? Math.max(15, Math.ceil((Math.max(1, stats.n - 1) * 0.5 + 2) / 5) * 5)
         : Number(log.duration || ((stats.n - 1) * 0.5));
-      const totalSteps = isLiveRunning ? Math.max(1, liveAxisSec * 2) : Math.max(1, stats.n - 1);
+      const cmpAxisSec = cmpLog ? Number(cmpLog.duration || (((cmpStats ? cmpStats.n : 1) - 1) * 0.5)) : 0;
+      const totalAxisSec = Math.max(0.5, curAxisSec, cmpAxisSec);
+      const totalSteps = isLiveRunning
+        ? Math.max(1, totalAxisSec * 2)
+        : Math.max(1, stats.n - 1, cmpStats ? cmpStats.n - 1 : 0);
 
       window.updateGraphCursor = (cursorIndex = -1) => {
         lastCursorIndex = cursorIndex;
         hCtx.clearRect(0, 0, w, h);
 
-        const plotW = Math.max(10, w - pad.left - pad.right);
-        const plotH = Math.max(10, h - pad.top - pad.bottom);
-        const xFor = (i) => (stats.n <= 1 && !isLiveRunning)
+        const plotW = Math.max(40, w - pad.left - pad.right);
+        const plotH = Math.max(80, h - pad.top - pad.bottom);
+        const panelGap = 16;
+        const topH = Math.max(50, Math.round((plotH - panelGap) * 0.62));
+        const topTop = pad.top;
+        const botTop = pad.top + topH + panelGap;
+        const botH = Math.max(40, plotH - topH - panelGap);
+
+        const xFor = (i) => (stats.n <= 1 && !isLiveRunning && !cmpStats)
           ? pad.left + plotW / 2
-          : pad.left + (i / totalSteps) * plotW;
+          : pad.left + (Math.min(i, totalSteps) / totalSteps) * plotW;
         const xForSec = (sec) => {
           const spanSec = Math.max(0.5, totalSteps * 0.5);
           const clamped = Math.max(0, Math.min(Number(sec || 0), spanSec));
           return pad.left + (clamped / spanSec) * plotW;
         };
 
-        // 1. Cuadrícula y Eje de Tiempo
-        hCtx.strokeStyle = '#222'; hCtx.lineWidth = 1; hCtx.setLineDash([4, 4]);
+        // 1. Marcos de ambos paneles sincronizados
+        hCtx.save();
+        hCtx.fillStyle = '#0d1117';
+        hCtx.strokeStyle = '#1e293b';
+        hCtx.lineWidth = 1;
+        drawRoundedBox(hCtx, pad.left, topTop, plotW, topH, 6);
+        hCtx.fill();
+        hCtx.stroke();
+        drawRoundedBox(hCtx, pad.left, botTop, plotW, botH, 6);
+        hCtx.fill();
+        hCtx.stroke();
+        hCtx.restore();
+
+        // Sombreado sutil de fase Pre-1ª gota en panel hidráulico
+        if (stats.firstDropIdx > 0) {
+          const xDrop = xFor(stats.firstDropIdx);
+          hCtx.fillStyle = 'rgba(59, 130, 246, 0.045)';
+          hCtx.fillRect(pad.left + 1, topTop + 1, Math.max(0, xDrop - pad.left - 1), topH - 2);
+        }
+
+        // Cuadrícula horizontal + vertical compartida
+        hCtx.save();
+        hCtx.strokeStyle = 'rgba(148, 163, 184, 0.10)';
+        hCtx.lineWidth = 1;
+        hCtx.setLineDash([3, 4]);
         hCtx.beginPath();
-        for (let j = 0; j <= 4; j++) {
-          let yH = pad.top + plotH * (j / 4);
-          hCtx.moveTo(pad.left, yH); hCtx.lineTo(pad.left + plotW, yH);
-        }
         for (let j = 1; j <= 3; j++) {
-          let xW = pad.left + plotW * (j / 4);
-          hCtx.moveTo(xW, pad.top); hCtx.lineTo(xW, pad.top + plotH);
+          const yT = topTop + topH * (j / 4);
+          hCtx.moveTo(pad.left, yT);
+          hCtx.lineTo(pad.left + plotW, yT);
         }
-        hCtx.stroke(); hCtx.setLineDash([]);
+        const botDivs = 3;
+        for (let j = 1; j < botDivs; j++) {
+          const yB = botTop + botH * (j / botDivs);
+          hCtx.moveTo(pad.left, yB);
+          hCtx.lineTo(pad.left + plotW, yB);
+        }
+        const timeDivs = 4;
+        for (let j = 1; j < timeDivs; j++) {
+          const xW = pad.left + plotW * (j / timeDivs);
+          hCtx.moveTo(xW, topTop);
+          hCtx.lineTo(xW, topTop + topH);
+          hCtx.moveTo(xW, botTop);
+          hCtx.lineTo(xW, botTop + botH);
+        }
+        hCtx.stroke();
+        hCtx.restore();
 
-        hCtx.font = "11px monospace"; hCtx.fillStyle = "#64748b";
-        for (let j = 0; j <= 4; j++) {
-          const tVal = (liveAxisSec * (j / 4)).toFixed(1) + "s";
-          const xLbl = pad.left + plotW * (j / 4);
-          hCtx.textAlign = (j === 0) ? "left" : (j === 4 ? "right" : "center");
-          hCtx.fillText(tVal, xLbl, h - 6);
+        // Etiquetas de título de panel discretas
+        hCtx.save();
+        hCtx.font = '700 10px system-ui, sans-serif';
+        hCtx.textAlign = 'left';
+        hCtx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+        const topPanelTitle = cmpLabel
+          ? `HIDRÁULICA · PRESIÓN & CAUDAL  (👻 vs ${cmpLabel})`
+          : 'HIDRÁULICA · PRESIÓN & CAUDAL';
+        hCtx.fillText(topPanelTitle, pad.left + 8, topTop + 13);
+        hCtx.fillText('EXTRACCIÓN · PESO & TEMPERATURA', pad.left + 8, botTop + 13);
+        hCtx.restore();
+
+        // Eje X compartido en la base
+        hCtx.font = '11px ui-monospace, monospace';
+        hCtx.fillStyle = '#94a3b8';
+        for (let j = 0; j <= timeDivs; j++) {
+          const tVal = (totalAxisSec * (j / timeDivs)).toFixed(1) + 's';
+          const xLbl = pad.left + plotW * (j / timeDivs);
+          hCtx.textAlign = (j === 0) ? 'left' : (j === timeDivs ? 'right' : 'center');
+          hCtx.fillText(tVal, xLbl, h - 7);
         }
 
-        // Línea de referencia 9 bar si Presión está activa
-        if (reportLayers.pres) {
-          const y9 = pad.top + plotH - (9.0 / 15) * plotH;
+        // Líneas de referencia en Panel Superior (9 bar)
+        const yForP = (v) => topTop + topH - (Math.max(0, Math.min(maxScaleP, v)) / maxScaleP) * topH;
+        const yForF = (v) => topTop + topH - (Math.max(0, Math.min(maxScaleF, v)) / maxScaleF) * topH;
+        const yForW = (v) => botTop + botH - (Math.max(0, Math.min(maxScaleW, v)) / maxScaleW) * botH;
+        const yForT = (v) => botTop + botH - (Math.max(0, Math.min(rangeT, v - minT)) / rangeT) * botH;
+        const yForR = (v) => botTop + botH - (Math.max(0, Math.min(maxScaleR, v)) / maxScaleR) * botH;
+
+        if (reportLayers.pres && maxScaleP >= 9) {
+          const y9 = yForP(9.0);
           hCtx.save();
-          hCtx.strokeStyle = 'rgba(52, 152, 219, 0.25)';
-          hCtx.setLineDash([3, 5]);
+          hCtx.strokeStyle = 'rgba(59, 130, 246, 0.28)';
+          hCtx.setLineDash([4, 4]);
           hCtx.beginPath();
           hCtx.moveTo(pad.left, y9);
           hCtx.lineTo(pad.left + plotW, y9);
           hCtx.stroke();
-          hCtx.fillStyle = 'rgba(96, 165, 250, 0.7)';
-          hCtx.font = 'bold 10px Arial';
+          hCtx.fillStyle = 'rgba(96, 165, 250, 0.72)';
+          hCtx.font = 'bold 10px system-ui, sans-serif';
           hCtx.textAlign = 'right';
-          hCtx.fillText('9 bar', pad.left + plotW - 4, y9 - 3);
+          hCtx.fillText('9 bar', pad.left + plotW - 6, y9 - 3);
           hCtx.restore();
         }
 
-        // Líneas de referencia de Ratio (1:1 y 1:2) si la capa Ratio está activa y hay dosis
+        // Líneas de referencia en Panel Inferior (Temp meta & Peso meta)
+        if (reportLayers.temp && targetTempRef > 0 && targetTempRef >= minT && targetTempRef <= maxT) {
+          const yTm = yForT(targetTempRef);
+          hCtx.save();
+          hCtx.strokeStyle = 'rgba(244, 63, 94, 0.26)';
+          hCtx.setLineDash([4, 4]);
+          hCtx.beginPath();
+          hCtx.moveTo(pad.left, yTm);
+          hCtx.lineTo(pad.left + plotW, yTm);
+          hCtx.stroke();
+          hCtx.restore();
+        }
+        if (reportLayers.weight && targetWeightRef > 0 && targetWeightRef <= maxScaleW) {
+          const yWm = yForW(targetWeightRef);
+          hCtx.save();
+          hCtx.strokeStyle = 'rgba(16, 185, 129, 0.28)';
+          hCtx.setLineDash([4, 4]);
+          hCtx.beginPath();
+          hCtx.moveTo(pad.left, yWm);
+          hCtx.lineTo(pad.left + plotW, yWm);
+          hCtx.stroke();
+          hCtx.fillStyle = 'rgba(52, 211, 153, 0.75)';
+          hCtx.font = 'bold 10px system-ui, sans-serif';
+          hCtx.textAlign = 'right';
+          hCtx.fillText(`Meta ${targetWeightRef.toFixed(0)}g`, pad.left + plotW - 6, yWm - 3);
+          hCtx.restore();
+        }
+
+        const drawSeriesArr = (arr, len, color, width, yMap, opts = {}) => {
+          if (len <= 0) return;
+          hCtx.save();
+          hCtx.lineJoin = 'round';
+          hCtx.lineCap = 'round';
+          if (opts.dash) hCtx.setLineDash(opts.dash);
+          hCtx.beginPath();
+          for (let i = 0; i < len; i++) {
+            const x = xFor(i);
+            const y = yMap(arr[i], i);
+            if (i === 0) hCtx.moveTo(x, y); else hCtx.lineTo(x, y);
+          }
+          hCtx.strokeStyle = color;
+          hCtx.lineWidth = width;
+          hCtx.stroke();
+
+          if (opts.fillColor && opts.baseY !== undefined && len > 1) {
+            hCtx.lineTo(xFor(len - 1), opts.baseY);
+            hCtx.lineTo(xFor(0), opts.baseY);
+            hCtx.closePath();
+            hCtx.fillStyle = opts.fillColor;
+            hCtx.fill();
+          }
+
+          if (!opts.dash && (len === 1 || isLiveRunning)) {
+            const lastIdx = len - 1;
+            hCtx.fillStyle = color;
+            hCtx.beginPath();
+            hCtx.arc(xFor(lastIdx), yMap(arr[lastIdx], lastIdx), 4, 0, Math.PI * 2);
+            hCtx.fill();
+          }
+          hCtx.restore();
+        };
+
+        // --- PANEL SUPERIOR: GHOST + ACTUAL (Presión & Caudal) ---
+        if (cmpStats) {
+          if (reportLayers.pres) {
+            drawSeriesArr(cmpStats.press, cmpStats.n, 'rgba(96, 165, 250, 0.40)', 1.7, yForP, { dash: [5, 4] });
+          }
+          if (reportLayers.flow && cmpStats.peakFlow > 0) {
+            drawSeriesArr(cmpStats.flowArr, cmpStats.n, 'rgba(196, 181, 253, 0.36)', 1.5, yForF, { dash: [3, 3] });
+          }
+        }
+        if (reportLayers.pres) {
+          if (Array.isArray(log.targetPres) && log.targetPres.length >= stats.n && log.targetPres.some((v) => v > 0)) {
+            drawSeriesArr(log.targetPres, stats.n, 'rgba(147, 197, 253, 0.65)', 1.5, yForP, { dash: [5, 4] });
+          }
+          drawSeriesArr(stats.press, stats.n, '#3b82f6', 2.4, yForP, {
+            fillColor: 'rgba(59, 130, 246, 0.11)',
+            baseY: topTop + topH
+          });
+        }
+        if (reportLayers.flow && stats.peakFlow > 0) {
+          drawSeriesArr(stats.flowArr, stats.n, '#a78bfa', 2.0, yForF);
+        }
+
+        // --- PANEL INFERIOR: GHOST + ACTUAL (Peso, Temperatura & Ratio opcional) ---
+        if (cmpStats) {
+          if (reportLayers.weight && cmpStats.maxW > 0) {
+            drawSeriesArr(cmpStats.weights, cmpStats.n, 'rgba(52, 211, 153, 0.36)', 1.6, yForW, { dash: [5, 4] });
+          }
+          if (reportLayers.temp) {
+            drawSeriesArr(cmpStats.temps, cmpStats.n, 'rgba(251, 113, 133, 0.36)', 1.5, yForT, { dash: [5, 4] });
+          }
+        }
+        if (reportLayers.weight && stats.maxW > 0) {
+          drawSeriesArr(stats.weights, stats.n, '#10b981', 2.4, yForW, {
+            fillColor: 'rgba(16, 185, 129, 0.10)',
+            baseY: botTop + botH
+          });
+        }
+        if (reportLayers.temp) {
+          drawSeriesArr(stats.temps, stats.n, '#f43f5e', 2.2, yForT);
+        }
         if (reportLayers.ratio && dosis > 0 && stats.maxW > 0) {
-          [1.0, 2.0].forEach((refR) => {
-            if (refR <= maxScaleR) {
-              const yRef = pad.top + plotH - (refR / maxScaleR) * plotH;
-              hCtx.save();
-              hCtx.strokeStyle = 'rgba(245, 158, 11, 0.25)';
-              hCtx.setLineDash([3, 5]);
-              hCtx.beginPath();
-              hCtx.moveTo(pad.left, yRef);
-              hCtx.lineTo(pad.left + plotW, yRef);
-              hCtx.stroke();
-              hCtx.fillStyle = 'rgba(245, 158, 11, 0.7)';
-              hCtx.font = 'bold 10px Arial';
-              hCtx.textAlign = 'center';
-              hCtx.fillText(`1:${refR}`, pad.left + plotW * 0.5, yRef - 3);
-              hCtx.restore();
-            }
+          drawSeriesArr(stats.ratioArr, stats.n, '#f59e0b', 2.0, yForR, { dash: [5, 3] });
+        }
+
+        // Hitos de Ratio (1:1, 1:1.5, 1:2) dibujados limpio sobre Peso (o Ratio) sin duplicar curva
+        if ((reportLayers.weight || reportLayers.ratio) && dosis > 0 && stats.maxW > 0) {
+          stats.ratioMilestones.forEach((m) => {
+            const mx = xFor(m.idx);
+            const my = reportLayers.weight
+              ? yForW(Math.max(0, stats.weights[m.idx]))
+              : yForR(stats.ratioArr[m.idx]);
+            hCtx.save();
+            hCtx.fillStyle = '#f59e0b';
+            hCtx.strokeStyle = '#090d13';
+            hCtx.lineWidth = 1.5;
+            hCtx.beginPath();
+            hCtx.arc(mx, my, 4, 0, Math.PI * 2);
+            hCtx.fill();
+            hCtx.stroke();
+            hCtx.fillStyle = '#fde68a';
+            hCtx.font = 'bold 10px ui-monospace, monospace';
+            hCtx.textAlign = mx > pad.left + plotW - 42 ? 'right' : 'left';
+            hCtx.fillText(`1:${m.targetR}`, mx + (mx > pad.left + plotW - 42 ? -6 : 6), Math.max(botTop + 14, my - 5));
+            hCtx.restore();
           });
         }
 
-        // Marcador vertical 1ª gota
+        // Marcadores verticales compartidos en AMBOS paneles (1ª gota y Freno)
         if (stats.firstDropIdx >= 0) {
           const xDrop = xFor(stats.firstDropIdx);
           hCtx.save();
-          hCtx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+          hCtx.strokeStyle = 'rgba(52, 211, 153, 0.50)';
           hCtx.setLineDash([2, 3]);
           hCtx.beginPath();
-          hCtx.moveTo(xDrop, pad.top);
-          hCtx.lineTo(xDrop, pad.top + plotH);
+          hCtx.moveTo(xDrop, topTop);
+          hCtx.lineTo(xDrop, topTop + topH);
+          hCtx.moveTo(xDrop, botTop);
+          hCtx.lineTo(xDrop, botTop + botH);
           hCtx.stroke();
           hCtx.fillStyle = '#34d399';
-          hCtx.font = 'bold 10px Arial';
-          hCtx.textAlign = xDrop > w * 0.8 ? 'right' : 'left';
-          hCtx.fillText(`💧${stats.firstDropSec.toFixed(1)}s`, xDrop + (xDrop > w * 0.8 ? -4 : 4), pad.top + 11);
+          hCtx.font = 'bold 10px system-ui, sans-serif';
+          hCtx.textAlign = xDrop > pad.left + plotW * 0.8 ? 'right' : 'left';
+          hCtx.fillText(`💧 ${stats.firstDropSec.toFixed(1)}s`, xDrop + (xDrop > pad.left + plotW * 0.8 ? -4 : 4), topTop + 26);
           hCtx.restore();
         }
-
-        // Marcador vertical momento en que se presionó el freno
         if (brakeInfo) {
           const xBrake = xForSec(brakeInfo.graphSec);
           hCtx.save();
@@ -5666,160 +6067,138 @@
           hCtx.lineWidth = 1.5;
           hCtx.setLineDash([4, 3]);
           hCtx.beginPath();
-          hCtx.moveTo(xBrake, pad.top);
-          hCtx.lineTo(xBrake, pad.top + plotH);
+          hCtx.moveTo(xBrake, topTop);
+          hCtx.lineTo(xBrake, topTop + topH);
+          hCtx.moveTo(xBrake, botTop);
+          hCtx.lineTo(xBrake, botTop + botH);
           hCtx.stroke();
           hCtx.fillStyle = '#f87171';
-          hCtx.font = 'bold 10px Arial';
-          hCtx.textAlign = xBrake > w * 0.78 ? 'right' : 'left';
-          hCtx.fillText(`🛑${brakeInfo.secText}`, xBrake + (xBrake > w * 0.78 ? -4 : 4), pad.top + 24);
+          hCtx.font = 'bold 10px system-ui, sans-serif';
+          hCtx.textAlign = xBrake > pad.left + plotW * 0.78 ? 'right' : 'left';
+          hCtx.fillText(`🛑 ${brakeInfo.secText}`, xBrake + (xBrake > pad.left + plotW * 0.78 ? -4 : 4), topTop + 39);
           hCtx.restore();
         }
 
-        const drawSeries = (arr, color, width, yMap) => {
-          if (stats.n <= 0) return;
-          hCtx.beginPath();
-          for (let i = 0; i < stats.n; i++) {
-            const x = xFor(i);
-            const y = yMap(arr[i], i);
-            if (i === 0) hCtx.moveTo(x, y); else hCtx.lineTo(x, y);
-          }
-          hCtx.strokeStyle = color; hCtx.lineWidth = width; hCtx.stroke();
-          if (stats.n === 1 || isLiveRunning) {
-            const lastIdx = stats.n - 1;
-            hCtx.fillStyle = color;
-            hCtx.beginPath();
-            hCtx.arc(xFor(lastIdx), yMap(arr[lastIdx], lastIdx), 4, 0, Math.PI * 2);
-            hCtx.fill();
-          }
-        };
-
-        // 2. Trazar Temperatura
-        if (reportLayers.temp) {
-          drawSeries(stats.temps, '#e67e22', 2.5, (v) => pad.top + plotH - ((v - minT) / rangeT) * plotH);
-        }
-
-        // 3. Trazar Presión (real + curva objetivo DimmerLink si existe)
+        // 2. Ejes Y limpios FUERA del área de curvas (en los márgenes izq/der)
+        hCtx.font = '600 10px ui-monospace, monospace';
+        // Panel superior Izq: Presión (bar)
         if (reportLayers.pres) {
-          if (Array.isArray(log.targetPres) && log.targetPres.length >= stats.n && log.targetPres.some((v) => v > 0)) {
-            hCtx.save();
-            hCtx.setLineDash([5, 4]);
-            drawSeries(log.targetPres, 'rgba(125, 211, 252, 0.75)', 1.8, (v) => pad.top + plotH - (v / 15) * plotH);
-            hCtx.restore();
+          hCtx.textAlign = 'right';
+          hCtx.fillStyle = '#60a5fa';
+          for (let j = 0; j <= 4; j++) {
+            const pVal = maxScaleP - (maxScaleP * (j / 4));
+            const yPos = topTop + topH * (j / 4) + (j === 0 ? 8 : (j === 4 ? 0 : 3));
+            hCtx.fillText(`${pVal.toFixed(0)}b`, pad.left - 6, yPos);
           }
-          drawSeries(stats.press, '#3498db', 2.5, (v) => pad.top + plotH - (v / 15) * plotH);
         }
-
-        // 3.5 Trazar Peso
-        if (reportLayers.weight && stats.maxW > 0) {
-          drawSeries(stats.weights, '#10b981', 2.5, (v) => pad.top + plotH - (Math.max(0, v) / maxScaleW) * plotH);
-        }
-
-        // 3.6 Trazar Caudal (g/s)
+        // Panel superior Der: Caudal (g/s)
         if (reportLayers.flow && stats.peakFlow > 0) {
-          drawSeries(stats.flowArr, '#38bdf8', 2, (v) => pad.top + plotH - (v / maxScaleF) * plotH);
+          hCtx.textAlign = 'left';
+          hCtx.fillStyle = '#c4b5fd';
+          for (let j = 0; j <= 4; j++) {
+            const fVal = maxScaleF - (maxScaleF * (j / 4));
+            const yPos = topTop + topH * (j / 4) + (j === 0 ? 8 : (j === 4 ? 0 : 3));
+            hCtx.fillText(`${fVal.toFixed(1)}g/s`, pad.left + plotW + 6, yPos);
+          }
         }
-
-        // 3.7 Trazar Ratio (1:X) + Puntos de Hito
-        if (reportLayers.ratio && dosis > 0 && stats.maxW > 0) {
-          drawSeries(stats.ratioArr, '#f59e0b', 2.5, (v) => pad.top + plotH - (v / maxScaleR) * plotH);
-
-          stats.ratioMilestones.forEach((m) => {
-            const mx = xFor(m.idx);
-            const my = pad.top + plotH - (stats.ratioArr[m.idx] / maxScaleR) * plotH;
-            hCtx.fillStyle = '#f59e0b';
-            hCtx.beginPath(); hCtx.arc(mx, my, 4, 0, Math.PI * 2); hCtx.fill();
-            hCtx.fillStyle = '#fef3c7';
-            hCtx.font = 'bold 10px Arial';
-            hCtx.textAlign = mx > w - 45 ? 'right' : 'left';
-            hCtx.fillText(`1:${m.targetR}`, mx + (mx > w - 45 ? -6 : 6), Math.max(pad.top + 10, my - 5));
-          });
+        // Panel inferior Izq: Peso (g)
+        if (reportLayers.weight && stats.maxW > 0) {
+          hCtx.textAlign = 'right';
+          hCtx.fillStyle = '#34d399';
+          for (let j = 0; j <= 2; j++) {
+            const wVal = maxScaleW - (maxScaleW * (j / 2));
+            const yPos = botTop + botH * (j / 2) + (j === 0 ? 8 : (j === 2 ? 0 : 3));
+            hCtx.fillText(`${wVal.toFixed(0)}g`, pad.left - 6, yPos);
+          }
         }
-
-        // 4. Textos de Escala
-        hCtx.font = "bold 12px Arial"; hCtx.textAlign = "left";
+        // Panel inferior Der: Temperatura (°C)
         if (reportLayers.temp) {
-          hCtx.fillStyle = "#e67e22";
-          for (let j = 0; j <= 4; j++) {
-            let tempVal = maxT - (rangeT * (j / 4));
-            let yPos = pad.top + (plotH * (j / 4)) + (j === 0 ? 10 : (j === 4 ? -4 : 4));
-            hCtx.fillText(tempVal.toFixed(1) + "°C", pad.left + 2, yPos);
+          hCtx.textAlign = 'left';
+          hCtx.fillStyle = '#fb7185';
+          for (let j = 0; j <= 2; j++) {
+            const tVal = maxT - (rangeT * (j / 2));
+            const yPos = botTop + botH * (j / 2) + (j === 0 ? 8 : (j === 2 ? 0 : 3));
+            hCtx.fillText(`${tVal.toFixed(0)}°C`, pad.left + plotW + 6, yPos);
           }
         }
 
-        hCtx.textAlign = "right";
-        if (reportLayers.pres) {
-          hCtx.fillStyle = "#3498db";
-          for (let j = 0; j <= 4; j++) {
-            let presVal = 15.0 - (15.0 * (j / 4));
-            let yPos = pad.top + (plotH * (j / 4)) + (j === 0 ? 10 : (j === 4 ? -4 : 4));
-            hCtx.fillText(presVal.toFixed(1) + " bar", w - pad.right - 2, yPos);
+        // 3. Crosshair sincronizado + HUD flotante
+        if (!isLiveRunning && cursorIndex >= 0 && cursorIndex <= totalSteps) {
+          const curIdx = Math.min(stats.n - 1, cursorIndex);
+          const curX = xFor(cursorIndex);
+          const drawDot = (cx, cy, color) => {
+            hCtx.save();
+            hCtx.fillStyle = color;
+            hCtx.strokeStyle = '#090d13';
+            hCtx.lineWidth = 1.8;
+            hCtx.beginPath();
+            hCtx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+            hCtx.fill();
+            hCtx.stroke();
+            hCtx.restore();
+          };
+
+          hCtx.save();
+          hCtx.strokeStyle = 'rgba(248, 250, 252, 0.55)';
+          hCtx.lineWidth = 1;
+          hCtx.beginPath();
+          hCtx.moveTo(curX, topTop);
+          hCtx.lineTo(curX, topTop + topH);
+          hCtx.moveTo(curX, botTop);
+          hCtx.lineTo(curX, botTop + botH);
+          hCtx.stroke();
+          hCtx.restore();
+
+          if (curIdx >= 0) {
+            if (reportLayers.pres) drawDot(curX, yForP(stats.press[curIdx]), '#3b82f6');
+            if (reportLayers.flow && stats.peakFlow > 0) drawDot(curX, yForF(stats.flowArr[curIdx]), '#a78bfa');
+            if (reportLayers.weight && stats.maxW > 0) drawDot(curX, yForW(stats.weights[curIdx]), '#10b981');
+            if (reportLayers.temp) drawDot(curX, yForT(stats.temps[curIdx]), '#f43f5e');
+            if (reportLayers.ratio && dosis > 0 && stats.maxW > 0) drawDot(curX, yForR(stats.ratioArr[curIdx]), '#f59e0b');
           }
-        }
 
-        // Escala compacta de Peso / Caudal / Ratio en la parte superior
-        const topLegend = [];
-        if (reportLayers.weight && stats.maxW > 0) topLegend.push({ txt: `Peso:0-${maxScaleW}g`, col: '#10b981' });
-        if (reportLayers.flow && stats.peakFlow > 0) topLegend.push({ txt: `Flow:0-${maxScaleF.toFixed(1)}g/s`, col: '#38bdf8' });
-        if (reportLayers.ratio && dosis > 0 && stats.maxW > 0) topLegend.push({ txt: `Ratio:1:0–1:${maxScaleR.toFixed(1)}`, col: '#f59e0b' });
-        if (topLegend.length > 0) {
-          hCtx.font = "bold 11px Arial";
-          hCtx.textAlign = "center";
-          const spacing = plotW / (topLegend.length + 1);
-          topLegend.forEach((item, idx) => {
-            hCtx.fillStyle = item.col;
-            hCtx.fillText(item.txt, pad.left + spacing * (idx + 1), 12);
-          });
-        }
-
-        // 5. Cursor Interactivo
-        if (!isLiveRunning && cursorIndex >= 0 && cursorIndex < stats.n) {
-          let curX = xFor(cursorIndex);
-          let curYTemp = pad.top + plotH - ((stats.temps[cursorIndex] - minT) / rangeT) * plotH;
-          let curYPres = pad.top + plotH - (stats.press[cursorIndex] / 15) * plotH;
-          let curYWeight = stats.maxW > 0 ? pad.top + plotH - (Math.max(0, stats.weights[cursorIndex]) / maxScaleW) * plotH : -100;
-          let curYFlow = stats.peakFlow > 0 ? pad.top + plotH - (stats.flowArr[cursorIndex] / maxScaleF) * plotH : -100;
-          let curYRatio = (dosis > 0 && stats.maxW > 0) ? pad.top + plotH - (stats.ratioArr[cursorIndex] / maxScaleR) * plotH : -100;
-
-          hCtx.strokeStyle = 'rgba(255,255,255,0.65)'; hCtx.lineWidth = 1;
-          hCtx.beginPath(); hCtx.moveTo(curX, pad.top); hCtx.lineTo(curX, pad.top + plotH); hCtx.stroke();
-
-          if (reportLayers.temp) { hCtx.fillStyle = '#e67e22'; hCtx.beginPath(); hCtx.arc(curX, curYTemp, 4.5, 0, Math.PI * 2); hCtx.fill(); }
-          if (reportLayers.pres) { hCtx.fillStyle = '#3498db'; hCtx.beginPath(); hCtx.arc(curX, curYPres, 4.5, 0, Math.PI * 2); hCtx.fill(); }
-          if (reportLayers.weight && curYWeight >= 0) { hCtx.fillStyle = '#10b981'; hCtx.beginPath(); hCtx.arc(curX, curYWeight, 4.5, 0, Math.PI * 2); hCtx.fill(); }
-          if (reportLayers.flow && curYFlow >= 0) { hCtx.fillStyle = '#38bdf8'; hCtx.beginPath(); hCtx.arc(curX, curYFlow, 4, 0, Math.PI * 2); hCtx.fill(); }
-          if (reportLayers.ratio && curYRatio >= 0) { hCtx.fillStyle = '#f59e0b'; hCtx.beginPath(); hCtx.arc(curX, curYRatio, 4.5, 0, Math.PI * 2); hCtx.fill(); }
-
-          const tooltipRows = [
-            { txt: `T: ${(cursorIndex * 0.5).toFixed(1)} s`, col: '#fff' },
-            { txt: `Temp: ${stats.temps[cursorIndex].toFixed(1)} °C`, col: '#e67e22' },
-            { txt: `Pres: ${stats.press[cursorIndex].toFixed(1)} bar`, col: '#3498db' }
-          ];
-          if (stats.maxW > 0) {
-            tooltipRows.push({ txt: `Peso: ${stats.weights[cursorIndex].toFixed(1)} g`, col: '#10b981' });
-            tooltipRows.push({ txt: `Flow: ${stats.flowArr[cursorIndex].toFixed(2)} g/s`, col: '#38bdf8' });
+          const hudRows = [{ txt: `⏱ ${(cursorIndex * 0.5).toFixed(1)} s`, col: '#f8fafc' }];
+          if (curIdx >= 0) {
+            hudRows.push({ txt: `● Presión: ${stats.press[curIdx].toFixed(1)} bar`, col: '#60a5fa' });
+            if (stats.peakFlow > 0) hudRows.push({ txt: `● Caudal: ${stats.flowArr[curIdx].toFixed(2)} g/s`, col: '#c4b5fd' });
+            if (stats.maxW > 0) hudRows.push({ txt: `● Peso: ${stats.weights[curIdx].toFixed(1)} g`, col: '#34d399' });
+            hudRows.push({ txt: `● Temp: ${stats.temps[curIdx].toFixed(1)} °C`, col: '#fb7185' });
+            if (dosis > 0 && stats.maxW > 0) {
+              hudRows.push({ txt: `● Ratio: 1:${stats.ratioArr[curIdx].toFixed(2)}`, col: '#fbbf24' });
+            }
           }
-          if (dosis > 0 && stats.maxW > 0) {
-            tooltipRows.push({ txt: `Ratio: 1:${stats.ratioArr[cursorIndex].toFixed(2)}`, col: '#f59e0b' });
+          if (cmpStats) {
+            const cmpIdx = Math.min(cmpStats.n - 1, cursorIndex);
+            hudRows.push({
+              txt: `👻 ${cmpLabel}: ${cmpStats.press[cmpIdx].toFixed(1)}b · ${cmpStats.flowArr[cmpIdx].toFixed(1)}g/s · ${cmpStats.weights[cmpIdx].toFixed(1)}g`,
+              col: '#94a3b8'
+            });
           }
           if (brakeInfo && (cursorIndex * 0.5) >= (brakeInfo.graphSec - 0.25)) {
-            tooltipRows.push({ txt: `Freno: ACTIVO (${brakeInfo.secText})`, col: '#f87171' });
+            hudRows.push({ txt: `🛑 Freno activo (${brakeInfo.secText})`, col: '#f87171' });
           }
 
-          const boxW = brakeInfo ? 148 : 122;
-          const boxH = 12 + tooltipRows.length * 16;
-          let boxX = curX > w / 2 ? curX - boxW - 12 : curX + 12;
-          if (boxX < 6) boxX = 6;
-          if (boxX + boxW > w - 6) boxX = w - boxW - 6;
-          const boxY = Math.min(pad.top + 8, h - pad.bottom - boxH - 4);
+          const boxW = cmpStats ? 210 : (brakeInfo ? 172 : 152);
+          const boxH = 14 + hudRows.length * 16;
+          let boxX = curX > pad.left + plotW * 0.55 ? curX - boxW - 12 : curX + 12;
+          if (boxX < pad.left + 6) boxX = pad.left + 6;
+          if (boxX + boxW > pad.left + plotW - 6) boxX = pad.left + plotW - boxW - 6;
+          const boxY = topTop + 8;
 
-          hCtx.fillStyle = 'rgba(10, 10, 10, 0.9)'; hCtx.fillRect(boxX, boxY, boxW, boxH);
-          hCtx.strokeStyle = '#555'; hCtx.strokeRect(boxX, boxY, boxW, boxH);
-          hCtx.textAlign = "left"; hCtx.font = "bold 12px monospace";
-          tooltipRows.forEach((row, rIdx) => {
+          hCtx.save();
+          hCtx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+          hCtx.strokeStyle = '#334155';
+          hCtx.lineWidth = 1;
+          drawRoundedBox(hCtx, boxX, boxY, boxW, boxH, 8);
+          hCtx.fill();
+          hCtx.stroke();
+          hCtx.textAlign = 'left';
+          hCtx.font = '600 11px ui-monospace, monospace';
+          hudRows.forEach((row, rIdx) => {
             hCtx.fillStyle = row.col;
-            hCtx.fillText(row.txt, boxX + 7, boxY + 17 + rIdx * 16);
+            hCtx.fillText(row.txt, boxX + 9, boxY + 18 + rIdx * 16);
           });
+          hCtx.restore();
         }
       };
 
@@ -5833,14 +6212,13 @@
       } else {
         const moveCursor = (e) => {
           pausarAutoCierreChart();
-          let rect = hCanvas.getBoundingClientRect();
-          let clientX = e.touches ? e.touches[0].clientX : e.clientX;
-          let mouseX = clientX - rect.left;
+          const rect = hCanvas.getBoundingClientRect();
+          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+          const mouseX = clientX - rect.left;
           const plotW = Math.max(10, rect.width - pad.left - pad.right);
-          let rel = (mouseX - pad.left) / plotW;
-          let idx = Math.round(rel * (stats.n - 1));
-          if (idx < 0) idx = 0;
-          if (idx >= stats.n) idx = stats.n - 1;
+          const rel = Math.max(0, Math.min(1, (mouseX - pad.left) / plotW));
+          const maxStep = Math.max(0, Math.round(totalSteps));
+          const idx = Math.max(0, Math.min(maxStep, Math.round(rel * maxStep)));
           window.updateGraphCursor(idx);
         };
 
@@ -5859,6 +6237,76 @@
         }
       };
       window.addEventListener('resize', chartResizeHandler);
+    }
+
+    function syncChartNavAndCompareControls(mode, currentLog) {
+      const navGroup = document.getElementById('chartShotNavGroup');
+      const shotSelect = document.getElementById('chartShotSelect');
+      const btnPrev = document.getElementById('btnPrevShot');
+      const btnNext = document.getElementById('btnNextShot');
+      const cmpWrap = document.getElementById('chartCompareWrap');
+      const cmpSelect = document.getElementById('chartCompareSelect');
+      const hasHistory = Array.isArray(globalHistory) && globalHistory.length > 0;
+      const isLive = (mode === 'live');
+
+      if (navGroup && shotSelect) {
+        if (isLive || !hasHistory) {
+          navGroup.hidden = true;
+        } else {
+          navGroup.hidden = false;
+          const activeIdx = (currentChartId !== null && currentChartId >= 0 && currentChartId < globalHistory.length) ? currentChartId : 0;
+          shotSelect.innerHTML = '';
+          globalHistory.forEach((item, idx) => {
+            if (!item) return;
+            const opt = document.createElement('option');
+            opt.value = String(idx);
+            const dtShort = formatearFechaHoraShot(item.recordedAt || (item.savedMeta && item.savedMeta.recordedAt), true);
+            const bean = (!item.isSteam && ((metaPorShot[idx] && metaPorShot[idx].bean) || item.bean)) || '';
+            const kind = item.isSteam ? 'Vapor' : `${Number(item.duration || 0).toFixed(0)}s`;
+            opt.textContent = `#${idx + 1}${dtShort ? ` · ${dtShort}` : ''}${bean ? ` · ${bean}` : ` · ${kind}`}`;
+            if (idx === activeIdx) opt.selected = true;
+            shotSelect.appendChild(opt);
+          });
+          if (btnPrev) btnPrev.disabled = (activeIdx <= 0);
+          if (btnNext) btnNext.disabled = (activeIdx >= globalHistory.length - 1);
+        }
+      }
+
+      if (cmpWrap && cmpSelect) {
+        const canCompare = !isLive && !(currentLog && currentLog.isSteam) && globalHistory.some((it, i) => it && !it.isSteam && i !== currentChartId);
+        if (!canCompare) {
+          cmpWrap.hidden = true;
+          compareShotIndex = null;
+        } else {
+          cmpWrap.hidden = false;
+          if (compareShotIndex === currentChartId || !globalHistory[compareShotIndex] || globalHistory[compareShotIndex].isSteam) {
+            compareShotIndex = null;
+          }
+          cmpSelect.innerHTML = '';
+          const noneOpt = document.createElement('option');
+          noneOpt.value = '';
+          noneOpt.textContent = 'Ninguna';
+          cmpSelect.appendChild(noneOpt);
+          globalHistory.forEach((item, idx) => {
+            if (!item || item.isSteam || idx === currentChartId) return;
+            const opt = document.createElement('option');
+            opt.value = String(idx);
+            const dtShort = formatearFechaHoraShot(item.recordedAt || (item.savedMeta && item.savedMeta.recordedAt), true);
+            const bean = ((metaPorShot[idx] && metaPorShot[idx].bean) || item.bean) || '';
+            opt.textContent = `#${idx + 1}${dtShort ? ` · ${dtShort}` : ''}${bean ? ` · ${bean}` : ` (${Number(item.duration || 0).toFixed(0)}s)`}`;
+            if (compareShotIndex === idx) opt.selected = true;
+            cmpSelect.appendChild(opt);
+          });
+        }
+      }
+    }
+
+    function navegarShotHistorial(delta) {
+      if (!Array.isArray(globalHistory) || globalHistory.length === 0) return;
+      const base = (currentChartId !== null) ? currentChartId : 0;
+      const target = base + delta;
+      if (target < 0 || target >= globalHistory.length) return;
+      verGraficoHistorial(target);
     }
 
     function renderReportModalView(cfg) {
@@ -5886,7 +6334,8 @@
 
       document.getElementById('chartTitle').innerText = title;
       document.getElementById('statDoseEditWrap').style.display = 'none';
-      document.getElementById('statDoseVal').style.display = 'block';
+      document.getElementById('statDoseVal').style.display = 'inline-block';
+      syncChartNavAndCompareControls(mode, log);
 
       const phaseBadge = document.getElementById('chartPhaseBadge');
       const keepBtn = document.getElementById('btnKeepChartOpen');
@@ -6110,6 +6559,8 @@
       cancelarAutoCierreChart();
       liveAutoClosePinned = false;
       currentChartId = index;
+      lastCursorIndex = -1;
+      if (compareShotIndex === index) compareShotIndex = null;
       const log = globalHistory[index];
       if (!log || !log.temp || log.temp.length === 0) { alert("Aún no hay datos de curva."); return; }
 
@@ -6160,8 +6611,48 @@
       const btnCloseHeader = document.getElementById('btnCloseChartHeader');
       if (btnCloseHeader) btnCloseHeader.addEventListener('click', cerrarChartModal);
 
-      const btnCloseFooter = document.getElementById('btnCloseChartFooter');
-      if (btnCloseFooter) btnCloseFooter.addEventListener('click', cerrarChartModal);
+      const btnPrevShot = document.getElementById('btnPrevShot');
+      if (btnPrevShot) btnPrevShot.addEventListener('click', () => navegarShotHistorial(-1));
+
+      const btnNextShot = document.getElementById('btnNextShot');
+      if (btnNextShot) btnNextShot.addEventListener('click', () => navegarShotHistorial(1));
+
+      const shotSelect = document.getElementById('chartShotSelect');
+      if (shotSelect) {
+        shotSelect.addEventListener('change', (e) => {
+          const idx = parseInt(e.target.value, 10);
+          if (!Number.isNaN(idx) && idx >= 0 && idx < globalHistory.length) {
+            verGraficoHistorial(idx);
+          }
+        });
+      }
+
+      const cmpSelect = document.getElementById('chartCompareSelect');
+      if (cmpSelect) {
+        cmpSelect.addEventListener('change', (e) => {
+          const val = e.target.value;
+          compareShotIndex = (val === '' ? null : parseInt(val, 10));
+          if (activeReportLog && chartModalMode !== 'live') {
+            const stats = calcularAnalisisShot(activeReportLog, activeReportDosis);
+            const meta = activeReportMeta;
+            const brake = obtenerDatosFreno(activeReportLog, meta);
+            renderReportCanvas(activeReportLog, stats, activeReportDosis, {
+              isLiveRunning: false,
+              targetTemp: meta ? meta.target : 0,
+              targetWeight: meta ? meta.tWeight : 0,
+              brake
+            });
+          }
+        });
+      }
+
+      chartModalEl.addEventListener('keydown', (e) => {
+        if (chartModalMode === 'live') return;
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); navegarShotHistorial(-1); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); navegarShotHistorial(1); }
+      });
 
       const btnDownloadCsv = document.getElementById('btnDownloadCsv');
       if (btnDownloadCsv) btnDownloadCsv.addEventListener('click', descargarCSV);
