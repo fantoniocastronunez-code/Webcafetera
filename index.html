@@ -1252,6 +1252,7 @@
       .history-card {
         grid-template-columns: 1fr auto;
       }
+
       .history-spark-wrap {
         display: none;
       }
@@ -2574,16 +2575,24 @@
     </div>
 
     <nav class="atelier-nav" aria-label="Navegación principal">
-      <button type="button" id="navBtnEspresso" class="atelier-nav-btn is-active" onclick="setMainView('espresso')">Extracción</button>
-      <button type="button" id="navBtnPourover" class="atelier-nav-btn" onclick="setMainView('pourover')">Pour-Over</button>
+      <button type="button" id="navBtnEspresso" class="atelier-nav-btn is-active"
+        onclick="setMainView('espresso')">Extracción</button>
+      <button type="button" id="navBtnPourover" class="atelier-nav-btn"
+        onclick="setMainView('pourover')">Pour-Over</button>
       <button type="button" class="atelier-nav-btn" onclick="abrirBovedaCafes()">Bóveda de Cafés</button>
-      <button type="button" class="atelier-nav-btn" onclick="if(Array.isArray(globalHistory)&&globalHistory.length>0){verGraficoHistorial(0);}else{setMainView('espresso');document.getElementById('atelierHistoryPanel')?.scrollIntoView({behavior:'smooth'});}">Historial (10)</button>
+      <button type="button" class="atelier-nav-btn"
+        onclick="if(Array.isArray(globalHistory)&&globalHistory.length>0){verGraficoHistorial(0);}else{setMainView('espresso');document.getElementById('atelierHistoryPanel')?.scrollIntoView({behavior:'smooth'});}">Historial
+        (10)</button>
       <button type="button" class="atelier-nav-btn" onclick="abrirAjustesMaquina('t-maq')">PID &amp; Ajustes</button>
     </nav>
 
     <div class="header-actions">
-      <button type="button" id="headerTankPill" class="header-pill-btn" onclick="recargarTanqueWeb()" title="Registrar tanque lleno (1000 ml)">💧 <span id="valTank">-- ml</span></button>
-      <button type="button" id="headerBlePill" class="header-pill-btn" onclick="fetch('http://192.168.1.68/tare').then(()=>mostrarToast('Balanza Tarada (0.0g)','#10b981',2000))" title="Tarar balanza Timemore">⚖️ BLE <span id="valBat" style="color:var(--success); font-size:10px; display:none;">--%</span></button>
+      <button type="button" id="headerTankPill" class="header-pill-btn" onclick="recargarTanqueWeb()"
+        title="Registrar tanque lleno (1000 ml)">💧 <span id="valTank">-- ml</span></button>
+      <button type="button" id="headerBlePill" class="header-pill-btn"
+        onclick="fetch('http://192.168.1.68/tare').then(()=>mostrarToast('Balanza Tarada (0.0g)','#10b981',2000))"
+        title="Tarar balanza Timemore">⚖️ BLE <span id="valBat"
+          style="color:var(--success); font-size:10px; display:none;">--%</span></button>
       <button type="button" id="btnPreviewHmi" class="header-pill-btn" onclick="abrirHmi7Preview()">📱 HMI 7"</button>
       <button type="button" id="btnVerOled" class="header-pill-btn" onclick="abrirOledModal()">🖥️ OLED</button>
     </div>
@@ -2591,268 +2600,301 @@
 
   <div class="dashboard">
     <section id="espressoMainView" class="espresso-main-view">
-    <!-- FILA HERO: 4 TARJETAS KPI (WARM SPECIALTY ATELIER) -->
-    <section class="atelier-kpi-row" aria-label="Telemetría principal">
-      <!-- 1. Temperatura Caldera con Arc Gauge -->
-      <article class="atelier-kpi-card">
-        <div class="atelier-kpi-head">
-          <span>TEMPERATURA CALDERA</span>
-          <span id="relayLed" title="Estado resistencia SSR" style="width:10px; height:10px; background:#3a2f28; border-radius:50%; transition:0.15s;"></span>
-        </div>
-        <div class="atelier-gauge-box">
-          <svg class="atelier-gauge-svg" viewBox="0 0 140 82" aria-hidden="true">
-            <defs>
-              <linearGradient id="atelierCopperGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#d97706" />
-                <stop offset="100%" stop-color="#fbbf24" />
-              </linearGradient>
-            </defs>
-            <path class="atelier-gauge-track" d="M 18 72 A 52 52 0 0 1 122 72" />
-            <path id="arcTempFill" class="atelier-gauge-fill" stroke="url(#atelierCopperGrad)"
-              stroke-dasharray="163.4" stroke-dashoffset="163.4" d="M 18 72 A 52 52 0 0 1 122 72" />
-          </svg>
-          <div class="atelier-gauge-center">
-            <div class="monitor-val" id="valTemp">--.-<span class="unit">°C</span></div>
+      <!-- FILA HERO: 4 TARJETAS KPI (WARM SPECIALTY ATELIER) -->
+      <section class="atelier-kpi-row" aria-label="Telemetría principal">
+        <!-- 1. Temperatura Caldera con Arc Gauge -->
+        <article class="atelier-kpi-card">
+          <div class="atelier-kpi-head">
+            <span>TEMPERATURA CALDERA</span>
+            <span id="relayLed" title="Estado resistencia SSR"
+              style="width:10px; height:10px; background:#3a2f28; border-radius:50%; transition:0.15s;"></span>
           </div>
-        </div>
-        <div class="atelier-kpi-foot">
-          <button type="button" class="atelier-step-btn" onclick="changeTemp(-1)" aria-label="Bajar temperatura 1 grado">−</button>
-          <span>Meta <b id="valMeta" style="color:var(--gold);">--</b>°C</span>
-          <button type="button" class="atelier-step-btn" onclick="changeTemp(1)" aria-label="Subir temperatura 1 grado">+</button>
-        </div>
-      </article>
-
-      <!-- 2. Presión & Dimmer con Arc Gauge -->
-      <article class="atelier-kpi-card">
-        <div class="atelier-kpi-head">
-          <span>PRESIÓN &amp; DIMMER</span>
-          <span id="valTime" style="font-family:ui-monospace,monospace; font-size:12px; color:var(--pump); font-weight:700;">0.0<span class="unit">s</span></span>
-        </div>
-        <div class="atelier-gauge-box">
-          <svg class="atelier-gauge-svg" viewBox="0 0 140 82" aria-hidden="true">
-            <path class="atelier-gauge-track" d="M 18 72 A 52 52 0 0 1 122 72" />
-            <path id="arcPresFill" class="atelier-gauge-fill" stroke="#38bdf8"
-              stroke-dasharray="163.4" stroke-dashoffset="163.4" d="M 18 72 A 52 52 0 0 1 122 72" />
-          </svg>
-          <div class="atelier-gauge-center">
-            <div class="monitor-val" id="valPres">--.-<span class="unit">bar</span></div>
+          <div class="atelier-gauge-box">
+            <svg class="atelier-gauge-svg" viewBox="0 0 140 82" aria-hidden="true">
+              <defs>
+                <linearGradient id="atelierCopperGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#d97706" />
+                  <stop offset="100%" stop-color="#fbbf24" />
+                </linearGradient>
+              </defs>
+              <path class="atelier-gauge-track" d="M 18 72 A 52 52 0 0 1 122 72" />
+              <path id="arcTempFill" class="atelier-gauge-fill" stroke="url(#atelierCopperGrad)"
+                stroke-dasharray="163.4" stroke-dashoffset="163.4" d="M 18 72 A 52 52 0 0 1 122 72" />
+            </svg>
+            <div class="atelier-gauge-center">
+              <div class="monitor-val" id="valTemp">--.-<span class="unit">°C</span></div>
+            </div>
           </div>
-        </div>
-        <div class="atelier-kpi-foot" id="atelierPresDimmerSub">Bomba 0% · Tope 10.0b</div>
-      </article>
+          <div class="atelier-kpi-foot">
+            <button type="button" class="atelier-step-btn" onclick="changeTemp(-1)"
+              aria-label="Bajar temperatura 1 grado">−</button>
+            <span>Meta <b id="valMeta" style="color:var(--gold);">--</b>°C</span>
+            <button type="button" class="atelier-step-btn" onclick="changeTemp(1)"
+              aria-label="Subir temperatura 1 grado">+</button>
+          </div>
+        </article>
 
-      <!-- 3. Balanza Timemore & Dosis -->
-      <article class="atelier-kpi-card">
-        <div class="atelier-kpi-head">
-          <span>BALANZA TIMEMORE</span>
-          <button type="button" class="ikape-mini-btn" style="padding:2px 8px; min-block-size:24px; font-size:10px;"
-            onclick="fetch('http://192.168.1.68/tare').then(()=>mostrarToast('Balanza Tarada (0.0g)','#10b981',2000))">TARE 0.0g</button>
-        </div>
-        <div style="text-align:center;">
-          <div class="monitor-val" id="valWeight" style="font-size:36px; color:var(--text);">0.0<span class="unit">g</span></div>
-          <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-top:4px; font-size:12px; font-variant-numeric:tabular-nums;">
-            <span id="valFlow" style="color:var(--steam); font-weight:700;">0.0 <span style="font-size:10px; color:var(--muted);">g/s</span></span>
+        <!-- 2. Presión & Dimmer con Arc Gauge -->
+        <article class="atelier-kpi-card">
+          <div class="atelier-kpi-head">
+            <span>PRESIÓN &amp; DIMMER</span>
+            <span id="valTime"
+              style="font-family:ui-monospace,monospace; font-size:12px; color:var(--pump); font-weight:700;">0.0<span
+                class="unit">s</span></span>
+          </div>
+          <div class="atelier-gauge-box">
+            <svg class="atelier-gauge-svg" viewBox="0 0 140 82" aria-hidden="true">
+              <path class="atelier-gauge-track" d="M 18 72 A 52 52 0 0 1 122 72" />
+              <path id="arcPresFill" class="atelier-gauge-fill" stroke="#38bdf8" stroke-dasharray="163.4"
+                stroke-dashoffset="163.4" d="M 18 72 A 52 52 0 0 1 122 72" />
+            </svg>
+            <div class="atelier-gauge-center">
+              <div class="monitor-val" id="valPres">--.-<span class="unit">bar</span></div>
+            </div>
+          </div>
+          <div class="atelier-kpi-foot" id="atelierPresDimmerSub">Bomba 0% · Tope 10.0b</div>
+        </article>
+
+        <!-- 3. Balanza Timemore & Dosis -->
+        <article class="atelier-kpi-card">
+          <div class="atelier-kpi-head">
+            <span>BALANZA TIMEMORE</span>
+            <button type="button" class="ikape-mini-btn" style="padding:2px 8px; min-block-size:24px; font-size:10px;"
+              onclick="fetch('http://192.168.1.68/tare').then(()=>mostrarToast('Balanza Tarada (0.0g)','#10b981',2000))">TARE
+              0.0g</button>
+          </div>
+          <div style="text-align:center;">
+            <div class="monitor-val" id="valWeight" style="font-size:36px; color:var(--text);">0.0<span
+                class="unit">g</span></div>
+            <div
+              style="display:flex; justify-content:center; align-items:center; gap:10px; margin-top:4px; font-size:12px; font-variant-numeric:tabular-nums;">
+              <span id="valFlow" style="color:var(--steam); font-weight:700;">0.0 <span
+                  style="font-size:10px; color:var(--muted);">g/s</span></span>
+              <span style="color:var(--border);">·</span>
+              <span style="color:var(--muted);">Ratio <b id="valRatio" style="color:var(--gold);">1:0.0</b></span>
+            </div>
+          </div>
+          <div class="atelier-kpi-foot" style="font-size:11px;">
+            <span>Dosis: <b id="valDosisShot" style="color:var(--gold);">-- g</b></span>
+            <button type="button" id="btnLimpiarDosis" onclick="limpiarDosisRegistrada()"
+              title="Borrar dosis registrada"
+              style="display:none; background:transparent; border:none; color:var(--danger); font-size:11px; cursor:pointer;">✖</button>
             <span style="color:var(--border);">·</span>
-            <span style="color:var(--muted);">Ratio <b id="valRatio" style="color:var(--gold);">1:0.0</b></span>
+            <span>Nota: <b id="valScore" style="color:var(--success);">-- pts</b></span>
           </div>
-        </div>
-        <div class="atelier-kpi-foot" style="font-size:11px;">
-          <span>Dosis: <b id="valDosisShot" style="color:var(--gold);">-- g</b></span>
-          <button type="button" id="btnLimpiarDosis" onclick="limpiarDosisRegistrada()" title="Borrar dosis registrada"
-            style="display:none; background:transparent; border:none; color:var(--danger); font-size:11px; cursor:pointer;">✖</button>
-          <span style="color:var(--border);">·</span>
-          <span>Nota: <b id="valScore" style="color:var(--success);">-- pts</b></span>
-        </div>
-      </article>
+        </article>
 
-      <!-- 4. Grano en Uso (Enlace directo a Bóveda) -->
-      <article class="atelier-kpi-card atelier-bean-card" onclick="abrirBovedaCafes()" role="button" tabindex="0"
-        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirBovedaCafes();}"
-        title="Abrir Bóveda de Cafés y Recetas">
-        <div class="atelier-kpi-head">
-          <span>GRANO EN USO</span>
-          <span style="color:var(--accent); font-size:10px;">Bóveda ↗</span>
-        </div>
-        <div style="display:flex; flex-direction:column; gap:3px; min-inline-size:0;">
-          <div id="atelierBeanName" class="atelier-bean-title">Cargando bóveda...</div>
-          <div id="atelierBeanMeta" style="font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Abre la bóveda para elegir grano</div>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11px; margin-top:2px;">
-            <span id="atelierBeanFresh" style="color:var(--success);">--</span>
-            <span style="color:var(--muted);">DF54: <b id="valGrindCard" style="color:var(--accent);">2,5</b></span>
+        <!-- 4. Grano en Uso (Enlace directo a Bóveda) -->
+        <article class="atelier-kpi-card atelier-bean-card" onclick="abrirBovedaCafes()" role="button" tabindex="0"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirBovedaCafes();}"
+          title="Abrir Bóveda de Cafés y Recetas">
+          <div class="atelier-kpi-head">
+            <span>GRANO EN USO</span>
+            <span style="color:var(--accent); font-size:10px;">Bóveda ↗</span>
           </div>
-        </div>
-        <div class="atelier-stock-track" title="Stock restante en la bolsa">
-          <div id="atelierBeanStockBar" class="atelier-stock-fill"></div>
-        </div>
-      </article>
-    </section>
-
-    <!-- WORKSPACE ASIMÉTRICO: 65% CURVA + HISTORIAL | 35% CONTROL -->
-    <div class="atelier-workspace">
-      <!-- COLUMNA PRINCIPAL (IZQUIERDA) -->
-      <div class="atelier-main-col">
-        <div class="panel">
-          <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <span>CURVA DE EXTRACCIÓN EN VIVO</span>
-            <div style="display:flex; align-items:center; gap:12px; font-size:11px; text-transform:none; letter-spacing:0;">
-              <span style="color:#38bdf8; font-weight:600;">● Presión</span>
-              <span style="color:#e67e22; font-weight:600;">● Temperatura</span>
-              <span style="color:#10b981; font-weight:600;">● Peso</span>
-            </div>
-          </div>
-
-          <div id="cooldownBanner"
-            style="display: none; background: rgba(56, 189, 248, 0.14); border: 1px solid #38bdf8; color: #7dd3fc; padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; font-size: 12px; font-weight: 700; text-align: center;">
-            ❄️ ENFRIANDO BLOQUE — PURGA AGUA HASTA META</div>
-
-          <!-- OLED Inline Mirror (Visible al pulsar OLED) -->
-          <div id="oledInlineBox"
-            style="display: none; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto 10px; background: #000; border: 1px solid #38bdf8; border-radius: 8px; padding: 8px; max-width: 310px;">
+          <div style="display:flex; flex-direction:column; gap:3px; min-inline-size:0;">
+            <div id="atelierBeanName" class="atelier-bean-title">Cargando bóveda...</div>
+            <div id="atelierBeanMeta"
+              style="font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              Abre la bóveda para elegir grano</div>
             <div
-              style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 11px; color: #38bdf8; font-weight: bold;">
-              <span>OLED 2.42" EN VIVO</span>
-              <span style="cursor: pointer; color: #ef4444; padding: 0 4px;" onclick="cerrarOledModal()">✖</span>
+              style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11px; margin-top:2px;">
+              <span id="atelierBeanFresh" style="color:var(--success);">--</span>
+              <span style="color:var(--muted);">DF54: <b id="valGrindCard" style="color:var(--accent);">2,5</b></span>
             </div>
-            <canvas id="oledMirrorCanvas" width="512" height="256"
-              style="width: 280px; max-width: 100%; height: auto; aspect-ratio: 2 / 1; background: #000; border: 1px solid #1e293b; border-radius: 4px; margin: 0; display: block; image-rendering: pixelated;"></canvas>
-            <button onclick="descargarCapturaOled()"
-              style="margin-top: 6px; width: 100%; background: #38bdf8; color: #000; border: none; border-radius: 6px; padding: 5px 8px; font-size: 11px; font-weight: bold; cursor: pointer;">📸
-              CAPTURAR PNG</button>
+          </div>
+          <div class="atelier-stock-track" title="Stock restante en la bolsa">
+            <div id="atelierBeanStockBar" class="atelier-stock-fill"></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- WORKSPACE ASIMÉTRICO: 65% CURVA + HISTORIAL | 35% CONTROL -->
+      <div class="atelier-workspace">
+        <!-- COLUMNA PRINCIPAL (IZQUIERDA) -->
+        <div class="atelier-main-col">
+          <div class="panel">
+            <div class="panel-title"
+              style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <span>CURVA DE EXTRACCIÓN EN VIVO</span>
+              <div
+                style="display:flex; align-items:center; gap:12px; font-size:11px; text-transform:none; letter-spacing:0;">
+                <span style="color:#38bdf8; font-weight:600;">● Presión</span>
+                <span style="color:#e67e22; font-weight:600;">● Temperatura</span>
+                <span style="color:#10b981; font-weight:600;">● Peso</span>
+              </div>
+            </div>
+
+            <div id="cooldownBanner"
+              style="display: none; background: rgba(56, 189, 248, 0.14); border: 1px solid #38bdf8; color: #7dd3fc; padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; font-size: 12px; font-weight: 700; text-align: center;">
+              ❄️ ENFRIANDO BLOQUE — PURGA AGUA HASTA META</div>
+
+            <!-- OLED Inline Mirror (Visible al pulsar OLED) -->
+            <div id="oledInlineBox"
+              style="display: none; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto 10px; background: #000; border: 1px solid #38bdf8; border-radius: 8px; padding: 8px; max-width: 310px;">
+              <div
+                style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 11px; color: #38bdf8; font-weight: bold;">
+                <span>OLED 2.42" EN VIVO</span>
+                <span style="cursor: pointer; color: #ef4444; padding: 0 4px;" onclick="cerrarOledModal()">✖</span>
+              </div>
+              <canvas id="oledMirrorCanvas" width="512" height="256"
+                style="width: 280px; max-width: 100%; height: auto; aspect-ratio: 2 / 1; background: #000; border: 1px solid #1e293b; border-radius: 4px; margin: 0; display: block; image-rendering: pixelated;"></canvas>
+              <button onclick="descargarCapturaOled()"
+                style="margin-top: 6px; width: 100%; background: #38bdf8; color: #000; border: none; border-radius: 6px; padding: 5px 8px; font-size: 11px; font-weight: bold; cursor: pointer;">📸
+                CAPTURAR PNG</button>
+            </div>
+
+            <canvas id="graphCanvas" style="display: block;"></canvas>
           </div>
 
-          <canvas id="graphCanvas" style="display: block;"></canvas>
+          <!-- HISTORIAL CON SPARKLINES (ÚLTIMAS 10 EN CACHÉ LOCAL) -->
+          <div id="atelierHistoryPanel" class="panel">
+            <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <span>HISTORIAL DE EXTRACCIONES (Últimas 10 · Caché Local)</span>
+              <button type="button" class="ikape-mini-btn" style="font-size:10px; padding:3px 9px; min-block-size:26px;"
+                onclick="limpiarCacheHistorial()" title="Vaciar historial guardado en este navegador">🗑️ Limpiar
+                caché</button>
+            </div>
+            <div id="historyList"
+              style="display: flex; flex-direction: column; gap: 8px; max-block-size: 320px; overflow-y: auto; padding-right: 2px;">
+              <div style="color: var(--muted); font-size: 12px;">Sin datos aún...</div>
+            </div>
+          </div>
+
+          <!-- HUB BALANZA IKAPE (.190: GRANOS Y AUTO-DOSIS) -->
+          <div class="panel" style="padding: 12px 16px;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <div style="flex: 1 1 230px;">
+                <div
+                  style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color:var(--muted); font-size:11px; font-weight:700;">
+                  <span>HUB BALANZA IKAPE (.190)</span>
+                  <span id="ikapeStatusDot" style="color:#555;">●</span>
+                  <span id="valIkapeBat" style="display:none; color:var(--success); font-size:10px;">(🔋 --%)</span>
+                  <span id="ikapeM2mBadge"
+                    style="display:none; color:#38bdf8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); padding:1px 6px; border-radius:999px; font-size:10px;">🔗
+                    M2M Oster</span>
+                  <span id="valIkapeStable" style="display:none; color:#6ee7b7; font-size:10px;">● Estable</span>
+                </div>
+                <div id="ikapeAutoDoseHint" style="font-size: 11px; color: var(--muted); margin-top: 3px;">
+                  Esperando conexión con ESP32 IKAPE (.190)...
+                </div>
+              </div>
+
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <div style="text-align:right; font-variant-numeric:tabular-nums;">
+                  <div id="valGranos"
+                    style="font-family:ui-monospace,monospace; font-size: 20px; font-weight: 700; color: var(--gold);">
+                    0.0<span class="unit">g</span></div>
+                  <div style="font-size: 10px; color: var(--steam);" id="valIkapeFlow">0.0 <span
+                      style="color:var(--muted);">g/s</span></div>
+                </div>
+                <button type="button" class="ikape-mini-btn" onclick="tararBalanzaGranos()">TARE</button>
+                <button type="button" id="btnRegistrarDosis" class="ikape-mini-btn"
+                  style="border-color:var(--gold); color:var(--gold);" onclick="registrarDosisGranos()">✔ FIJAR
+                  DOSIS</button>
+              </div>
+            </div>
+
+            <div class="dose-progress-track" title="Progreso hacia la dosis objetivo del grano activo">
+              <div id="ikapeDoseBarFill" class="dose-progress-fill"></div>
+            </div>
+
+            <div id="ikapeActiveBeanBar"
+              style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:7px; font-size:11px; color:#cbd5e1;">
+              <span id="ikapeBeanSummary">🫘 Grano activo: <b style="color:var(--gold);">Cargando bóveda...</b></span>
+              <span id="ikapeTargetRatioHint" style="color:var(--success); font-weight:700;">Meta BBW: --</span>
+            </div>
+
+            <details style="margin-top:8px; font-size:11px; color:var(--muted);">
+              <summary style="cursor:pointer; user-select:none;">⚡ Opciones Auto-Wake / Auto-Dosis</summary>
+              <div class="ikape-switch-row" style="margin-top:6px;">
+                <div class="ikape-switch-item">
+                  <input id="swAutoWake" name="autoWake" type="checkbox" switch checked onchange="cambiarConfigIkape()">
+                  <label for="swAutoWake">⚡ Auto-Wake Cafetera al pesar</label>
+                </div>
+                <div class="ikape-switch-item">
+                  <input id="swAutoDose" name="autoDose" type="checkbox" switch checked onchange="cambiarConfigIkape()">
+                  <label for="swAutoDose">🤖 Auto-Dosis manos libres</label>
+                </div>
+              </div>
+            </details>
+          </div>
         </div>
 
-        <!-- HISTORIAL CON SPARKLINES (ÚLTIMAS 10 EN CACHÉ LOCAL) -->
-        <div id="atelierHistoryPanel" class="panel">
-          <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <span>HISTORIAL DE EXTRACCIONES (Últimas 10 · Caché Local)</span>
-            <button type="button" class="ikape-mini-btn" style="font-size:10px; padding:3px 9px; min-block-size:26px;"
-              onclick="limpiarCacheHistorial()" title="Vaciar historial guardado en este navegador">🗑️ Limpiar caché</button>
-          </div>
-          <div id="historyList" style="display: flex; flex-direction: column; gap: 8px; max-block-size: 320px; overflow-y: auto; padding-right: 2px;">
-            <div style="color: var(--muted); font-size: 12px;">Sin datos aún...</div>
-          </div>
-        </div>
+        <!-- COLUMNA DERECHA: PANEL DE CONTROL -->
+        <div class="atelier-side-col">
+          <div class="panel">
+            <div class="panel-title">PANEL DE CONTROL</div>
 
-        <!-- HUB BALANZA IKAPE (.190: GRANOS Y AUTO-DOSIS) -->
-        <div class="panel" style="padding: 12px 16px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
-            <div style="flex: 1 1 230px;">
-              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color:var(--muted); font-size:11px; font-weight:700;">
-                <span>HUB BALANZA IKAPE (.190)</span>
-                <span id="ikapeStatusDot" style="color:#555;">●</span>
-                <span id="valIkapeBat" style="display:none; color:var(--success); font-size:10px;">(🔋 --%)</span>
-                <span id="ikapeM2mBadge"
-                  style="display:none; color:#38bdf8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); padding:1px 6px; border-radius:999px; font-size:10px;">🔗 M2M Oster</span>
-                <span id="valIkapeStable" style="display:none; color:#6ee7b7; font-size:10px;">● Estable</span>
-              </div>
-              <div id="ikapeAutoDoseHint" style="font-size: 11px; color: var(--muted); margin-top: 3px;">
-                Esperando conexión con ESP32 IKAPE (.190)...
-              </div>
+            <button class="btn" id="btnPower" onclick="togglePower()">🔥 CALDERA</button>
+            <button class="btn btn-hero-pump" id="btnPump" onclick="togglePump()">▶ EXTRAER</button>
+            <button class="btn" id="btnSteam" onclick="toggleSteam()" style="margin-bottom: 12px;">💨 VAPOR</button>
+
+            <div class="pres-card"
+              style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px;">
+              <span style="font-size:11px; color:var(--muted); font-weight:600;">Dosis → Meta</span>
+              <span id="atelierDoseTargetPill"
+                style="font-family:ui-monospace,monospace; font-variant-numeric:tabular-nums; font-size:12px; font-weight:700; color:var(--gold);">--
+                g → -- g</span>
             </div>
 
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-              <div style="text-align:right; font-variant-numeric:tabular-nums;">
-                <div id="valGranos" style="font-family:ui-monospace,monospace; font-size: 20px; font-weight: 700; color: var(--gold);">0.0<span class="unit">g</span></div>
-                <div style="font-size: 10px; color: var(--steam);" id="valIkapeFlow">0.0 <span style="color:var(--muted);">g/s</span></div>
-              </div>
-              <button type="button" class="ikape-mini-btn" onclick="tararBalanzaGranos()">TARE</button>
-              <button type="button" id="btnRegistrarDosis" class="ikape-mini-btn"
-                style="border-color:var(--gold); color:var(--gold);" onclick="registrarDosisGranos()">✔ FIJAR DOSIS</button>
+            <div class="ctrl-section-label">MODO DE EXTRACCIÓN</div>
+            <div class="dual-btn-grid" style="margin-bottom:10px;">
+              <button id="btnModo0" class="btn" style="font-size:11px; padding:10px 6px;"
+                onclick="setModoExtrac(0)">Flow Profiling</button>
+              <button id="btnModo1" class="btn" style="font-size:11px; padding:10px 6px;"
+                onclick="setModoExtrac(1)">Brew By Weight</button>
             </div>
-          </div>
 
-          <div class="dose-progress-track" title="Progreso hacia la dosis objetivo del grano activo">
-            <div id="ikapeDoseBarFill" class="dose-progress-fill"></div>
-          </div>
-
-          <div id="ikapeActiveBeanBar"
-            style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:7px; font-size:11px; color:#cbd5e1;">
-            <span id="ikapeBeanSummary">🫘 Grano activo: <b style="color:var(--gold);">Cargando bóveda...</b></span>
-            <span id="ikapeTargetRatioHint" style="color:var(--success); font-weight:700;">Meta BBW: --</span>
-          </div>
-
-          <details style="margin-top:8px; font-size:11px; color:var(--muted);">
-            <summary style="cursor:pointer; user-select:none;">⚡ Opciones Auto-Wake / Auto-Dosis</summary>
-            <div class="ikape-switch-row" style="margin-top:6px;">
-              <div class="ikape-switch-item">
-                <input id="swAutoWake" name="autoWake" type="checkbox" switch checked onchange="cambiarConfigIkape()">
-                <label for="swAutoWake">⚡ Auto-Wake Cafetera al pesar</label>
+            <!-- TARJETA CONTEXTUAL DEL MODO ACTIVO -->
+            <div id="pressureControlCard" class="pres-card">
+              <div class="pres-card-head">
+                <span id="presCardTitle">🎚️ FLOW PROFILING</span>
+                <span id="valDimmerBadge" style="color:var(--muted); font-weight:normal;">0% · Tope 10.0b</span>
               </div>
-              <div class="ikape-switch-item">
-                <input id="swAutoDose" name="autoDose" type="checkbox" switch checked onchange="cambiarConfigIkape()">
-                <label for="swAutoDose">🤖 Auto-Dosis manos libres</label>
+              <div
+                style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11px; color:var(--muted);">
+                <label for="quickPresSlider" id="quickPresLabel">Presión Principal (E2)</label>
+                <span id="valQuickPresBar"
+                  style="color:var(--steam); font-weight:700; font-variant-numeric:tabular-nums;">9.0 bar</span>
               </div>
+              <div class="pres-slider-row">
+                <button type="button" class="ikape-mini-btn" style="padding:3px 8px;"
+                  onclick="ajustarPresionDelta(-0.5)">-0.5</button>
+                <input type="range" id="quickPresSlider" name="quickPres" class="pres-slider" min="0" max="10"
+                  step="0.1" value="9.0">
+                <button type="button" class="ikape-mini-btn" style="padding:3px 8px;"
+                  onclick="ajustarPresionDelta(0.5)">+0.5</button>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px;">
+                <div id="quickPresSummary" style="font-size:10px; color:var(--muted); line-height:1.35;">
+                  E1: 3.5b (5.0s) → E2: 9.0b → E3: 6.0b (-10g)
+                </div>
+                <button type="button" id="btnQuickPresAuto" class="ikape-mini-btn" hidden
+                  style="border-color:var(--gold); color:#fde68a; padding:3px 7px; font-size:10px;"
+                  onclick="volverPerfilAutomatico()">↺ Auto</button>
+              </div>
+              <button type="button" id="btnOpenModeConfig" class="btn"
+                style="margin:8px 0 0; padding:9px; font-size:12px; background:#1c2128; color:#7dd3fc; border-color:rgba(56,189,248,0.45);"
+                onclick="abrirConfigModoActivo()">🎚️ Configurar Flow Profiling</button>
             </div>
-          </details>
+
+            <div class="ctrl-section-label">ESTACIONES &amp; HERRAMIENTAS</div>
+            <div class="dual-btn-grid">
+              <button type="button" class="btn"
+                style="font-size:12px; color:#fde68a; border-color:rgba(245,158,11,0.45);"
+                onclick="abrirBovedaCafes()">🫘 Bóveda Cafés</button>
+              <button type="button" class="btn"
+                style="font-size:12px; color:#7dd3fc; border-color:rgba(56,189,248,0.45);"
+                onclick="abrirEstacionFiltrados()">🫖 Filtrados V60</button>
+            </div>
+            <button type="button" class="btn"
+              style="margin-top:8px; margin-bottom:0; font-size:12px; padding:9px; color:#6ee7b7; border-color:rgba(16,185,129,0.45);"
+              onclick="abrirPantallaCalibracion()">🎯 Calibración de Bomba &amp; Transductor</button>
+          </div>
         </div>
       </div>
-
-      <!-- COLUMNA DERECHA: PANEL DE CONTROL -->
-      <div class="atelier-side-col">
-        <div class="panel">
-          <div class="panel-title">PANEL DE CONTROL</div>
-
-          <button class="btn" id="btnPower" onclick="togglePower()">🔥 CALDERA</button>
-          <button class="btn btn-hero-pump" id="btnPump" onclick="togglePump()">▶ EXTRAER</button>
-          <button class="btn" id="btnSteam" onclick="toggleSteam()" style="margin-bottom: 12px;">💨 VAPOR</button>
-
-          <div class="pres-card" style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px;">
-            <span style="font-size:11px; color:var(--muted); font-weight:600;">Dosis → Meta</span>
-            <span id="atelierDoseTargetPill" style="font-family:ui-monospace,monospace; font-variant-numeric:tabular-nums; font-size:12px; font-weight:700; color:var(--gold);">-- g → -- g</span>
-          </div>
-
-          <div class="ctrl-section-label">MODO DE EXTRACCIÓN</div>
-          <div class="dual-btn-grid" style="margin-bottom:10px;">
-            <button id="btnModo0" class="btn" style="font-size:11px; padding:10px 6px;" onclick="setModoExtrac(0)">Flow Profiling</button>
-            <button id="btnModo1" class="btn" style="font-size:11px; padding:10px 6px;" onclick="setModoExtrac(1)">Brew By Weight</button>
-          </div>
-
-          <!-- TARJETA CONTEXTUAL DEL MODO ACTIVO -->
-          <div id="pressureControlCard" class="pres-card">
-            <div class="pres-card-head">
-              <span id="presCardTitle">🎚️ FLOW PROFILING</span>
-              <span id="valDimmerBadge" style="color:var(--muted); font-weight:normal;">0% · Tope 10.0b</span>
-            </div>
-            <div
-              style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11px; color:var(--muted);">
-              <label for="quickPresSlider" id="quickPresLabel">Presión Principal (E2)</label>
-              <span id="valQuickPresBar" style="color:var(--steam); font-weight:700; font-variant-numeric:tabular-nums;">9.0 bar</span>
-            </div>
-            <div class="pres-slider-row">
-              <button type="button" class="ikape-mini-btn" style="padding:3px 8px;"
-                onclick="ajustarPresionDelta(-0.5)">-0.5</button>
-              <input type="range" id="quickPresSlider" name="quickPres" class="pres-slider" min="0" max="10" step="0.1"
-                value="9.0">
-              <button type="button" class="ikape-mini-btn" style="padding:3px 8px;"
-                onclick="ajustarPresionDelta(0.5)">+0.5</button>
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px;">
-              <div id="quickPresSummary" style="font-size:10px; color:var(--muted); line-height:1.35;">
-                E1: 3.5b (5.0s) → E2: 9.0b → E3: 6.0b (-10g)
-              </div>
-              <button type="button" id="btnQuickPresAuto" class="ikape-mini-btn" hidden
-                style="border-color:var(--gold); color:#fde68a; padding:3px 7px; font-size:10px;"
-                onclick="volverPerfilAutomatico()">↺ Auto</button>
-            </div>
-            <button type="button" id="btnOpenModeConfig" class="btn"
-              style="margin:8px 0 0; padding:9px; font-size:12px; background:#1c2128; color:#7dd3fc; border-color:rgba(56,189,248,0.45);"
-              onclick="abrirConfigModoActivo()">🎚️ Configurar Flow Profiling</button>
-          </div>
-
-          <div class="ctrl-section-label">ESTACIONES &amp; HERRAMIENTAS</div>
-          <div class="dual-btn-grid">
-            <button type="button" class="btn" style="font-size:12px; color:#fde68a; border-color:rgba(245,158,11,0.45);"
-              onclick="abrirBovedaCafes()">🫘 Bóveda Cafés</button>
-            <button type="button" class="btn" style="font-size:12px; color:#7dd3fc; border-color:rgba(56,189,248,0.45);"
-              onclick="abrirEstacionFiltrados()">🫖 Filtrados V60</button>
-          </div>
-          <button type="button" class="btn" style="margin-top:8px; margin-bottom:0; font-size:12px; padding:9px; color:#6ee7b7; border-color:rgba(16,185,129,0.45);"
-            onclick="abrirPantallaCalibracion()">🎯 Calibración de Bomba &amp; Transductor</button>
-        </div>
-      </div>
-    </div>
     </section>
 
     <!-- VISTA PRINCIPAL DEDICADA: ESTACIÓN DE CAFÉS FILTRADOS / POUR-OVER -->
@@ -2876,7 +2918,8 @@
 
       <!-- 4 KPI POUR-OVER (ESTILO ATELIER) -->
       <div class="atelier-kpi-row">
-        <article class="atelier-kpi-card" style="min-block-size:120px; align-items:stretch; border-color:rgba(16,185,129,0.45);">
+        <article class="atelier-kpi-card"
+          style="min-block-size:120px; align-items:stretch; border-color:rgba(16,185,129,0.45);">
           <div class="atelier-kpi-head">
             <span>AGUA VERTIDA</span>
             <span id="poValPctBadge" style="color:var(--success);">0%</span>
@@ -2884,7 +2927,10 @@
           <div class="monitor-val" id="poValWeight" style="font-size:32px; color:#34d399;">0.0 g</div>
           <div style="display:flex; flex-direction:column; gap:6px; margin-top:auto;">
             <div class="report-stat-sub" id="poValWeightSub">Meta: 240 g</div>
-            <div class="atelier-stock-track"><div id="poWaterProgressFill" class="atelier-stock-fill" style="background:linear-gradient(90deg,#10b981,#34d399);"></div></div>
+            <div class="atelier-stock-track">
+              <div id="poWaterProgressFill" class="atelier-stock-fill"
+                style="background:linear-gradient(90deg,#10b981,#34d399);"></div>
+            </div>
           </div>
         </article>
 
@@ -2894,16 +2940,20 @@
           <div class="report-stat-sub" id="poValTimeSub" style="margin-top:auto;">Auto-inicio disponible</div>
         </article>
 
-        <article class="atelier-kpi-card" style="min-block-size:120px; align-items:stretch; border-color:rgba(56,189,248,0.45);">
+        <article class="atelier-kpi-card"
+          style="min-block-size:120px; align-items:stretch; border-color:rgba(56,189,248,0.45);">
           <div class="atelier-kpi-head"><span>CAUDAL TETERA</span></div>
           <div class="monitor-val" id="poValFlow" style="font-size:32px; color:#38bdf8;">0.0 g/s</div>
           <div class="report-stat-sub" id="poValFlowSub" style="margin-top:auto;">Ideal V60: 3.5–6.0 g/s</div>
         </article>
 
-        <article class="atelier-kpi-card" style="min-block-size:120px; align-items:stretch; border-color:rgba(245,158,11,0.45);">
+        <article class="atelier-kpi-card"
+          style="min-block-size:120px; align-items:stretch; border-color:rgba(245,158,11,0.45);">
           <div class="atelier-kpi-head">
             <span>RATIO &amp; GRANO</span>
-            <span id="poBeanKpiBadge" style="color:var(--gold); font-size:10px; max-inline-size:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Sin bolsa</span>
+            <span id="poBeanKpiBadge"
+              style="color:var(--gold); font-size:10px; max-inline-size:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Sin
+              bolsa</span>
           </div>
           <div class="monitor-val" id="poValRatio" style="font-size:32px; color:var(--gold);">1:0.0</div>
           <div class="report-stat-sub" id="poValRatioSub" style="margin-top:auto;">15.0g café</div>
@@ -2921,7 +2971,8 @@
           <div id="poStagesGrid" class="po-stage-list"></div>
 
           <div class="panel">
-            <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div class="panel-title"
+              style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
               <span>CURVA DE VERTIDO &amp; CAUDAL EN VIVO</span>
               <div style="display:flex; gap:12px; font-size:11px; text-transform:none; letter-spacing:0;">
                 <span style="color:#10b981; font-weight:600;">● Agua (g)</span>
@@ -2943,21 +2994,27 @@
 
             <div class="po-bean-box">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <label for="poBeanSel" style="font-size:11px; font-weight:700; color:var(--gold); text-transform:uppercase; letter-spacing:0.05em;">🫘 Bolsa a Utilizar</label>
-                <button type="button" class="ikape-mini-btn" style="padding:2px 8px; min-block-size:24px; font-size:10px;"
-                  onclick="cargarBovedaDesdeIkape(false)" title="Actualizar bolsas desde ESP32 IKAPE">🔄 Sincronizar</button>
+                <label for="poBeanSel"
+                  style="font-size:11px; font-weight:700; color:var(--gold); text-transform:uppercase; letter-spacing:0.05em;">🫘
+                  Bolsa a Utilizar</label>
+                <button type="button" class="ikape-mini-btn"
+                  style="padding:2px 8px; min-block-size:24px; font-size:10px;" onclick="cargarBovedaDesdeIkape(false)"
+                  title="Actualizar bolsas desde ESP32 IKAPE">🔄 Sincronizar</button>
               </div>
-              <select id="poBeanSel" name="poBeanId" class="report-select" style="max-inline-size:none; inline-size:100%; min-block-size:38px;"
+              <select id="poBeanSel" name="poBeanId" class="report-select"
+                style="max-inline-size:none; inline-size:100%; min-block-size:38px;"
                 onchange="seleccionarGranoPourover()">
                 <option value="">Cargando bóveda de cafés...</option>
               </select>
-              <div id="poBeanStockInfo" style="font-size:11px; color:var(--muted); line-height:1.4; font-variant-numeric:tabular-nums;">
+              <div id="poBeanStockInfo"
+                style="font-size:11px; color:var(--muted); line-height:1.4; font-variant-numeric:tabular-nums;">
                 Selecciona un grano para descontar automáticamente los gramos de su bolsa.
               </div>
               <div class="atelier-stock-track" title="Stock restante en la bolsa seleccionada">
                 <div id="poBeanStockFill" class="atelier-stock-fill"></div>
               </div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border);">
+              <div
+                style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border);">
                 <label class="ikape-switch-item" for="poAutoDeductSwitch" style="min-block-size:32px; font-size:11px;">
                   <input id="poAutoDeductSwitch" type="checkbox" switch checked>
                   <span>Descontar al iniciar filtrado</span>
@@ -2993,13 +3050,17 @@
             <div class="ctrl-section-label" style="margin-top:4px;">OPERACIÓN POUR-OVER</div>
             <button type="button" class="btn btn-hero-pump" style="margin-bottom:4px;"
               onclick="comandoPourover('arm', true)">🎯 ARMAR AUTO-INICIO + TARE</button>
-            <button type="button" id="btnPoStartStop" class="btn" style="border-color:rgba(56,189,248,0.55); color:#7dd3fc; margin-bottom:4px;"
+            <button type="button" id="btnPoStartStop" class="btn"
+              style="border-color:rgba(56,189,248,0.55); color:#7dd3fc; margin-bottom:4px;"
               onclick="alternarStartStopPourover()">▶ INICIAR MANUAL</button>
             <div class="dual-btn-grid">
-              <button type="button" class="btn" style="font-size:12px;" onclick="tararBalanzaGranos()">⚖️ TARE 0.0g</button>
-              <button type="button" class="btn" style="font-size:12px;" onclick="comandoPourover('reset', false)">↺ REINICIAR</button>
+              <button type="button" class="btn" style="font-size:12px;" onclick="tararBalanzaGranos()">⚖️ TARE
+                0.0g</button>
+              <button type="button" class="btn" style="font-size:12px;" onclick="comandoPourover('reset', false)">↺
+                REINICIAR</button>
             </div>
-            <button type="button" class="btn" style="margin-top:4px; margin-bottom:0; font-size:12px; color:#fde68a; border-color:rgba(245,158,11,0.45);"
+            <button type="button" class="btn"
+              style="margin-top:4px; margin-bottom:0; font-size:12px; color:#fde68a; border-color:rgba(245,158,11,0.45);"
               onclick="descargarCsvPourover()">📥 DESCARGAR CSV POUR-OVER</button>
           </div>
         </div>
@@ -3245,8 +3306,7 @@
         <div class="report-stat-card is-highlight">
           <div class="report-stat-label">
             <span>RATIO &amp; DOSIS</span>
-            <button id="btnEditDose" type="button" title="Editar dosis del shot"
-              aria-label="Editar dosis del shot"
+            <button id="btnEditDose" type="button" title="Editar dosis del shot" aria-label="Editar dosis del shot"
               style="background:transparent; border:none; color:#f59e0b; cursor:pointer; font-size:12px; padding:0 3px;">✏️</button>
           </div>
           <div class="report-stat-val-row">
@@ -3402,17 +3462,54 @@
             </div>
             <div class="vault-field">
               <label for="bfInitG">Bolsa Inicial (g)</label>
-              <input type="number" id="bfInitG" name="initGrams" step="1" min="10" max="5000" value="250" required>
+              <input type="number" id="bfInitG" name="initGrams" step="1" min="10" max="5000" value="250" oninput="actualizarHintValorBolsa()" required>
             </div>
             <div class="vault-field">
               <label for="bfRemG">Stock Restante (g)</label>
               <input type="number" id="bfRemG" name="remGrams" step="0.1" min="0" max="5000" value="250" required>
             </div>
+            <div class="vault-field">
+              <label for="bfOrigin">Origen / Región / Finca</label>
+              <input type="text" id="bfOrigin" name="origin" maxlength="64" placeholder="Ej: Colombia · Huila (Finca La Pradera)">
+            </div>
+            <div class="vault-field">
+              <label for="bfVariety">Varietal</label>
+              <input type="text" id="bfVariety" name="variety" maxlength="48" placeholder="Ej: Gesha / Caturra / Bourbon Rosado">
+            </div>
+            <div class="vault-field">
+              <label for="bfAltitude">Altura (msnm)</label>
+              <input type="text" id="bfAltitude" name="altitude" maxlength="24" placeholder="Ej: 1850 o 1750-1950">
+            </div>
+            <div class="vault-field">
+              <label for="bfRoastLevel">Nivel de Tueste</label>
+              <select id="bfRoastLevel" name="roastLevel">
+                <option value="">Sin especificar</option>
+                <option value="Claro">Claro</option>
+                <option value="Medio-Claro">Medio-Claro</option>
+                <option value="Medio">Medio</option>
+                <option value="Medio-Oscuro">Medio-Oscuro</option>
+                <option value="Oscuro">Oscuro</option>
+              </select>
+            </div>
+            <div class="vault-field">
+              <label for="bfScaScore">Puntaje SCA (pts)</label>
+              <input type="number" id="bfScaScore" name="scaScore" step="0.25" min="70" max="100" placeholder="Ej: 87.5">
+            </div>
+            <div class="vault-field">
+              <label for="bfBagPrice">Valor Bolsa ($)</label>
+              <input type="number" id="bfBagPrice" name="bagPrice" step="0.01" min="0" placeholder="Ej: 18900 o 24.50" oninput="actualizarHintValorBolsa()">
+              <div id="bfPricePerGramHint" style="font-size:10px; color:var(--text-muted); margin-top:2px;">Valor/g: -- · Costo taza: --</div>
+            </div>
+            <div class="vault-field" style="grid-column: 1 / -1;">
+              <label for="bfNotes">Notas de Cata / Sensoriales</label>
+              <input type="text" id="bfNotes" name="notes" maxlength="120" placeholder="Ej: Jazmín, bergamota, durazno, chocolate oscuro, panela">
+            </div>
           </div>
 
           <div id="bfFilterHint" hidden
             style="font-size:11px; color:#7dd3fc; background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.35); border-radius:6px; padding:8px 10px;">
-            🫖 Modo <b>Filtrados / Pour-Over</b>: no se anotan dosis fija, ratio, temperatura de caldera, molienda DF54 ni pre-infusión. El stock se descuenta directo al preparar en Pour-Over.
+            🫖 Modo <b>Filtrados / Pour-Over</b>: no se anotan dosis fija, ratio, temperatura de caldera, molienda DF54
+            ni pre-infusión. El stock se descuenta directo al preparar en Pour-Over.
           </div>
 
           <div id="bfEspressoSection" class="vault-form-grid">
@@ -3681,9 +3778,9 @@
                 <button type="button" id="hmiTopModeBtn" class="hmi-chip info" onclick="hmiToggleExtMode()">FLOW
                   PROFILING</button>
                 <button type="button" id="hmiChipBean" class="hmi-chip" onclick="abrirBovedaCafes()"
-                  title="Grano en uso actual (clic para abrir Bóveda de Cafés)"
-                  style="max-inline-size:200px;"><span id="hmiChipBeanTxt"
-                    style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🫘 --</span></button>
+                  title="Grano en uso actual (clic para abrir Bóveda de Cafés)" style="max-inline-size:200px;"><span
+                    id="hmiChipBeanTxt" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🫘
+                    --</span></button>
               </div>
               <div class="hmi-chip-row">
                 <span id="hmiChipHeat" class="hmi-chip">● CALDERA OFF</span>
@@ -6053,13 +6150,60 @@
         }
         return;
       }
+      const histMeta = (currentChartId !== null && metaPorShot && metaPorShot[currentChartId]) ? metaPorShot[currentChartId] : null;
+      const meta = activeReportMeta || histMeta || (log && log.savedMeta) || null;
       const dosis = (currentChartId !== null && parseFloat(dosisPorShot[currentChartId]) > 0)
         ? parseFloat(dosisPorShot[currentChartId])
         : (activeReportDosis || 0);
-      const brake = obtenerDatosFreno(log, activeReportMeta);
+      const brake = obtenerDatosFreno(log, meta);
       const stats = calcularAnalisisShot(log, dosis);
+      const diag = (meta && meta.diag) ? meta.diag : construirDiagnosticoShot(log, stats, meta, dosis);
       const tPressArr = Array.isArray(log.targetPres) ? log.targetPres : null;
-      const lines = ['Tiempo(s),Temperatura(C),Presion(Bar),Presion_Meta(Bar),Peso(g),Caudal(g/s),Ratio(1:X),Dosis(g),Freno'];
+
+      const dtIso = (log && log.recordedAt) || (meta && meta.recordedAt) || '';
+      const dtTxt = dtIso ? formatearFechaHoraShot(dtIso, false) : '';
+      const extModeVal = (meta && meta.extMode !== undefined) ? Number(meta.extMode) : Number(lastStatusData?.extMode ?? -1);
+      const modoStr = extModeVal === 1 ? 'Brew By Weight' : (extModeVal === 0 ? 'Flow Profiling' : '');
+      const grindVal = (meta && meta.grind !== undefined) ? Number(meta.grind).toFixed(1) : (lastStatusData?.grind !== undefined ? Number(lastStatusData.grind).toFixed(1) : '');
+      const tempMetaVal = (meta && meta.target > 0) ? String(Math.round(meta.target)) : (lastStatusData?.objetivo !== undefined ? String(Math.round(lastStatusData.objetivo)) : '');
+      const firstDropStr = (stats && stats.firstDropSec !== null && stats.firstDropSec !== undefined) ? Number(stats.firstDropSec).toFixed(1) : '';
+      const brakeInfoStr = brake ? `${Number(brake.contactSec || brake.graphSec || 0).toFixed(1)}s (${Number(brake.temp || 0).toFixed(1)}C)` : 'No';
+      const noteTempStr = (meta && meta.sTemp !== undefined) ? String(meta.sTemp) : '';
+      const notePresStr = (meta && meta.sPres !== undefined) ? String(meta.sPres) : '';
+
+      const beanNameHint = (meta && meta.bean) || (log && log.bean) || '';
+      const beanCtx = resolverContextoGranoCsv({ beanName: beanNameHint, meta, dose: dosis });
+      const beanVals = construirValoresGranoCsv(beanCtx);
+
+      const headerCols = [
+        'Tiempo(s)', 'Temperatura(C)', 'Presion(Bar)', 'Presion_Meta(Bar)', 'Peso(g)', 'Caudal(g/s)', 'Ratio(1:X)', 'Dosis(g)', 'Freno',
+        'Fecha_Hora', 'Modo', 'Molienda_DF54', 'Temp_Meta_C', 'Temp_Prom_C', 'Temp_Min_C', 'Temp_Max_C',
+        'Presion_Pico_Bar', 'Caudal_Prom_g_s', 'Peso_Final_g', 'Ratio_Final', 'Duracion_s', 'Primera_Gota_s',
+        'Freno_Detalle', 'Nota_Temp_Pct', 'Nota_Pres_Pct', 'Diagnostico',
+        ...CSV_BEAN_HEADERS
+      ];
+      const staticTailCols = [
+        dtTxt || dtIso,
+        modoStr,
+        grindVal,
+        tempMetaVal,
+        stats.avgTVal.toFixed(1),
+        stats.minTVal.toFixed(1),
+        stats.maxTVal.toFixed(1),
+        Number(stats.maxPVal || log.maxP || 0).toFixed(1),
+        stats.avgFlowVal.toFixed(2),
+        Number(stats.finalW || 0).toFixed(1),
+        stats.finalRatio > 0 ? stats.finalRatio.toFixed(2) : '',
+        Number(stats.totalSec || log.duration || 0).toFixed(1),
+        firstDropStr,
+        brakeInfoStr,
+        noteTempStr,
+        notePresStr,
+        (diag && diag.shortBadge) ? diag.shortBadge : '',
+        ...beanVals
+      ];
+
+      const lines = [headerCols.map(csvCell).join(',')];
       for (let i = 0; i < stats.n; i++) {
         const tNum = i * 0.5;
         const t = tNum.toFixed(1);
@@ -6071,12 +6215,13 @@
         const ratio = dosis > 0 ? Number(stats.ratioArr[i] || 0).toFixed(2) : '';
         const dStr = dosis > 0 ? dosis.toFixed(1) : '';
         const frenoVal = (brake && tNum >= (Number(brake.graphSec || 0) - 0.25)) ? '1' : '0';
-        lines.push(`${t},${temp},${pres},${pMeta},${w},${flow},${ratio},${dStr},${frenoVal}`);
+        lines.push([t, temp, pres, pMeta, w, flow, ratio, dStr, frenoVal, ...staticTailCols].map(csvCell).join(','));
       }
       const ratioTag = stats.finalRatio > 0 ? `_1x${stats.finalRatio.toFixed(2)}` : '';
       const doseTag = dosis > 0 ? `_${dosis.toFixed(1)}g` : '';
+      const beanTag = beanCtx.name ? `_${beanCtx.name.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 20)}` : '';
       const idTag = currentChartId !== null ? currentChartId : 'EnVivo';
-      descargarArchivoCsv(lines.join('\n') + '\n', `Extraccion_${idTag}${doseTag}${ratioTag}.csv`);
+      descargarArchivoCsv(lines.join('\n') + '\n', `Extraccion_${idTag}${beanTag}${doseTag}${ratioTag}.csv`);
     }
 
     function csvCell(val) {
@@ -6172,26 +6317,59 @@
         ['Control_Presion', 'Etapa 3 Ultimos Gramos', 'pTailG', getPidSettingVal('pTailG'), 'g', '0-40', 'Ventana final en gramos antes de la meta']
       ];
 
+      const actBeanObj = (typeof vaultBeansCache !== 'undefined' && Array.isArray(vaultBeansCache))
+        ? vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId))
+        : null;
+      const actDose = Number((actBeanObj && actBeanObj.doseGrams) || getPidSettingVal('dose') || (typeof ultimaDosisPesada !== 'undefined' ? ultimaDosisPesada : 0) || 18.5);
+      const actBeanName = (actBeanObj && actBeanObj.name) || getPidSettingVal('bean') || (activeProf ? activeProf.bean : '') || '';
+      if (actBeanName) {
+        const bCtx = resolverContextoGranoCsv({ beanName: actBeanName, beanObj: actBeanObj, dose: actDose });
+        rows.push(
+          ['Grano_Activo', 'Nombre Grano', 'bean', bCtx.name, '-', '-', 'Bolsa seleccionada actualmente'],
+          ['Grano_Activo', 'Tostador / Proceso / Tueste', 'roaster', [bCtx.roaster, bCtx.process, bCtx.roastLevel].filter(Boolean).join(' · ') || '-', '-', '-', 'Tostador, proceso y nivel de tueste'],
+          ['Grano_Activo', 'Origen / Varietal / Altura', 'origin', [bCtx.origin, bCtx.variety, bCtx.altitude ? `${bCtx.altitude} msnm` : ''].filter(Boolean).join(' · ') || '-', 'msnm', '-', 'Terroir y altura de cultivo'],
+          ['Grano_Activo', 'Fecha Tueste / Frescura', 'roastDate', bCtx.roastDate ? `${bCtx.roastDate} (${bCtx.freshDays || '?'} dias)` : '-', 'dias', '-', 'Fecha de tueste y dias transcurridos'],
+          ['Grano_Activo', 'Puntaje SCA', 'scaScore', bCtx.scaScore || '-', 'pts', '70-100', 'Puntuacion de calidad SCA'],
+          ['Grano_Activo', 'Notas de Cata', 'notes', bCtx.notes || '-', '-', '-', 'Perfil sensorial registrado'],
+          ['Grano_Activo', 'Stock / Economia Bolsa', 'bagPrice', bCtx.bagPrice ? `Bolsa ${bCtx.initGrams}g $${bCtx.bagPrice} ($${bCtx.pricePerGram}/g · ~$${bCtx.cupCost}/shot)` : `${bCtx.remGrams || '-'}g / ${bCtx.initGrams || '-'}g`, 'moneda', '-', `Stock restante ${bCtx.remGrams || '-'}g para dosis ${actDose.toFixed(1)}g`]
+        );
+      }
+
       if (Array.isArray(globalHistory) && globalHistory.length > 0) {
         globalHistory.slice(0, 10).forEach((log, idx) => {
           if (log.isSteam) return;
           const rawDose = (typeof dosisPorShot !== 'undefined') ? parseFloat(dosisPorShot[idx]) : NaN;
           const dosis = rawDose > 0 ? rawDose : 0;
           const stats = calcularAnalisisShot(log, dosis);
-          const meta = metaPorShot[idx] || null;
+          const meta = metaPorShot[idx] || log.savedMeta || null;
           const diag = construirDiagnosticoShot(log, stats, meta, dosis);
           const brake = obtenerDatosFreno(log, meta);
           const brakeStr = brake ? `Freno ${Number(brake.contactSec || brake.graphSec || 0).toFixed(1)}s (${Number(brake.temp || 0).toFixed(1)}C)` : 'Sin freno';
           const scoreStr = meta ? `NotaT ${meta.sTemp || 0}% / NotaP ${meta.sPres || 0}%` : '';
           const dtTxt = formatearFechaHoraShot(log.recordedAt || (meta && meta.recordedAt), false);
+          const bCtx = resolverContextoGranoCsv({ beanName: (meta && meta.bean) || log.bean || '', meta, dose: dosis });
+          const beanDesc = bCtx.name
+            ? [
+                bCtx.name,
+                bCtx.origin,
+                bCtx.altitude ? `${bCtx.altitude}msnm` : '',
+                bCtx.scaScore ? `SCA ${bCtx.scaScore}` : '',
+                bCtx.notes ? `Notas: ${bCtx.notes}` : '',
+                bCtx.cupCost ? `Costo $${bCtx.cupCost}` : ''
+              ].filter(Boolean).join(' · ')
+            : 'Sin grano';
+          const doseRatioStr = dosis > 0
+            ? `Dosis:${dosis.toFixed(1)}g Ratio:1x${stats.finalRatio.toFixed(2)} Taza:${stats.finalW.toFixed(1)}g`
+            : `Taza:${stats.finalW.toFixed(1)}g`;
+          const grindStr = (meta && meta.grind !== undefined) ? ` | DF54:${Number(meta.grind).toFixed(1)}` : '';
           rows.push([
             'Historial_Reciente',
             `Extraccion #${idx + 1}${dtTxt ? ` (${dtTxt})` : ''}`,
             `shot_${idx + 1}`,
-            `${Number(log.duration || 0).toFixed(1)}s | T:${stats.minTVal.toFixed(1)}-${stats.maxTVal.toFixed(1)}C (Prom ${stats.avgTVal.toFixed(1)}C) | P.Max:${Number(log.maxP || 0).toFixed(1)}b`,
+            `${Number(log.duration || 0).toFixed(1)}s | ${doseRatioStr}${grindStr} | T:${stats.minTVal.toFixed(1)}-${stats.maxTVal.toFixed(1)}C (Prom ${stats.avgTVal.toFixed(1)}C) | P.Max:${Number(log.maxP || 0).toFixed(1)}b`,
             'resumen',
             scoreStr || '-',
-            `${diag.shortBadge} | ${brakeStr}`
+            `${beanDesc} | ${diag.shortBadge} | ${brakeStr}`
           ]);
         });
       }
@@ -7758,6 +7936,10 @@
               const activeBeanObj = (typeof vaultBeansCache !== 'undefined')
                 ? vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId))
                 : null;
+              const resolvedShotBeanName = d.bean || (activeBeanObj ? activeBeanObj.name : '') || (activeProf ? (activeProf.bean || '') : '');
+              const shotBeanCtx = (typeof resolverContextoGranoCsv === 'function')
+                ? resolverContextoGranoCsv({ beanName: resolvedShotBeanName, beanObj: activeBeanObj, dose: dosisActual })
+                : null;
               pendingShotMeta = {
                 recordedAt: new Date().toISOString(),
                 target: Math.round(d.objetivo || state.target || 0),
@@ -7767,7 +7949,9 @@
                 tWeight: Number(d.tWeight || 0),
                 sTemp: d.sTemp || 0,
                 sPres: d.sPres || 0,
-                bean: d.bean || (activeBeanObj ? activeBeanObj.name : '') || (activeProf ? (activeProf.bean || '') : ''),
+                bean: resolvedShotBeanName,
+                beanId: activeBeanObj ? Number(activeBeanObj.id) : null,
+                beanExt: shotBeanCtx,
                 brake: (liveExtraction && liveExtraction.brake) ? liveExtraction.brake : null,
                 diag
               };
@@ -7977,6 +8161,181 @@
     if (!beanRealCupsMap || typeof beanRealCupsMap !== 'object' || Array.isArray(beanRealCupsMap)) beanRealCupsMap = {};
     let beanBrewTypesMap = JSON.parse(localStorage.getItem('ikape_bean_brew_types') || '{}');
     if (!beanBrewTypesMap || typeof beanBrewTypesMap !== 'object' || Array.isArray(beanBrewTypesMap)) beanBrewTypesMap = {};
+    let beanExtMetaMap = JSON.parse(localStorage.getItem('ikape_bean_ext_meta') || '{}');
+    if (!beanExtMetaMap || typeof beanExtMetaMap !== 'object' || Array.isArray(beanExtMetaMap)) beanExtMetaMap = {};
+
+    function normalizarMetaExtendidaGrano(raw) {
+      const r = (raw && typeof raw === 'object') ? raw : {};
+      const scaRaw = String(r.scaScore ?? '').replace(',', '.').trim();
+      const scaNum = scaRaw === '' ? null : Number(scaRaw);
+      const priceRaw = String(r.bagPrice ?? '').replace(',', '.').trim();
+      const priceNum = priceRaw === '' ? null : Number(priceRaw);
+      return {
+        origin: String(r.origin || '').trim(),
+        variety: String(r.variety || '').trim(),
+        altitude: String(r.altitude || '').trim(),
+        roastLevel: String(r.roastLevel || '').trim(),
+        scaScore: (scaNum !== null && Number.isFinite(scaNum) && scaNum >= 50 && scaNum <= 100) ? Number(scaNum.toFixed(2)) : null,
+        bagPrice: (priceNum !== null && Number.isFinite(priceNum) && priceNum > 0) ? Number(priceNum.toFixed(2)) : null,
+        notes: String(r.notes || '').trim()
+      };
+    }
+
+    function formatearPrecioCoffee(val, allowDecimalsSmall = true) {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n <= 0) return '';
+      if (n >= 100) {
+        return '$' + Math.round(n).toLocaleString('es-CL');
+      }
+      if (!allowDecimalsSmall) {
+        return '$' + Math.round(n).toLocaleString('es-CL');
+      }
+      return '$' + n.toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function obtenerMetaExtendidaGrano(beanOrName, doseHint = 0, initGramsHint = 0) {
+      const isObj = beanOrName && typeof beanOrName === 'object';
+      const beanObj = isObj ? beanOrName : null;
+      const beanName = String(isObj ? (beanObj.name || '') : (beanOrName || '')).trim();
+      const nameKey = beanName ? `name_${beanName.toLowerCase()}` : '';
+      const idKey = beanObj ? claveGranoTazas(beanObj) : '';
+      const storedById = (idKey && beanExtMetaMap[idKey]) ? beanExtMetaMap[idKey] : {};
+      const storedByName = (nameKey && beanExtMetaMap[nameKey]) ? beanExtMetaMap[nameKey] : {};
+      const merged = {
+        ...storedByName,
+        ...storedById,
+        ...(beanObj && beanObj.extMeta && typeof beanObj.extMeta === 'object' ? beanObj.extMeta : {})
+      };
+      ['origin', 'variety', 'altitude', 'roastLevel', 'scaScore', 'bagPrice', 'notes'].forEach((k) => {
+        if (beanObj && beanObj[k] !== undefined && beanObj[k] !== null && String(beanObj[k]).trim() !== '') {
+          merged[k] = beanObj[k];
+        }
+      });
+      const norm = normalizarMetaExtendidaGrano(merged);
+      const initG = Math.max(0, Number(initGramsHint || (beanObj && beanObj.initGrams) || merged.initGrams || 0));
+      const dose = Math.max(0, Number(doseHint || (beanObj && beanObj.doseGrams) || 0));
+      const pricePerGram = (norm.bagPrice && initG > 0) ? (norm.bagPrice / initG) : null;
+      const cupCost = (pricePerGram !== null && dose > 0) ? (pricePerGram * dose) : null;
+      return {
+        ...norm,
+        initGrams: initG > 0 ? initG : null,
+        pricePerGram,
+        cupCost
+      };
+    }
+
+    function guardarMetaExtendidaGrano(b, extRaw) {
+      const norm = normalizarMetaExtendidaGrano(extRaw);
+      const payload = {
+        ...norm,
+        initGrams: Number((b && b.initGrams) || 0) || undefined
+      };
+      const idKey = claveGranoTazas(b);
+      if (idKey) beanExtMetaMap[idKey] = payload;
+      const nm = String((b && b.name) || '').trim().toLowerCase();
+      if (nm) beanExtMetaMap[`name_${nm}`] = payload;
+      localStorage.setItem('ikape_bean_ext_meta', JSON.stringify(beanExtMetaMap));
+      return norm;
+    }
+
+    function actualizarHintValorBolsa() {
+      const hintEl = document.getElementById('bfPricePerGramHint');
+      if (!hintEl) return;
+      const price = parseFloat(String(document.getElementById('bfBagPrice')?.value || '').replace(',', '.')) || 0;
+      const initG = parseFloat(String(document.getElementById('bfInitG')?.value || '250').replace(',', '.')) || 250;
+      const isFilter = (document.getElementById('bfBrewType')?.value === 'filter');
+      const dose = isFilter
+        ? (parseFloat(String(document.getElementById('poDoseInp')?.value || '15').replace(',', '.')) || 15)
+        : (parseFloat(String(document.getElementById('bfDose')?.value || '18.5').replace(',', '.')) || 18.5);
+      if (price <= 0 || initG <= 0) {
+        hintEl.textContent = 'Valor/g: -- · Costo taza: --';
+        return;
+      }
+      const ppg = price / initG;
+      const cup = ppg * dose;
+      hintEl.innerHTML = `Valor/g: <b style="color:#fbbf24;">${formatearPrecioCoffee(ppg)}/g</b> · Taza (${dose.toFixed(1)}g): <b style="color:#6ee7b7;">${formatearPrecioCoffee(cup)}</b>`;
+    }
+
+    function buscarGranoPorNombreOId(beanName, idHint = null) {
+      const all = [
+        ...(Array.isArray(vaultBeansCache) ? vaultBeansCache : []),
+        ...(Array.isArray(pastBeansArchive) ? pastBeansArchive : [])
+      ];
+      if (idHint !== null && idHint !== undefined && Number(idHint) >= 0) {
+        const byId = all.find((b) => Number(b.id) === Number(idHint));
+        if (byId) return byId;
+      }
+      const clean = String(beanName || '').trim().toLowerCase();
+      if (clean) {
+        const byName = all.find((b) => String(b.name || '').trim().toLowerCase() === clean);
+        if (byName) return byName;
+      }
+      return null;
+    }
+
+    const CSV_BEAN_HEADERS = [
+      'Grano', 'Tostador', 'Uso', 'Origen', 'Varietal', 'Altura_msnm', 'Proceso',
+      'Nivel_Tueste', 'Fecha_Tueste', 'Dias_Post_Tueste', 'Puntaje_SCA', 'Notas_Cata',
+      'Bolsa_g', 'Stock_Restante_g', 'Valor_Bolsa', 'Valor_Por_Gramo', 'Costo_Extraccion'
+    ];
+
+    function resolverContextoGranoCsv({ beanName = '', beanObj = null, meta = null, dose = 0 } = {}) {
+      const snap = (meta && meta.beanExt && typeof meta.beanExt === 'object') ? meta.beanExt : null;
+      const resolvedName = String(beanName || (meta && meta.bean) || (beanObj && beanObj.name) || (snap && snap.name) || '').trim();
+      const matched = beanObj || buscarGranoPorNombreOId(resolvedName, meta && meta.beanId);
+      const base = matched || (snap ? { name: resolvedName, ...snap } : (resolvedName ? { name: resolvedName } : null));
+      const tipoInfo = base ? parsearProcesoYTipoGrano(base) : { isFilter: false, brewType: 'espresso', process: '' };
+      const initG = Number((matched && matched.initGrams) || (snap && snap.initGrams) || 0);
+      const ext = obtenerMetaExtendidaGrano(base ? { ...base, ...(snap || {}) } : resolvedName, dose, initG);
+      const roastDate = String((matched && matched.roastDate) || (snap && snap.roastDate) || '').trim();
+      const fresh = calcularFrescuraPostTueste(roastDate);
+      const remG = (matched && matched.remGrams !== undefined && matched.remGrams !== null)
+        ? Number(matched.remGrams)
+        : ((snap && snap.remGrams !== undefined && snap.remGrams !== null) ? Number(snap.remGrams) : null);
+
+      return {
+        name: resolvedName,
+        roaster: String((matched && matched.roaster) || (snap && snap.roaster) || '').trim(),
+        brewTypeLabel: base ? (tipoInfo.isFilter ? 'Filtrados' : 'Espresso') : '',
+        origin: ext.origin || '',
+        variety: ext.variety || '',
+        altitude: ext.altitude || '',
+        process: base ? (tipoInfo.process || '') : '',
+        roastLevel: ext.roastLevel || '',
+        roastDate,
+        freshDays: fresh.days !== null ? String(fresh.days) : '',
+        scaScore: ext.scaScore !== null ? String(ext.scaScore) : '',
+        notes: ext.notes || '',
+        initGrams: ext.initGrams !== null ? String(Math.round(ext.initGrams)) : '',
+        remGrams: remG !== null && Number.isFinite(remG) ? remG.toFixed(1) : '',
+        bagPrice: ext.bagPrice !== null ? String(ext.bagPrice) : '',
+        pricePerGram: ext.pricePerGram !== null ? ext.pricePerGram.toFixed(2) : '',
+        cupCost: ext.cupCost !== null ? ext.cupCost.toFixed(2) : ''
+      };
+    }
+
+    function construirValoresGranoCsv(ctx) {
+      const c = ctx || {};
+      return [
+        c.name || '',
+        c.roaster || '',
+        c.brewTypeLabel || '',
+        c.origin || '',
+        c.variety || '',
+        c.altitude || '',
+        c.process || '',
+        c.roastLevel || '',
+        c.roastDate || '',
+        c.freshDays || '',
+        c.scaScore || '',
+        c.notes || '',
+        c.initGrams || '',
+        c.remGrams || '',
+        c.bagPrice || '',
+        c.pricePerGram || '',
+        c.cupCost || ''
+      ];
+    }
 
     function parsearProcesoYTipoGrano(b) {
       const rawProc = String((b && b.process) || 'Lavado').trim();
@@ -8011,6 +8370,7 @@
         inp.required = !isFilter;
         inp.disabled = isFilter;
       });
+      actualizarHintValorBolsa();
     }
 
     function claveGranoTazas(b) {
@@ -8165,7 +8525,12 @@
       if (!sumEl) return;
       if (displayName) {
         const remHtml = displayRem !== null ? ` · <span style="color:#94a3b8;">${displayRem.toFixed(1)}g disp.</span>` : '';
-        sumEl.innerHTML = `🫘 Grano en uso: <b style="color:#fbbf24;">${escapeHtmlSafe(displayName)}</b>${remHtml}${freshTxt}`;
+        const bObj = vaultBeansCache.find(b => Number(b.id) === Number(vaultActiveBeanId)) || displayName;
+        const doseDash = Math.max(0, Number((typeof ultimaDosisPesada !== 'undefined' && ultimaDosisPesada > 0) ? ultimaDosisPesada : ((bObj && bObj.doseGrams) || 18.5)));
+        const extDash = obtenerMetaExtendidaGrano(bObj, doseDash);
+        const scaDash = extDash.scaScore !== null ? ` · <span style="color:#fde047;">★ ${escapeHtmlSafe(extDash.scaScore)}</span>` : '';
+        const costDash = extDash.cupCost !== null ? ` · <span style="color:#6ee7b7;">${formatearPrecioCoffee(extDash.cupCost)}/shot</span>` : '';
+        sumEl.innerHTML = `🫘 Grano en uso: <b style="color:#fbbf24;">${escapeHtmlSafe(displayName)}</b>${remHtml}${freshTxt}${scaDash}${costDash}`;
       } else {
         sumEl.innerHTML = `🫘 Grano activo: <span style="color:#94a3b8;">Abre «Bóveda Cafés» para elegir</span>`;
       }
@@ -8328,6 +8693,39 @@
       cargarBovedaDesdeIkape(true);
     }
 
+    function construirMetaHtmlTarjetaGrano(b, extInfo, doseForCost) {
+      if (!extInfo) return '';
+      const specs = [];
+      if (extInfo.origin) specs.push(`📍 ${escapeHtmlSafe(extInfo.origin)}`);
+      if (extInfo.variety) specs.push(`🧬 ${escapeHtmlSafe(extInfo.variety)}`);
+      if (extInfo.altitude) {
+        const altStr = /msnm/i.test(extInfo.altitude) ? extInfo.altitude : `${extInfo.altitude} msnm`;
+        specs.push(`⛰️ ${escapeHtmlSafe(altStr)}`);
+      }
+      if (extInfo.roastLevel) specs.push(`🔥 Tueste ${escapeHtmlSafe(extInfo.roastLevel)}`);
+
+      const scaHtml = extInfo.scaScore !== null
+        ? `<span class="fresh-badge" style="color:#fde047; border-color:rgba(250,204,21,0.45); background:rgba(250,204,21,0.12);">★ ${escapeHtmlSafe(extInfo.scaScore)} SCA</span>`
+        : '';
+
+      const priceParts = [];
+      if (extInfo.bagPrice !== null) priceParts.push(`Bolsa <b>${formatearPrecioCoffee(extInfo.bagPrice)}</b>`);
+      if (extInfo.pricePerGram !== null) priceParts.push(`${formatearPrecioCoffee(extInfo.pricePerGram)}/g`);
+      if (extInfo.pricePerGram !== null && doseForCost > 0) {
+        priceParts.push(`<b style="color:#6ee7b7;">${formatearPrecioCoffee(extInfo.pricePerGram * doseForCost)}/taza</b> (${doseForCost.toFixed(1)}g)`);
+      }
+
+      if (!specs.length && !scaHtml && !extInfo.notes && !priceParts.length) return '';
+
+      return `
+        <div style="display:flex; flex-direction:column; gap:4px; font-size:11px; background:rgba(255,255,255,0.03); border:1px solid #262930; border-radius:6px; padding:6px 8px;">
+          ${(specs.length || scaHtml) ? `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; flex-wrap:wrap;"><span style="color:#cbd5e1; line-height:1.35;">${specs.join(' · ')}</span>${scaHtml}</div>` : ''}
+          ${extInfo.notes ? `<div style="color:#fde68a; line-height:1.3;">🫐 ${escapeHtmlSafe(extInfo.notes)}</div>` : ''}
+          ${priceParts.length ? `<div style="color:#a7f3d0; font-size:10.5px;">💰 ${priceParts.join(' · ')}</div>` : ''}
+        </div>
+      `;
+    }
+
     function renderizarTarjetasBoveda() {
       const listEl = document.getElementById('beansVaultList');
       const pastSecEl = document.getElementById('pastBeansSection');
@@ -8352,11 +8750,16 @@
           const initG = Math.max(1, Number(b.initGrams || 250));
           const remG = Math.max(0, Number(b.remGrams || 0));
           const doseG = Math.max(7, Number(b.doseGrams || 18.5));
+          const doseCost = isFilter
+            ? Math.max(5, parseFloat(document.getElementById('poDoseInp')?.value || '15') || 15)
+            : doseG;
+          const extInfo = obtenerMetaExtendidaGrano(b, doseCost, initG);
           const pct = Math.min(100, Math.round((remG / initG) * 100));
           const shotsLeft = Math.floor(remG / doseG);
           const fresh = calcularFrescuraPostTueste(b.roastDate);
           const outW = (doseG * Number(b.targetRatio || 2.0)).toFixed(1);
           const cupsInfo = obtenerInfoTazasCafe(b);
+          const metaCardHtml = construirMetaHtmlTarjetaGrano(b, extInfo, doseCost);
           const typeBadgeHtml = isFilter
             ? `<span class="fresh-badge" style="color:#7dd3fc; border-color:rgba(56,189,248,0.45); background:rgba(56,189,248,0.12);">🫖 FILTRADOS</span>`
             : `<span class="fresh-badge" style="color:#fde68a; border-color:rgba(245,158,11,0.40); background:rgba(245,158,11,0.10);">☕ ESPRESSO</span>`;
@@ -8388,6 +8791,8 @@
               </div>
             </div>
 
+            ${metaCardHtml}
+
             <div>
               <div style="display:flex; justify-content:space-between; font-size:11px; color:#cbd5e1;">
                 <span>Stock: <b>${remG.toFixed(1)}g</b> / ${initG.toFixed(0)}g</span>
@@ -8402,9 +8807,9 @@
 
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto;">
               ${isFilter
-                ? `<button type="button" class="ikape-mini-btn" style="flex:1 1 130px; border-color:#38bdf8; color:#7dd3fc;" data-act="use-po">🫖 USAR EN POUR-OVER</button>`
-                : `<button type="button" class="ikape-mini-btn" style="flex:1 1 130px; border-color:#10b981; color:#6ee7b7;" data-act="select">⚡ ${isAct ? 'RE-APLICAR A OSTER' : 'ACTIVAR Y ENVIAR'}</button>`
-              }
+              ? `<button type="button" class="ikape-mini-btn" style="flex:1 1 130px; border-color:#38bdf8; color:#7dd3fc;" data-act="use-po">🫖 USAR EN POUR-OVER</button>`
+              : `<button type="button" class="ikape-mini-btn" style="flex:1 1 130px; border-color:#10b981; color:#6ee7b7;" data-act="select">⚡ ${isAct ? 'RE-APLICAR A OSTER' : 'ACTIVAR Y ENVIAR'}</button>`
+            }
               <button type="button" class="ikape-mini-btn" data-act="edit" aria-label="Editar ${escapeHtmlSafe(b.name)}">✏️</button>
               <button type="button" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" data-act="del" aria-label="Eliminar ${escapeHtmlSafe(b.name)}">🗑️</button>
             </div>
@@ -8440,6 +8845,9 @@
           const isFilter = tipoInfo.isFilter;
           const initG = Math.max(1, Number(b.initGrams || 250));
           const doseG = Math.max(7, Number(b.doseGrams || 18.5));
+          const doseCost = isFilter ? 15 : doseG;
+          const extInfo = obtenerMetaExtendidaGrano(b, doseCost, initG);
+          const pastMetaHtml = construirMetaHtmlTarjetaGrano(b, extInfo, doseCost);
           const outW = (doseG * Number(b.targetRatio || 2.0)).toFixed(1);
           const cupsInfo = obtenerInfoTazasCafe(b);
           const roastTxt = b.roastDate ? ` · Tueste ${escapeHtmlSafe(b.roastDate)}` : '';
@@ -8469,6 +8877,8 @@
               <span class="fresh-badge" style="color:#fca5a5; border-color:rgba(239,68,68,0.45); background:rgba(239,68,68,0.12);">${b._archived ? 'ARCHIVADO' : 'AGOTADO'}</span>
             </div>
 
+            ${pastMetaHtml}
+
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
               <span class="cups-pill">☕ ${escapeHtmlSafe(cupsInfo.label)}</span>
               <span style="font-size:10px; color:#64748b;">Bolsa ${initG.toFixed(0)}g${finishedTxt}</span>
@@ -8478,12 +8888,12 @@
 
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto;">
               ${b._archived
-                ? `<button type="button" class="ikape-mini-btn" style="flex:1 1 120px; border-color:#38bdf8; color:#7dd3fc;" data-act="repeat">🔄 Repetir bolsa</button>
+              ? `<button type="button" class="ikape-mini-btn" style="flex:1 1 120px; border-color:#38bdf8; color:#7dd3fc;" data-act="repeat">🔄 Repetir bolsa</button>
                    <button type="button" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" data-act="del-arch" aria-label="Eliminar del historial ${escapeHtmlSafe(b.name)}">🗑️</button>`
-                : `<button type="button" class="ikape-mini-btn" style="flex:1 1 110px; border-color:#38bdf8; color:#7dd3fc;" data-act="edit">🔄 Reponer / Editar</button>
+              : `<button type="button" class="ikape-mini-btn" style="flex:1 1 110px; border-color:#38bdf8; color:#7dd3fc;" data-act="edit">🔄 Reponer / Editar</button>
                    <button type="button" class="ikape-mini-btn" style="border-color:#f59e0b; color:#fde68a;" data-act="archive" title="Guardar en historial y liberar slot en ESP32">📦 Archivar</button>
                    <button type="button" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" data-act="del" aria-label="Eliminar ${escapeHtmlSafe(b.name)}">🗑️</button>`
-              }
+            }
             </div>
           `;
 
@@ -8512,6 +8922,7 @@
     function archivarCafeAgotado(b) {
       const cupsInfo = obtenerInfoTazasCafe(b);
       const tipoInfo = parsearProcesoYTipoGrano(b);
+      const extInfo = obtenerMetaExtendidaGrano(b, b.doseGrams || 18.5, b.initGrams || 250);
       if (!confirm(`¿Archivar «${b.name}» (${cupsInfo.label}) en Cafés Pasados y liberar su espacio en la ESP32 IKAPE?`)) return;
       fetch(`http://192.168.1.190/deleteBean?id=${b.id}`)
         .then(r => {
@@ -8524,6 +8935,13 @@
             roastDate: b.roastDate || '',
             process: tipoInfo.process,
             brewType: tipoInfo.brewType,
+            origin: extInfo.origin,
+            variety: extInfo.variety,
+            altitude: extInfo.altitude,
+            roastLevel: extInfo.roastLevel,
+            scaScore: extInfo.scaScore,
+            bagPrice: extInfo.bagPrice,
+            notes: extInfo.notes,
             initGrams: Number(b.initGrams || 250),
             remGrams: 0,
             doseGrams: Number(b.doseGrams || 18.5),
@@ -8571,6 +8989,7 @@
 
     function cargarBolsaEnFormulario(b) {
       const tipoInfo = parsearProcesoYTipoGrano(b);
+      const extInfo = obtenerMetaExtendidaGrano(b, b.doseGrams || 19.0, b.initGrams || 250);
       document.getElementById('bfId').value = b.id;
       document.getElementById('bfName').value = b.name || '';
       document.getElementById('bfRoaster').value = b.roaster || '';
@@ -8580,6 +8999,13 @@
       document.getElementById('bfRoastDate').value = b.roastDate || '';
       document.getElementById('bfInitG').value = b.initGrams || 250;
       document.getElementById('bfRemG').value = b.remGrams ?? 250;
+      if (document.getElementById('bfOrigin')) document.getElementById('bfOrigin').value = extInfo.origin || '';
+      if (document.getElementById('bfVariety')) document.getElementById('bfVariety').value = extInfo.variety || '';
+      if (document.getElementById('bfAltitude')) document.getElementById('bfAltitude').value = extInfo.altitude || '';
+      if (document.getElementById('bfRoastLevel')) document.getElementById('bfRoastLevel').value = extInfo.roastLevel || '';
+      if (document.getElementById('bfScaScore')) document.getElementById('bfScaScore').value = extInfo.scaScore !== null ? extInfo.scaScore : '';
+      if (document.getElementById('bfBagPrice')) document.getElementById('bfBagPrice').value = extInfo.bagPrice !== null ? extInfo.bagPrice : '';
+      if (document.getElementById('bfNotes')) document.getElementById('bfNotes').value = extInfo.notes || '';
       document.getElementById('bfDose').value = b.doseGrams || 19.0;
       document.getElementById('bfRatio').value = b.targetRatio || 2.0;
       document.getElementById('bfTemp').value = Math.round(b.targetTemp || 93);
@@ -8588,6 +9014,7 @@
       document.getElementById('bfPausa').value = b.pauseSec ?? 3;
       document.getElementById('bfExp').value = b.expSec ?? 30;
       actualizarTipoGranoFormulario();
+      actualizarHintValorBolsa();
       document.getElementById('beanFormLegend').innerText = `✏️ EDITANDO BOLSA: ${b.name}`;
       document.getElementById('bfName').focus();
     }
@@ -8598,6 +9025,7 @@
       const btEl = document.getElementById('bfBrewType');
       if (btEl) btEl.value = 'espresso';
       actualizarTipoGranoFormulario();
+      actualizarHintValorBolsa();
       document.getElementById('beanFormLegend').innerText = '➕ AGREGAR / EDITAR BOLSA DE CAFÉ';
     }
 
@@ -8612,6 +9040,8 @@
         .catch(() => mostrarToastIkape('Debe quedar al menos 1 bolsa activa (o revisa red .190)', '#e67e22'));
     }
 
+    document.getElementById('bfDose')?.addEventListener('input', actualizarHintValorBolsa);
+
     document.getElementById('beanVaultForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const form = e.currentTarget;
@@ -8624,10 +9054,21 @@
       const rawName = String(document.getElementById('bfName')?.value || '').trim();
       const rawId = String(document.getElementById('bfId')?.value || '-1').trim();
       const rawProcess = String(document.getElementById('bfProcess')?.value || 'Lavado').trim().replace(/^F\|/, '');
+      const initGramsVal = parseFloat(String(document.getElementById('bfInitG')?.value || '250').replace(',', '.')) || 250;
+      const extPayload = {
+        origin: document.getElementById('bfOrigin')?.value || '',
+        variety: document.getElementById('bfVariety')?.value || '',
+        altitude: document.getElementById('bfAltitude')?.value || '',
+        roastLevel: document.getElementById('bfRoastLevel')?.value || '',
+        scaScore: document.getElementById('bfScaScore')?.value || '',
+        bagPrice: document.getElementById('bfBagPrice')?.value || '',
+        notes: document.getElementById('bfNotes')?.value || ''
+      };
 
+      const extFormOnlyKeys = new Set(['brewType', 'process', 'origin', 'variety', 'altitude', 'roastLevel', 'scaScore', 'bagPrice', 'notes']);
       const params = new URLSearchParams();
       new FormData(form).forEach((val, key) => {
-        if (key === 'brewType' || key === 'process') return;
+        if (extFormOnlyKeys.has(key)) return;
         const cleanVal = String(val).trim();
         if (key === 'id' && cleanVal === '-1') return;
         params.append(key, ['initGrams', 'remGrams', 'doseGrams', 'targetRatio', 'targetTemp', 'grindDf54'].includes(key)
@@ -8644,7 +9085,9 @@
         })
         .then((res) => {
           const savedId = (res && res.id !== undefined) ? res.id : (rawId !== '-1' ? Number(rawId) : null);
-          guardarTipoGranoLocal({ id: savedId, name: rawName }, isFilter);
+          const beanRef = { id: savedId, name: rawName, initGrams: initGramsVal };
+          guardarTipoGranoLocal(beanRef, isFilter);
+          guardarMetaExtendidaGrano(beanRef, extPayload);
           limpiarFormularioBolsa();
           cargarBovedaDesdeIkape(false);
           mostrarToastIkape(`Bolsa (${isFilter ? 'Filtrados' : 'Espresso'}) guardada en ESP32 IKAPE ✔`, '#10b981');
@@ -8824,10 +9267,18 @@
       if (infoEl) {
         const fresh = calcularFrescuraPostTueste(bean.roastDate);
         const freshTxt = fresh.days !== null ? ` · ${escapeHtmlSafe(fresh.label)}` : '';
+        const ext = obtenerMetaExtendidaGrano(bean, dose, initG);
+        const metaParts = [];
+        if (ext.origin) metaParts.push(`📍 ${escapeHtmlSafe(ext.origin)}`);
+        if (ext.altitude) metaParts.push(`⛰️ ${escapeHtmlSafe(/msnm/i.test(ext.altitude) ? ext.altitude : `${ext.altitude} msnm`)}`);
+        if (ext.scaScore !== null) metaParts.push(`★ ${escapeHtmlSafe(ext.scaScore)} SCA`);
+        if (ext.cupCost !== null) metaParts.push(`💰 ${formatearPrecioCoffee(ext.cupCost)}/taza`);
+        const metaLine = metaParts.length ? `<div style="color:#cbd5e1; margin-top:2px;">${metaParts.join(' · ')}</div>` : '';
+        const notesLine = ext.notes ? `<div style="color:#fde68a; margin-top:2px;">🫐 ${escapeHtmlSafe(ext.notes)}</div>` : '';
         const statusTxt = poDeductedForRun
           ? `<span style="color:var(--success); font-weight:700;">✔ Dosis de esta extracción descontada</span>`
           : `Tras descontar <b>${dose.toFixed(1)}g</b> → quedarán <b style="color:${afterG <= 0.05 ? '#f87171' : '#fbbf24'};">${afterG.toFixed(1)}g</b>`;
-        infoEl.innerHTML = `Stock: <b>${remG.toFixed(1)}g</b> / ${initG.toFixed(0)}g (~${prepsLeft} prep.)${freshTxt}<br>${statusTxt}`;
+        infoEl.innerHTML = `Stock: <b>${remG.toFixed(1)}g</b> / ${initG.toFixed(0)}g (~${prepsLeft} prep.)${freshTxt}${metaLine}${notesLine}<br>${statusTxt}`;
       }
       if (btnDeduct) {
         btnDeduct.disabled = (remG <= 0.01);
@@ -9179,15 +9630,46 @@
         mostrarToastIkape('Aún no hay curva de filtrado registrada', '#e67e22');
         return;
       }
-      const method = lastPoCurveData.method || 'v60';
-      const dose = Number(lastPoCurveData.dose || 15);
-      const rows = ['Tiempo(s),Agua_Vertida(g),Caudal_Tetera(g/s),Ratio(1:X),Metodo,Cafe(g)'];
+      const method = lastPoCurveData.method || document.getElementById('poMethodSel')?.value || 'v60';
+      const dose = Number(lastPoCurveData.dose || document.getElementById('poDoseInp')?.value || 15);
+      const targetW = Number(lastPoCurveData.targetWater || document.getElementById('poWaterInp')?.value || 240);
+      const finalW = Number(lastPoCurveData.maxWeight || lastPoCurveData.weight[lastPoCurveData.weight.length - 1] || 0);
+      const peakFlow = Number(lastPoCurveData.peakFlow || 0);
+      const avgFlow = Number(lastPoCurveData.avgFlow || 0);
+      const durationSec = Number(lastPoCurveData.elapsed || (lastPoCurveData.weight.length - 1) || 0);
+      const dtTxt = formatearFechaHoraShot(new Date().toISOString(), false);
+
+      const poBean = (typeof poSelectedBeanId !== 'undefined' && poSelectedBeanId !== null && Array.isArray(vaultBeansCache))
+        ? vaultBeansCache.find((b) => Number(b.id) === Number(poSelectedBeanId))
+        : null;
+      const beanCtx = resolverContextoGranoCsv({ beanObj: poBean, dose });
+      if (beanCtx.name && !beanCtx.brewTypeLabel) beanCtx.brewTypeLabel = 'Filtrados';
+      const beanVals = construirValoresGranoCsv(beanCtx);
+
+      const headerCols = [
+        'Tiempo(s)', 'Agua_Vertida(g)', 'Caudal_Tetera(g/s)', 'Ratio(1:X)', 'Metodo', 'Cafe(g)',
+        'Fecha_Hora', 'Agua_Meta_g', 'Agua_Final_g', 'Ratio_Final', 'Duracion_s', 'Caudal_Pico_g_s', 'Caudal_Prom_g_s',
+        ...CSV_BEAN_HEADERS
+      ];
+      const staticTail = [
+        dtTxt,
+        targetW.toFixed(0),
+        finalW.toFixed(1),
+        (finalW / Math.max(1, dose)).toFixed(2),
+        durationSec.toFixed(1),
+        peakFlow.toFixed(1),
+        avgFlow.toFixed(1),
+        ...beanVals
+      ];
+
+      const rows = [headerCols.map(csvCell).join(',')];
       lastPoCurveData.weight.forEach((w, idx) => {
-        const f = Number(lastPoCurveData.flow[idx] || 0).toFixed(1);
+        const f = Number((lastPoCurveData.flow && lastPoCurveData.flow[idx]) || 0).toFixed(1);
         const r = (Number(w) / Math.max(1, dose)).toFixed(2);
-        rows.push(`${idx},${Number(w).toFixed(1)},${f},${r},${method},${dose.toFixed(1)}`);
+        rows.push([idx, Number(w).toFixed(1), f, r, method, dose.toFixed(1), ...staticTail].map(csvCell).join(','));
       });
-      descargarArchivoCsv(rows.join('\n') + '\n', `Filtrado_${method}_${dose.toFixed(0)}g.csv`);
+      const beanTag = beanCtx.name ? `_${beanCtx.name.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 20)}` : '';
+      descargarArchivoCsv(rows.join('\n') + '\n', `Filtrado_${method}${beanTag}_${dose.toFixed(0)}g.csv`);
     }
 
     function pedirDatosBalanzaGranos() {
