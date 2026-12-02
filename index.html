@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 
 <head>
@@ -1024,50 +1024,93 @@
     }
 
     .bean-card.is-depleted {
-      background: #151517;
-      border-color: #2b2f38;
-      opacity: 0.92;
+      background: #141416;
+      border-color: #252830;
+      padding: 9px 10px;
+      gap: 5px;
+      opacity: 0.85;
     }
 
-    .past-beans-section {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding-top: 10px;
-      border-top: 1px dashed #334155;
+    .past-beans-details {
+      margin-top: 2px;
+      border-top: 1px solid #262930;
+      padding-top: 8px;
     }
 
-    .past-beans-header {
+    .past-beans-summary {
+      list-style: none;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      font-size: 12px;
-      font-weight: bold;
-      color: #cbd5e1;
-      letter-spacing: 0.5px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 11px;
+      color: #64748b;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+
+    .past-beans-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .past-beans-summary:hover {
+      color: #94a3b8;
+      background: rgba(148, 163, 184, 0.06);
+    }
+
+    .past-beans-chevron {
+      display: inline-block;
+      transition: transform 0.15s ease;
+      margin-inline-end: 4px;
+    }
+
+    .past-beans-details[open] .past-beans-chevron {
+      transform: rotate(90deg);
     }
 
     .past-beans-count {
-      font-size: 11px;
-      color: #94a3b8;
-      background: #1e293b;
-      border: 1px solid #334155;
+      font-size: 10px;
+      color: #64748b;
+      background: #181c24;
+      border: 1px solid #2a303c;
       border-radius: 999px;
-      padding: 2px 8px;
+      padding: 1px 7px;
     }
 
     .cups-pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      background: rgba(230, 126, 34, 0.14);
-      border: 1px solid rgba(230, 126, 34, 0.45);
-      color: #fdba74;
-      border-radius: 6px;
-      padding: 4px 8px;
+      gap: 4px;
+      background: rgba(148, 163, 184, 0.1);
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      border-radius: 5px;
+      padding: 2px 7px;
       font-size: 11px;
       font-weight: bold;
+    }
+
+    .header-bean-pill {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: bold;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-inline-size: 100%;
+    }
+
+    .header-bean-pill:hover {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.6);
     }
 
     .fresh-badge {
@@ -1982,6 +2025,8 @@
       <span class="header-title">ESP<span class="header-title-accent">-RESSO</span></span>
       <span class="header-sub">OSTER 7200 PRO / ESP32-S3</span>
     </div>
+    <button type="button" id="headerActiveBeanPill" class="header-bean-pill" onclick="abrirBovedaCafes()"
+      title="Abrir Bóveda de Cafés">🫘 Grano: --</button>
     <div class="header-actions">
       <button type="button" id="btnPreviewHmi" class="header-pill-btn" onclick="abrirHmi7Preview()">📱 HMI 7"
         1024×600</button>
@@ -2565,14 +2610,6 @@
 
       <div id="beansVaultList" class="bean-vault-grid"></div>
 
-      <section id="pastBeansSection" class="past-beans-section" aria-labelledby="pastBeansTitle" hidden>
-        <div class="past-beans-header">
-          <span id="pastBeansTitle">🏺 CAFÉS PASADOS (AGOTADOS)</span>
-          <span id="pastBeansCount" class="past-beans-count">0</span>
-        </div>
-        <div id="pastBeansList" class="bean-vault-grid"></div>
-      </section>
-
       <form id="beanVaultForm" aria-labelledby="beanFormLegend"
         style="background:#191919; border:1px solid #333; border-radius:8px; padding:12px;">
         <fieldset style="border:none; padding:0; margin:0; display:flex; flex-direction:column; gap:10px;">
@@ -2647,6 +2684,14 @@
           </div>
         </fieldset>
       </form>
+
+      <details id="pastBeansSection" class="past-beans-details" hidden>
+        <summary class="past-beans-summary">
+          <span><span class="past-beans-chevron">▸</span>🏺 Cafés pasados (agotados)</span>
+          <span id="pastBeansCount" class="past-beans-count">0</span>
+        </summary>
+        <div id="pastBeansList" class="bean-vault-grid" style="margin-top:8px;"></div>
+      </details>
     </div>
   </dialog>
 
@@ -6492,8 +6537,13 @@
 
             if (diag.status !== 'purge') {
               if (dosisActual > 0) pendingLinkDose = true;
+              if (typeof registrarExtraccionRealGrano === 'function') {
+                registrarExtraccionRealGrano(d.bean || (activeProf ? activeProf.bean : ''));
+              }
               if (ikapeOnline) {
-                fetch('http://192.168.1.190/commitDose').catch(() => { });
+                fetch('http://192.168.1.190/commitDose')
+                  .then(() => cargarBovedaDesdeIkape(true))
+                  .catch(() => { });
                 if (d.extMode == 1 && d.hasAdvice == 1 && d.grind !== undefined) {
                   fetch('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(d.grind)).catch(() => { });
                 }
@@ -6600,6 +6650,9 @@
         if (!modalAbierto && Date.now() >= lockInputsUntil && typeof sincronizarPerfilBbwDesdeEsp === 'function') {
           sincronizarPerfilBbwDesdeEsp(d, perfilActivo, true);
         }
+        if (typeof actualizarResumenGranoActivoDashboard === 'function') {
+          actualizarResumenGranoActivoDashboard();
+        }
 
         // Botones de Modo Visuales
         if (isBbwMode) {
@@ -6705,17 +6758,40 @@
     let vaultActiveBeanId = parseInt(localStorage.getItem('ikape_active_bean_id') || '0', 10) || 0;
     let pastBeansArchive = JSON.parse(localStorage.getItem('ikape_past_beans_archive') || '[]');
     if (!Array.isArray(pastBeansArchive)) pastBeansArchive = [];
+    let beanRealCupsMap = JSON.parse(localStorage.getItem('ikape_bean_real_cups') || '{}');
+    if (!beanRealCupsMap || typeof beanRealCupsMap !== 'object' || Array.isArray(beanRealCupsMap)) beanRealCupsMap = {};
+
+    function claveGranoTazas(b) {
+      if (!b) return '';
+      if (b.id !== undefined && b.id !== null && Number(b.id) >= 0) return `id_${b.id}_${String(b.name || '').trim().toLowerCase()}`;
+      return `name_${String(b.name || '').trim().toLowerCase()}`;
+    }
+
+    function registrarExtraccionRealGrano(beanNameHint) {
+      const activeBean = vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId));
+      const targetBean = activeBean || (beanNameHint ? { name: beanNameHint } : null);
+      if (!targetBean || !targetBean.name) return;
+      const key = claveGranoTazas(targetBean);
+      if (!key) return;
+      beanRealCupsMap[key] = (Number(beanRealCupsMap[key]) || 0) + 1;
+      localStorage.setItem('ikape_bean_real_cups', JSON.stringify(beanRealCupsMap));
+      if (activeBean && activeBean.cups !== undefined) {
+        activeBean.cups = Math.max(Number(activeBean.cups || 0) + 1, beanRealCupsMap[key]);
+      }
+      renderizarTarjetasBoveda();
+    }
 
     function obtenerInfoTazasCafe(b) {
-      const initG = Math.max(1, Number(b?.initGrams || 250));
-      const remG = Math.max(0, Number(b?.remGrams || 0));
-      const doseG = Math.max(7, Number(b?.doseGrams || 18.5));
-      if (b && b.cups !== undefined && b.cups !== null && !Number.isNaN(Number(b.cups))) {
-        const c = Math.max(0, Math.round(Number(b.cups)));
-        return { cups: c, isApprox: false, label: `${c} ${c === 1 ? 'taza' : 'tazas'}` };
-      }
-      const est = Math.max(0, Math.round(Math.max(0, initG - remG) / doseG));
-      return { cups: est, isApprox: true, label: est > 0 ? `~${est} ${est === 1 ? 'taza' : 'tazas'}` : '0 tazas' };
+      const fwCups = (b && b.cups !== undefined && b.cups !== null && !Number.isNaN(Number(b.cups)))
+        ? Math.max(0, Math.round(Number(b.cups)))
+        : null;
+      const key = claveGranoTazas(b);
+      const localCups = key ? Math.max(0, Math.round(Number(beanRealCupsMap[key] || 0))) : 0;
+      const c = fwCups !== null ? Math.max(fwCups, localCups) : localCups;
+      return {
+        cups: c,
+        label: `${c} ${c === 1 ? 'extracción' : 'extracciones'}`
+      };
     }
 
     function escapeHtmlSafe(str) {
@@ -6761,21 +6837,57 @@
 
     function actualizarResumenGranoActivoDashboard(beanNameFromStatus, beanRemFromStatus) {
       const sumEl = document.getElementById('ikapeBeanSummary');
-      if (!sumEl) return;
+      const headerPill = document.getElementById('headerActiveBeanPill');
+      const grindTitleEl = document.getElementById('valGrindCard')?.previousElementSibling;
+
       const activeBean = vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId));
+      const fallbackBeanName = String(
+        beanNameFromStatus ||
+        (typeof lastStatusData !== 'undefined' && lastStatusData?.bean) ||
+        (typeof perfilesBbw !== 'undefined' && perfilesBbw[perfilActivo]?.bean) ||
+        ''
+      ).trim();
+
+      let displayName = '';
+      let displayRem = null;
+      let freshTxt = '';
+
       if (activeBean) {
-        const rem = (beanRemFromStatus !== undefined && !Number.isNaN(Number(beanRemFromStatus)))
+        displayName = String(activeBean.name || '').trim();
+        displayRem = (beanRemFromStatus !== undefined && !Number.isNaN(Number(beanRemFromStatus)))
           ? Number(beanRemFromStatus)
           : Number(activeBean.remGrams || 0);
         const fresh = calcularFrescuraPostTueste(activeBean.roastDate);
-        const freshTxt = fresh.days !== null ? ` · <span class="fresh-badge ${fresh.cls}">${fresh.label}</span>` : '';
-        sumEl.innerHTML = `🫘 <b style="color:#fbbf24;">${escapeHtmlSafe(activeBean.name)}</b> · <span style="color:#94a3b8;">${rem.toFixed(1)}g disp.</span>${freshTxt}`;
-      } else if (beanNameFromStatus) {
-        sumEl.innerHTML = `🫘 <b style="color:#fbbf24;">${escapeHtmlSafe(beanNameFromStatus)}</b> · <span style="color:#94a3b8;">${Number(beanRemFromStatus || 0).toFixed(1)}g disp.</span>`;
+        if (fresh.days !== null) freshTxt = ` · <span class="fresh-badge ${fresh.cls}">${fresh.label}</span>`;
+      } else if (fallbackBeanName) {
+        displayName = fallbackBeanName;
+        if (beanRemFromStatus !== undefined && !Number.isNaN(Number(beanRemFromStatus))) {
+          displayRem = Number(beanRemFromStatus);
+        }
+      }
+
+      if (headerPill) {
+        if (displayName) {
+          const remTxt = displayRem !== null ? ` · ${displayRem.toFixed(1)}g` : '';
+          headerPill.textContent = `🫘 ${displayName}${remTxt}`;
+        } else {
+          headerPill.textContent = '🫘 Sin grano activo';
+        }
+      }
+
+      if (grindTitleEl) {
+        grindTitleEl.innerText = displayName ? `MOLIENDA (${displayName.substring(0, 10).toUpperCase()})` : 'MOLIENDA DF54';
+      }
+
+      if (!sumEl) return;
+      if (displayName) {
+        const remHtml = displayRem !== null ? ` · <span style="color:#94a3b8;">${displayRem.toFixed(1)}g disp.</span>` : '';
+        sumEl.innerHTML = `🫘 Grano en uso: <b style="color:#fbbf24;">${escapeHtmlSafe(displayName)}</b>${remHtml}${freshTxt}`;
       } else {
-        sumEl.innerHTML = `🫘 Grano activo: <span style="color:#94a3b8;">Abre «Bóveda Cafés» para gestionar</span>`;
+        sumEl.innerHTML = `🫘 Grano activo: <span style="color:#94a3b8;">Abre «Bóveda Cafés» para elegir</span>`;
       }
     }
+    actualizarResumenGranoActivoDashboard();
 
     function actualizarVistaDosis() {
       const dosisEl = document.getElementById('valDosisShot');
@@ -7033,8 +7145,8 @@
             </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span class="cups-pill">☕ ${escapeHtmlSafe(cupsInfo.label)} realizadas</span>
-              <span style="font-size:11px; color:#94a3b8;">Bolsa ${initG.toFixed(0)}g${finishedTxt}</span>
+              <span class="cups-pill">☕ ${escapeHtmlSafe(cupsInfo.label)}</span>
+              <span style="font-size:10px; color:#64748b;">Bolsa ${initG.toFixed(0)}g${finishedTxt}</span>
             </div>
 
             <div style="font-size:11px; color:#cbd5e1; background:#121212; border:1px solid #262930; border-radius:5px; padding:6px 8px;">
