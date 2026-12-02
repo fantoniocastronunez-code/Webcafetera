@@ -7506,6 +7506,8 @@
     renderHistoryCards();
     fetchAndRenderHistory(); // <-- Sincroniza con la ESP32 manteniendo las últimas 10 en caché local
 
+    let espPollFailCount = 0;
+
     function pedirDatos() {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 1500);
@@ -7513,6 +7515,7 @@
         clearTimeout(timeoutId);
         return r.json();
       }).then(d => {
+        espPollFailCount = 0;
         lastStatusData = d;
         if (typeof hmiOnLiveStatus === 'function') hmiOnLiveStatus(d, 'http');
         const pidSnapshot = {
@@ -8121,10 +8124,11 @@
         }
 
         setTimeout(pedirDatos, 100); // Consulta ultra-rápida (100ms)
-      }).catch(e => {
+      }).catch(() => {
         clearTimeout(timeoutId);
-        console.log(e);
-        setTimeout(pedirDatos, 350); // Pausa protectora si el servidor está ocupado
+        espPollFailCount = Math.min(espPollFailCount + 1, 5);
+        const backoffMs = espPollFailCount <= 1 ? 500 : (espPollFailCount === 2 ? 2000 : (espPollFailCount === 3 ? 5000 : 10000));
+        setTimeout(pedirDatos, backoffMs);
       });
     }
 
@@ -9098,6 +9102,74 @@
       return entry;
     }
 
+    const IKAPE_PENDING_SYNC_KEY = 'ikape_pending_beans_sync';
+
+    function leerColaSyncIkape() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(IKAPE_PENDING_SYNC_KEY) || '[]');
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function guardarColaSyncIkape(queue) {
+      localStorage.setItem(IKAPE_PENDING_SYNC_KEY, JSON.stringify(queue));
+    }
+
+    function encolarSyncBolsaIkape(syncKey, queryStr, isFilter, extPayload, rawName, initGramsVal) {
+      const queue = leerColaSyncIkape().filter((q) => q.syncKey !== syncKey);
+      queue.push({ syncKey, queryStr, isFilter, extPayload, rawName, initGramsVal, ts: Date.now() });
+      guardarColaSyncIkape(queue);
+    }
+
+    function quitarDeColaSyncIkape(syncKey) {
+      const queue = leerColaSyncIkape().filter((q) => q.syncKey !== syncKey);
+      guardarColaSyncIkape(queue);
+    }
+
+    let ikapeSyncInFlight = false;
+    function sincronizarPendientesIkape() {
+      const queue = leerColaSyncIkape();
+      if (ikapeSyncInFlight || queue.length === 0) return Promise.resolve(false);
+      ikapeSyncInFlight = true;
+      const runNext = () => {
+        const cur = leerColaSyncIkape();
+        if (cur.length === 0) {
+          ikapeSyncInFlight = false;
+          return cargarBovedaDesdeIkape(true).then(() => true);
+        }
+        const item = cur[0];
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 3000);
+        return fetch('http://192.168.1.190/saveBean?' + item.queryStr, { signal: ctrl.signal })
+          .then((r) => {
+            clearTimeout(tid);
+            if (r.status === 409) {
+              quitarDeColaSyncIkape(item.syncKey);
+              return null;
+            }
+            if (!r.ok) throw new Error('HTTP_' + r.status);
+            return r.json();
+          })
+          .then((res) => {
+            quitarDeColaSyncIkape(item.syncKey);
+            if (res && res.id !== undefined) {
+              const beanRef = { id: Number(res.id), name: item.rawName, initGrams: item.initGramsVal || 250 };
+              guardarTipoGranoLocal(beanRef, Boolean(item.isFilter));
+              guardarMetaExtendidaGrano(beanRef, item.extPayload || {});
+            }
+            return runNext();
+          })
+          .catch(() => {
+            clearTimeout(tid);
+            ikapeSyncInFlight = false;
+            return false;
+          });
+      };
+      return runNext();
+    }
+
     document.getElementById('bfDose')?.addEventListener('input', actualizarHintValorBolsa);
 
     document.getElementById('beanVaultForm')?.addEventListener('submit', (e) => {
@@ -9160,10 +9232,6 @@
         ...normalizarMetaExtendidaGrano(extPayload)
       };
 
-      // Guarda siempre primero los metadatos locales para no perder datos aunque la ESP32 esté desconectada
-      guardarTipoGranoLocal({ id: Number.isFinite(parsedId) && parsedId >= 0 ? parsedId : null, name: rawName }, isFilter);
-      guardarMetaExtendidaGrano({ id: Number.isFinite(parsedId) && parsedId >= 0 ? parsedId : null, name: rawName, initGrams: initGramsVal }, extPayload);
-
       const extFormOnlyKeys = new Set(['brewType', 'process', 'origin', 'variety', 'altitude', 'roastLevel', 'scaScore', 'bagPrice', 'notes']);
       const params = new URLSearchParams();
       new FormData(form).forEach((val, key) => {
@@ -9176,10 +9244,26 @@
       });
       params.set('process', encodedProc);
 
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      // Guardado instantáneo en Bóveda local (<1ms) para que la UI refleje los cambios sin esperar red
+      const savedLocalEntry = guardarBolsaEnCacheLocal(localBeanSnapshot, rawId, isFilter, extPayload);
+      const syncKey = claveGranoTazas(savedLocalEntry) || `name_${rawName.toLowerCase()}`;
+      const queryStr = params.toString();
+      encolarSyncBolsaIkape(syncKey, queryStr, isFilter, extPayload, rawName, initGramsVal);
+      limpiarFormularioBolsa();
 
-      fetch('http://192.168.1.190/saveBean?' + params.toString(), { signal: controller.signal })
+      if (!ikapeOnline) {
+        const localMsg = `✔ «${rawName}» y todos sus datos guardados en Bóveda local (ESP32 .190 desconectada; se sincronizará al reconectar)`;
+        mostrarEstadoFormBoveda(localMsg, 'warn');
+        mostrarToastIkape(localMsg, '#f59e0b');
+        return;
+      }
+
+      mostrarEstadoFormBoveda(`✔ Guardado en Bóveda local · Sincronizando «${rawName}» con ESP32 (.190)...`, 'ok');
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2500);
+
+      fetch('http://192.168.1.190/saveBean?' + queryStr, { signal: controller.signal })
         .then(r => {
           clearTimeout(timeoutId);
           if (r.status === 409) throw new Error('FULL');
@@ -9187,11 +9271,11 @@
           return r.json();
         })
         .then((res) => {
+          quitarDeColaSyncIkape(syncKey);
           const savedId = (res && res.id !== undefined) ? Number(res.id) : (Number.isFinite(parsedId) && parsedId >= 0 ? parsedId : null);
           const beanRef = { id: savedId, name: rawName, initGrams: initGramsVal };
           guardarTipoGranoLocal(beanRef, isFilter);
           guardarMetaExtendidaGrano(beanRef, extPayload);
-          limpiarFormularioBolsa();
           return cargarBovedaDesdeIkape(false).then(() => {
             const espBean = Array.isArray(vaultBeansCache) && savedId !== null
               ? vaultBeansCache.find((b) => Number(b.id) === savedId)
@@ -9209,13 +9293,12 @@
         .catch((err) => {
           clearTimeout(timeoutId);
           if (err && err.message === 'FULL') {
-            mostrarEstadoFormBoveda('⚠️ Bóveda llena en ESP32 (máx. 8 bolsas). Archiva o elimina una bolsa agotada.', 'err');
+            quitarDeColaSyncIkape(syncKey);
+            mostrarEstadoFormBoveda('⚠️ Bóveda llena en ESP32 (máx. 8 bolsas), guardado solo en caché local.', 'err');
             mostrarToastIkape('Bóveda llena (máx. 8 bolsas)', '#e74c3c');
             return;
           }
-          guardarBolsaEnCacheLocal(localBeanSnapshot, rawId, isFilter, extPayload);
-          limpiarFormularioBolsa();
-          const warnMsg = `⚠️ ESP32 IKAPE (.190) sin respuesta: «${rawName}» y todos sus datos se guardaron en la caché local ✔`;
+          const warnMsg = `✔ «${rawName}» y sus datos guardados en caché local (ESP32 .190 sin respuesta; pendiente de sincronizar)`;
           mostrarEstadoFormBoveda(warnMsg, 'warn');
           mostrarToastIkape(warnMsg, '#f59e0b');
         });
@@ -9796,6 +9879,8 @@
       descargarArchivoCsv(rows.join('\n') + '\n', `Filtrado_${method}${beanTag}_${dose.toFixed(0)}g.csv`);
     }
 
+    let ikapeFailCount = 0;
+
     function pedirDatosBalanzaGranos() {
       const seq = ikapePollSeq;
       const controller = new AbortController();
@@ -9812,9 +9897,18 @@
             setTimeout(pedirDatosBalanzaGranos, 250);
             return;
           }
+          ikapeFailCount = 0;
           const wasOffline = !ikapeOnline;
           ikapeOnline = true;
-          if (wasOffline) cargarBovedaDesdeIkape(true);
+          if (wasOffline) {
+            if (typeof sincronizarPendientesIkape === 'function') {
+              sincronizarPendientesIkape().then((didSync) => {
+                if (!didSync) cargarBovedaDesdeIkape(true);
+              });
+            } else {
+              cargarBovedaDesdeIkape(true);
+            }
+          }
 
           const dot = document.getElementById('ikapeStatusDot');
           const valEl = document.getElementById('valGranos');
@@ -9924,6 +10018,7 @@
         .catch(() => {
           clearTimeout(timeoutId);
           ikapeOnline = false;
+          ikapeFailCount = Math.min(ikapeFailCount + 1, 5);
           const dot = document.getElementById('ikapeStatusDot');
           const hintEl = document.getElementById('ikapeAutoDoseHint');
           if (dot) dot.style.color = '#555';
@@ -9933,7 +10028,8 @@
           }
           actualizarResumenGranoActivoDashboard();
           actualizarVistaDosis();
-          setTimeout(pedirDatosBalanzaGranos, 1500);
+          const backoffMs = ikapeFailCount <= 1 ? 2000 : (ikapeFailCount === 2 ? 4000 : (ikapeFailCount === 3 ? 7000 : 12000));
+          setTimeout(pedirDatosBalanzaGranos, backoffMs);
         });
     }
     actualizarResumenGranoActivoDashboard();
