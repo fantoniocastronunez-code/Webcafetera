@@ -2459,7 +2459,11 @@
 
     <!-- NUEVO PANEL: HISTORIAL -->
     <div class="panel" style="grid-column: 1 / -1;">
-      <div class="panel-title">HISTORIAL DE EXTRACCIONES (Local)</div>
+      <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span>HISTORIAL DE EXTRACCIONES (Últimas 10 · Caché Local)</span>
+        <button type="button" class="ikape-mini-btn" style="font-size:10px; padding:3px 8px;"
+          onclick="limpiarCacheHistorial()" title="Vaciar historial guardado en este navegador">🗑️ Limpiar caché</button>
+      </div>
       <div id="historyList" style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px;">
         <div style="color: #888; font-size: 12px;">Sin datos aún...</div>
       </div>
@@ -3335,7 +3339,12 @@
     let weightHistory = Array(60).fill(0);
 
     let wasPumpOn = false;
-    let globalHistory = []; // <-- Memoria web sincronizada en vivo con la ESP32
+    const MAX_CACHED_HISTORY = 10;
+    let globalHistory = []; // <-- Memoria web persistente (últimas 10 extracciones en caché local)
+    try {
+      const cachedHist = JSON.parse(localStorage.getItem('esp32_history_cache') || '[]');
+      if (Array.isArray(cachedHist)) globalHistory = cachedHist.slice(0, MAX_CACHED_HISTORY);
+    } catch { globalHistory = []; }
 
     // Variables para animación web súper fluida
     let lastDataTime = performance.now();
@@ -4492,12 +4501,93 @@
       cachedPidSettings = JSON.parse(localStorage.getItem('esp32_last_pid_settings') || 'null');
     } catch { cachedPidSettings = null; }
     let lastPidCacheSig = '';
-    let lastTopHistorySig = null;
+    let lastTopHistorySig = globalHistory.length > 0 ? calcHistorySig(globalHistory[0]) : null;
     let initialHistoryLoaded = false;
     let pendingLinkDose = false;
     let pendingShotMeta = null;
     let historyRetryTimer = null;
     let metaPorShot = JSON.parse(localStorage.getItem('shot_meta_historial')) || {};
+
+    function calcHistorySig(log) {
+      if (!log) return '';
+      if (log.sig) return String(log.sig);
+      const tArr = Array.isArray(log.temp) ? log.temp : [];
+      const wArr = Array.isArray(log.weight) ? log.weight : [];
+      const maxW = wArr.length ? Math.max(...wArr).toFixed(1) : '0.0';
+      const firstT = tArr.length ? Number(tArr[0] || 0).toFixed(1) : '';
+      const lastT = tArr.length ? Number(tArr[tArr.length - 1] || 0).toFixed(1) : '';
+      return `${log.isSteam ? 1 : 0}-${log.duration}-${log.count}-${log.maxT}-${log.maxP}-${maxW}-${firstT}-${lastT}`;
+    }
+
+    function formatearFechaHoraShot(isoStr, corto = false) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '';
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const fecha = corto
+        ? `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`
+        : `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`;
+      const hora = corto
+        ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+        : `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      return `${fecha} ${hora}`;
+    }
+
+    function persistirHistorialLocal() {
+      globalHistory = (Array.isArray(globalHistory) ? globalHistory : []).slice(0, MAX_CACHED_HISTORY);
+      const nextDosis = {};
+      const nextMeta = {};
+      globalHistory.forEach((item, idx) => {
+        if (!item) return;
+        if (!item.sig) item.sig = calcHistorySig(item);
+        const dVal = parseFloat(item.savedDose !== undefined ? item.savedDose : dosisPorShot[idx]);
+        if (!item.isSteam && dVal > 0) {
+          item.savedDose = dVal.toFixed(1);
+          nextDosis[idx] = item.savedDose;
+        }
+        const mVal = item.savedMeta || metaPorShot[idx] || null;
+        if (!item.isSteam && mVal) {
+          if (!mVal.recordedAt && item.recordedAt) mVal.recordedAt = item.recordedAt;
+          item.savedMeta = mVal;
+          nextMeta[idx] = mVal;
+        }
+      });
+      dosisPorShot = nextDosis;
+      metaPorShot = nextMeta;
+      try {
+        localStorage.setItem('esp32_history_cache', JSON.stringify(globalHistory));
+        localStorage.setItem('ikape_dosis_historial', JSON.stringify(dosisPorShot));
+        localStorage.setItem('shot_meta_historial', JSON.stringify(metaPorShot));
+      } catch (err) {
+        console.warn('No se pudo persistir historial completo en caché:', err);
+      }
+    }
+
+    function limpiarCacheHistorial() {
+      if (!confirm('¿Vaciar las extracciones guardadas en el caché de este navegador?')) return;
+      globalHistory = [];
+      dosisPorShot = {};
+      metaPorShot = {};
+      lastTopHistorySig = '__EMPTY__';
+      localStorage.removeItem('esp32_history_cache');
+      localStorage.removeItem('ikape_dosis_historial');
+      localStorage.removeItem('shot_meta_historial');
+      renderHistoryCards();
+      if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
+      mostrarToast('Caché de extracciones limpiado', '#94a3b8', 2200);
+    }
+
+    // Reconstruir índices iniciales si ya había caché guardado
+    if (globalHistory.length > 0) {
+      globalHistory.forEach((item, idx) => {
+        if (item && item.savedDose !== undefined && dosisPorShot[idx] === undefined) {
+          dosisPorShot[idx] = item.savedDose;
+        }
+        if (item && item.savedMeta && metaPorShot[idx] === undefined) {
+          metaPorShot[idx] = item.savedMeta;
+        }
+      });
+    }
 
     let wasSteamOn = false;
     let liveExtraction = null;
@@ -4883,6 +4973,8 @@
           : (!log.isSteam && log.bean ? { bean: log.bean } : null);
         const diag = obtenerDiagnosticoParaLog(log, originalIndex, stats, dosisGuardada);
         const brakeInfo = !log.isSteam ? formatearFrenoInfo(obtenerDatosFreno(log, meta)) : null;
+        const fechaCorta = formatearFechaHoraShot(log.recordedAt || (meta && meta.recordedAt), true);
+        const beanLabel = (!log.isSteam && ((meta && meta.bean) || log.bean)) ? String((meta && meta.bean) || log.bean) : '';
 
         let lineaGranos = '';
         if (!log.isSteam && dosisGuardada > 0) {
@@ -4893,7 +4985,11 @@
         const verdictClass = diag.status === 'good' ? 'diag-good' : (diag.status === 'bad' ? 'diag-bad' : (diag.status === 'steam' ? 'diag-steam' : 'diag-adjust'));
 
         card.innerHTML = `
-          <div><b style="color:#e67e22">${tipo} #${originalIndex + 1}</b></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <b style="color:#e67e22">${tipo} #${originalIndex + 1}</b>
+            ${fechaCorta ? `<span style="color:#94a3b8; font-size:10px;">🕒 ${escapeHtmlSafe(fechaCorta)}</span>` : ''}
+          </div>
+          ${beanLabel ? `<div style="color:#cbd5e1; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">🫘 ${escapeHtmlSafe(beanLabel)}</div>` : ''}
           ${lineaGranos}
           <div>Dur: ${log.duration}s${yieldTxt}</div>
           <div>Max T: ${log.maxT}°C · Max P: ${log.maxP} bar</div>
@@ -4935,57 +5031,88 @@
     function fetchAndRenderHistory() {
       return fetch('http://192.168.1.68/getHistory').then(r => r.json()).then(logs => {
         let shifted = false;
-        if (logs.length === 0) {
-          if (initialHistoryLoaded || lastTopHistorySig === null) {
-            dosisPorShot = {};
-            metaPorShot = {};
-            localStorage.removeItem('ikape_dosis_historial');
-            localStorage.removeItem('shot_meta_historial');
-          }
+        if (!Array.isArray(logs) || logs.length === 0) {
+          // Si la cafetera se apagó/reinició (/getHistory devuelve []), NO borrar el caché local
           lastTopHistorySig = '__EMPTY__';
           initialHistoryLoaded = true;
         } else {
-          const maxW0 = (logs[0].weight && logs[0].weight.length) ? Math.max(...logs[0].weight).toFixed(1) : '0.0';
-          const topSig = `${logs[0].isSteam}-${logs[0].duration}-${logs[0].count}-${logs[0].maxT}-${logs[0].maxP}-${maxW0}`;
-          if (initialHistoryLoaded && lastTopHistorySig !== null && topSig !== lastTopHistorySig) {
-            for (let i = 4; i > 0; i--) {
-              if (dosisPorShot[i - 1] !== undefined) dosisPorShot[i] = dosisPorShot[i - 1];
-              else delete dosisPorShot[i];
-              if (metaPorShot[i - 1] !== undefined) metaPorShot[i] = metaPorShot[i - 1];
-              else delete metaPorShot[i];
+          const topSig = calcHistorySig(logs[0]);
+          const cachedTopSig = globalHistory.length > 0 ? calcHistorySig(globalHistory[0]) : null;
+          const nowIso = new Date().toISOString();
+
+          if (!initialHistoryLoaded) {
+            // Al abrir la web: sincronizar sin duplicar las curvas que ya estaban en caché
+            const existingBySig = new Map();
+            globalHistory.forEach((item) => {
+              if (!item) return;
+              const s = calcHistorySig(item);
+              if (s && !existingBySig.has(s)) existingBySig.set(s, item);
+            });
+
+            const newFromEsp = [];
+            for (let i = 0; i < logs.length; i++) {
+              const s = calcHistorySig(logs[i]);
+              if (cachedTopSig && s === cachedTopSig) break;
+              if (!existingBySig.has(s)) {
+                const clone = { ...logs[i], sig: s, recordedAt: nowIso };
+                if (!clone.isSteam && Number(clone.dose || 0) > 0) {
+                  clone.savedDose = Number(clone.dose).toFixed(1);
+                }
+                if (i === 0 && pendingLinkDose && !clone.isSteam && ultimaDosisPesada > 0) {
+                  clone.savedDose = ultimaDosisPesada.toFixed(1);
+                  pendingLinkDose = false;
+                }
+                newFromEsp.push(clone);
+              }
             }
-            if (pendingLinkDose && !logs[0].isSteam && ultimaDosisPesada > 0) {
-              dosisPorShot[0] = ultimaDosisPesada.toFixed(1);
-            } else if (!logs[0].isSteam && Number(logs[0].dose || 0) > 0) {
-              dosisPorShot[0] = Number(logs[0].dose).toFixed(1);
-            } else {
-              delete dosisPorShot[0];
+            if (newFromEsp.length > 0) {
+              globalHistory = [...newFromEsp, ...globalHistory].slice(0, MAX_CACHED_HISTORY);
+              persistirHistorialLocal();
+              shifted = true;
             }
-            if (!logs[0].isSteam && pendingShotMeta) {
-              metaPorShot[0] = pendingShotMeta;
-            } else {
-              delete metaPorShot[0];
+          } else if (lastTopHistorySig !== null && topSig !== lastTopHistorySig) {
+            // Nueva(s) extracción(es) detectada(s) en vivo en la ESP32
+            const newEntries = [];
+            for (let i = 0; i < logs.length; i++) {
+              const s = calcHistorySig(logs[i]);
+              if (s === lastTopHistorySig || s === cachedTopSig) break;
+              const entry = {
+                ...logs[i],
+                sig: s,
+                recordedAt: (i === 0 && pendingShotMeta && pendingShotMeta.recordedAt) ? pendingShotMeta.recordedAt : nowIso
+              };
+              if (i === 0) {
+                if (pendingLinkDose && !entry.isSteam && ultimaDosisPesada > 0) {
+                  entry.savedDose = ultimaDosisPesada.toFixed(1);
+                } else if (!entry.isSteam && Number(entry.dose || 0) > 0) {
+                  entry.savedDose = Number(entry.dose).toFixed(1);
+                }
+                if (!entry.isSteam && pendingShotMeta) {
+                  entry.savedMeta = { ...pendingShotMeta, recordedAt: entry.recordedAt };
+                }
+              } else if (!entry.isSteam && Number(entry.dose || 0) > 0) {
+                entry.savedDose = Number(entry.dose).toFixed(1);
+              }
+              newEntries.push(entry);
             }
-            localStorage.setItem('ikape_dosis_historial', JSON.stringify(dosisPorShot));
-            localStorage.setItem('shot_meta_historial', JSON.stringify(metaPorShot));
-            shifted = true;
-            pendingLinkDose = false;
-            pendingShotMeta = null;
-          } else if (!initialHistoryLoaded && pendingLinkDose && !logs[0].isSteam && ultimaDosisPesada > 0) {
-            dosisPorShot[0] = ultimaDosisPesada.toFixed(1);
-            localStorage.setItem('ikape_dosis_historial', JSON.stringify(dosisPorShot));
-            pendingLinkDose = false;
+            if (newEntries.length > 0) {
+              globalHistory = [...newEntries, ...globalHistory].slice(0, MAX_CACHED_HISTORY);
+              persistirHistorialLocal();
+              shifted = true;
+              pendingLinkDose = false;
+              pendingShotMeta = null;
+            }
           }
           lastTopHistorySig = topSig;
           initialHistoryLoaded = true;
         }
-        globalHistory = logs;
         renderHistoryCards();
+        if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
 
         const modal = document.getElementById('chartModal');
-        if (shifted && modal && modal.open && chartModalMode === 'post_shot' && !logs[0].isSteam) {
+        if (shifted && modal && modal.open && chartModalMode === 'post_shot' && globalHistory[0] && !globalHistory[0].isSteam) {
           currentChartId = 0;
-          activeReportLog = logs[0];
+          activeReportLog = globalHistory[0];
           activeReportMeta = metaPorShot[0] || activeReportMeta;
           const savedD = parseFloat(dosisPorShot[0]);
           if (savedD > 0) activeReportDosis = savedD;
@@ -4994,7 +5121,9 @@
         }
         return shifted;
       }).catch(e => {
-        console.log("Error cargando historial", e);
+        console.log("Error cargando historial (usando caché local)", e);
+        renderHistoryCards();
+        if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
         return false;
       });
     }
@@ -5101,10 +5230,12 @@
       if (currentChartId !== null && globalHistory[currentChartId]) {
         if (Number.isNaN(val) || val <= 0 || val > 50) {
           delete dosisPorShot[currentChartId];
+          delete globalHistory[currentChartId].savedDose;
         } else {
           dosisPorShot[currentChartId] = val.toFixed(1);
+          globalHistory[currentChartId].savedDose = val.toFixed(1);
         }
-        localStorage.setItem('ikape_dosis_historial', JSON.stringify(dosisPorShot));
+        persistirHistorialLocal();
         renderHistoryCards();
         verGraficoHistorial(currentChartId);
       } else if (activeReportLog) {
@@ -5298,7 +5429,7 @@
       ];
 
       if (Array.isArray(globalHistory) && globalHistory.length > 0) {
-        globalHistory.slice(0, 5).forEach((log, idx) => {
+        globalHistory.slice(0, 10).forEach((log, idx) => {
           if (log.isSteam) return;
           const rawDose = (typeof dosisPorShot !== 'undefined') ? parseFloat(dosisPorShot[idx]) : NaN;
           const dosis = rawDose > 0 ? rawDose : 0;
@@ -5308,9 +5439,10 @@
           const brake = obtenerDatosFreno(log, meta);
           const brakeStr = brake ? `Freno ${Number(brake.contactSec || brake.graphSec || 0).toFixed(1)}s (${Number(brake.temp || 0).toFixed(1)}C)` : 'Sin freno';
           const scoreStr = meta ? `NotaT ${meta.sTemp || 0}% / NotaP ${meta.sPres || 0}%` : '';
+          const dtTxt = formatearFechaHoraShot(log.recordedAt || (meta && meta.recordedAt), false);
           rows.push([
             'Historial_Reciente',
-            `Extraccion #${idx + 1}`,
+            `Extraccion #${idx + 1}${dtTxt ? ` (${dtTxt})` : ''}`,
             `shot_${idx + 1}`,
             `${Number(log.duration || 0).toFixed(1)}s | T:${stats.minTVal.toFixed(1)}-${stats.maxTVal.toFixed(1)}C (Prom ${stats.avgTVal.toFixed(1)}C) | P.Max:${Number(log.maxP || 0).toFixed(1)}b`,
             'resumen',
@@ -5787,6 +5919,8 @@
       const brake = obtenerDatosFreno(log, meta);
       const brakeInfo = formatearFrenoInfo(brake);
       const metaParts = [];
+      const dtFull = formatearFechaHoraShot((log && log.recordedAt) || (meta && meta.recordedAt), false);
+      if (dtFull) metaParts.push(`🕒 ${dtFull}`);
       if (meta) {
         if (meta.bean) metaParts.push(`Grano: ${meta.bean}`);
         if (meta.grind !== undefined) metaParts.push(`Molienda DF54: ${String(meta.grind).replace('.', ',')}`);
@@ -6147,7 +6281,8 @@
       }
     })();
 
-    fetchAndRenderHistory(); // <-- Pide los datos a la ESP32 al abrir la web
+    renderHistoryCards();
+    fetchAndRenderHistory(); // <-- Sincroniza con la ESP32 manteniendo las últimas 10 en caché local
 
     function pedirDatos() {
       const controller = new AbortController();
@@ -6553,7 +6688,11 @@
                   fetch('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(d.grind)).catch(() => { });
                 }
               }
+              const activeBeanObj = (typeof vaultBeansCache !== 'undefined')
+                ? vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId))
+                : null;
               pendingShotMeta = {
+                recordedAt: new Date().toISOString(),
                 target: Math.round(d.objetivo || state.target || 0),
                 grind: d.grind,
                 extMode: d.extMode,
@@ -6561,7 +6700,7 @@
                 tWeight: Number(d.tWeight || 0),
                 sTemp: d.sTemp || 0,
                 sPres: d.sPres || 0,
-                bean: activeProf ? (activeProf.bean || '') : '',
+                bean: d.bean || (activeBeanObj ? activeBeanObj.name : '') || (activeProf ? (activeProf.bean || '') : ''),
                 brake: (liveExtraction && liveExtraction.brake) ? liveExtraction.brake : null,
                 diag
               };
@@ -8456,7 +8595,8 @@
         btn.className = 'hmi-tbtn';
         btn.style.cssText = 'justify-content:space-between; padding:10px 12px; min-block-size:52px; inline-size:100%;';
         const left = document.createElement('span');
-        left.textContent = `#${idx + 1} · ${item.isSteam ? '💨 Vapor' : '☕ Espresso'} ${Number(item.duration || 0).toFixed(1)}s`;
+        const dtShort = typeof formatearFechaHoraShot === 'function' ? formatearFechaHoraShot(item.recordedAt || (item.savedMeta && item.savedMeta.recordedAt), true) : '';
+        left.textContent = `#${idx + 1} · ${item.isSteam ? '💨 Vapor' : '☕ Espresso'} ${Number(item.duration || 0).toFixed(1)}s${dtShort ? ` · ${dtShort}` : ''}`;
         const right = document.createElement('span');
         right.style.color = '#38bdf8';
         right.textContent = `Pico ${Number(item.maxP || 0).toFixed(1)}b · ${Number(item.maxT || 0).toFixed(1)}°C`;
