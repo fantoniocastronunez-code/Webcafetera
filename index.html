@@ -11,32 +11,35 @@
     href="data:image/png;base64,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">
   <style>
     :root {
-      --bg: #121212;
-      --panel: #1e1e1e;
-      --border: #333;
-      --text: #e0e0e0;
+      --bg: #13100e;
+      --panel: #1c1714;
+      --panel-elev: #231c18;
+      --border: #322922;
+      --text: #f3ede6;
+      --muted: #a6998d;
       --accent: #e67e22;
-      --steam: #3498db;
-      --pump: #9b59b6;
-      --success: #2ecc71;
-      --danger: #e74c3c;
+      --gold: #fbbf24;
+      --steam: #38bdf8;
+      --pump: #a78bfa;
+      --success: #10b981;
+      --danger: #ef4444;
     }
 
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: 'Courier New', Courier, monospace;
     }
 
     body {
-      background-color: var(--bg);
+      background: radial-gradient(circle at 50% -10%, rgba(230, 126, 34, 0.08), transparent 55%), var(--bg);
       color: var(--text);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       display: flex;
       flex-direction: column;
       align-items: center;
       min-height: 100vh;
-      padding: 20px;
+      padding: 16px 20px 28px;
       position: relative;
     }
 
@@ -47,7 +50,7 @@
       block-size: 100%;
       pointer-events: none;
       z-index: 0;
-      opacity: 0.11;
+      opacity: 0.055;
     }
 
     .header,
@@ -58,32 +61,43 @@
 
     .header {
       width: 100%;
-      max-width: 1200px;
+      max-width: 1280px;
       text-align: left;
-      border-bottom: 2px solid var(--border);
-      padding-bottom: 12px;
-      margin-bottom: 20px;
-      color: var(--accent);
-      font-weight: bold;
-      font-size: 24px;
-      letter-spacing: 2px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 18px;
       display: flex;
       align-items: center;
-      gap: 16px;
+      justify-content: space-between;
+      gap: 14px;
       flex-wrap: wrap;
     }
 
     .header-brand {
       display: flex;
-      align-items: baseline;
-      gap: 12px;
+      align-items: center;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
+    .brand-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 34px;
+      block-size: 34px;
+      border-radius: 10px;
+      background: rgba(230, 126, 34, 0.14);
+      border: 1px solid rgba(230, 126, 34, 0.45);
+      color: var(--accent);
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
     .header-title {
-      font-size: clamp(20px, 3.2vw, 26px);
+      font-size: clamp(19px, 2.8vw, 24px);
       font-weight: 800;
-      letter-spacing: 2.5px;
+      letter-spacing: 1.5px;
       color: var(--accent);
       line-height: 1;
     }
@@ -93,78 +107,289 @@
     }
 
     .header-sub {
-      color: #888;
-      font-size: 13px;
-      letter-spacing: 1px;
-      font-weight: normal;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      font-weight: 600;
+    }
+
+    /* Navegación superior tipo píldora (Warm Specialty Atelier) */
+    .atelier-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      background: #171310;
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 999px;
+    }
+
+    .atelier-nav-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      min-block-size: 34px;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .atelier-nav-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .atelier-nav-btn.is-active {
+      background: var(--accent);
+      color: #13100e;
+      font-weight: 700;
+      box-shadow: 0 2px 10px rgba(230, 126, 34, 0.35);
+    }
+
+    .atelier-nav-btn:focus-visible,
+    .header-pill-btn:focus-visible,
+    .atelier-step-btn:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
     }
 
     .dashboard {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
       width: 100%;
-      max-width: 1200px;
+      max-width: 1280px;
     }
 
-    @media (min-width: 900px) {
-      .dashboard {
-        grid-template-columns: minmax(0, 1fr) 310px;
+    /* Fila Hero de 4 tarjetas KPI */
+    .atelier-kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      width: 100%;
+    }
+
+    .atelier-kpi-card {
+      background: rgba(28, 23, 20, 0.92);
+      background: color-mix(in oklab, var(--panel) 92%, transparent);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-block-size: 158px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .atelier-kpi-head {
+      inline-size: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .atelier-gauge-box {
+      position: relative;
+      inline-size: 150px;
+      block-size: 86px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .atelier-gauge-svg {
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      overflow: visible;
+    }
+
+    .atelier-gauge-track {
+      fill: none;
+      stroke: #2c231d;
+      stroke-width: 10;
+      stroke-linecap: round;
+    }
+
+    .atelier-gauge-fill {
+      fill: none;
+      stroke-width: 10;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.35s ease;
+    }
+
+    .atelier-gauge-center {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding-bottom: 4px;
+    }
+
+    .atelier-kpi-foot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .atelier-step-btn {
+      background: #261f1a;
+      border: 1px solid #3f332a;
+      color: var(--text);
+      border-radius: 6px;
+      min-inline-size: 28px;
+      min-block-size: 28px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .atelier-step-btn:hover {
+      border-color: var(--accent);
+      color: var(--gold);
+    }
+
+    .atelier-bean-card {
+      cursor: pointer;
+      align-items: stretch;
+      text-align: left;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .atelier-bean-card:hover {
+      border-color: rgba(230, 126, 34, 0.65);
+      background: #221b17;
+    }
+
+    .atelier-bean-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .atelier-stock-track {
+      inline-size: 100%;
+      block-size: 7px;
+      background: #2b221c;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: auto;
+    }
+
+    .atelier-stock-fill {
+      block-size: 100%;
+      inline-size: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--gold));
+      transition: inline-size 0.3s ease;
+    }
+
+    /* Workspace asimétrico (65% curva/historial · 35% panel control) */
+    .atelier-workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      width: 100%;
+      align-items: start;
+    }
+
+    @media (min-width: 960px) {
+      .atelier-workspace {
+        grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
       }
     }
 
+    .atelier-main-col,
+    .atelier-side-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-inline-size: 0;
+    }
+
     .panel {
-      background: rgba(30, 30, 30, 0.84);
-      background: color-mix(in oklab, var(--panel) 84%, transparent);
-      backdrop-filter: blur(1.5px);
+      background: rgba(28, 23, 20, 0.90);
+      background: color-mix(in oklab, var(--panel) 90%, transparent);
+      backdrop-filter: blur(2px);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 20px;
-      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
     }
 
     .panel-title {
-      font-size: 14px;
-      color: #888;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
       text-transform: uppercase;
-      margin-bottom: 15px;
-      border-bottom: 1px solid #333;
-      padding-bottom: 5px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
     }
 
-    /* Monitor Lateral */
+    /* Monitor numérico */
     .monitor-val {
-      font-size: 48px;
-      font-weight: bold;
-      text-align: right;
-      text-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
-      margin-bottom: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
     }
 
     .unit {
-      font-size: 20px;
-      color: #888;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-inline-start: 2px;
     }
 
     .target {
       color: var(--accent);
-      font-size: 24px;
-      text-align: right;
-      margin-bottom: 20px;
+      font-size: 13px;
+      font-weight: 600;
     }
 
     canvas {
       width: 100%;
-      height: 250px;
-      background: #0a0a0a;
-      border: 1px solid #333;
-      border-radius: 4px;
-      margin-top: 10px;
+      height: 240px;
+      background: #120e0c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-top: 8px;
     }
 
     .freno-activo {
       color: var(--accent) !important;
-      text-shadow: 0 0 15px rgba(230, 126, 34, 0.4) !important;
+      text-shadow: 0 0 12px rgba(230, 126, 34, 0.4) !important;
     }
 
     /* NUEVO: Estilo visual del freno */
@@ -279,46 +504,66 @@
       }
     }
 
-    /* Botonera Central */
+    /* Botonera Central (Warm Specialty Atelier) */
     .btn {
       width: 100%;
-      padding: 15px;
-      margin-bottom: 15px;
-      background: #2a2a2a;
-      border: 2px solid #444;
+      padding: 12px 16px;
+      margin-bottom: 10px;
+      background: #241d18;
+      border: 1px solid #3b3028;
       color: var(--text);
-      font-size: 16px;
-      font-weight: bold;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
       cursor: pointer;
-      border-radius: 6px;
-      text-transform: uppercase;
-      transition: 0.2s;
-      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+      border-radius: 12px;
+      letter-spacing: 0.03em;
+      transition: transform 0.12s, background 0.15s, border-color 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .btn:hover {
+      border-color: #544438;
+      background: #2b231d;
     }
 
     .btn:active {
-      transform: translateY(2px);
+      transform: translateY(1px);
+    }
+
+    .btn-hero-pump {
+      background: linear-gradient(135deg, #d97706, #c26114);
+      border-color: rgba(251, 191, 36, 0.5);
+      color: #fff;
+      font-size: 15px;
+      padding: 14px 18px;
+      box-shadow: 0 6px 20px rgba(217, 119, 6, 0.28);
+    }
+
+    .btn-hero-pump:hover {
+      background: linear-gradient(135deg, #e67e22, #d97706);
+      border-color: #fbbf24;
     }
 
     .btn.active-power {
-      border-color: var(--danger);
-      background: rgba(231, 76, 60, 0.1);
-      color: var(--danger);
-      box-shadow: 0 0 15px rgba(231, 76, 60, 0.3);
+      border-color: rgba(239, 68, 68, 0.75);
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.22);
     }
 
     .btn.active-steam {
-      border-color: var(--steam);
-      background: rgba(52, 152, 219, 0.1);
-      color: var(--steam);
-      box-shadow: 0 0 15px rgba(52, 152, 219, 0.3);
+      border-color: rgba(56, 189, 248, 0.75);
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.22);
     }
 
     .btn.active-pump {
-      border-color: var(--pump);
-      background: rgba(155, 89, 182, 0.1);
-      color: var(--pump);
-      box-shadow: 0 0 15px rgba(155, 89, 182, 0.3);
+      border-color: rgba(16, 185, 129, 0.85);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(5, 150, 105, 0.22));
+      color: #6ee7b7;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.30);
     }
 
     /* Panel de Ajustes (Tabs) */
@@ -986,35 +1231,76 @@
     }
 
     .history-card {
-      background: #222;
-      border: 1px solid #444;
-      border-radius: 6px;
-      padding: 10px 12px;
-      min-inline-size: 178px;
-      max-inline-size: 245px;
-      flex-shrink: 0;
+      background: #171210;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      inline-size: 100%;
       text-align: left;
       color: var(--text);
       font-size: 12px;
       cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(90px, 1fr) auto;
+      align-items: center;
+      gap: 12px;
       font-family: inherit;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    @media (max-width: 640px) {
+      .history-card {
+        grid-template-columns: 1fr auto;
+      }
+      .history-spark-wrap {
+        display: none;
+      }
     }
 
     .history-card:hover {
       border-color: var(--accent);
-      background: #282828;
+      background: #211a16;
+    }
+
+    .history-card-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-inline-size: 0;
+    }
+
+    .history-card-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-card-sub {
+      color: var(--muted);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-spark-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      block-size: 32px;
     }
 
     .history-card-verdict {
-      margin-top: 4px;
-      padding: 3px 6px;
-      border-radius: 4px;
+      margin-top: 0;
+      padding: 4px 10px;
+      border-radius: 999px;
       font-size: 11px;
-      font-weight: bold;
+      font-weight: 700;
       border: 1px solid transparent;
+      white-space: nowrap;
     }
 
     .history-card-verdict.diag-good {
@@ -1382,10 +1668,10 @@
 
     /* --- CONTROL DIGITAL DE PRESIÓN & SLIDERS ACCESIBLES --- */
     .pres-card {
-      background: #141820;
-      border: 1px solid #2b3545;
-      border-radius: 6px;
-      padding: 10px;
+      background: #15110e;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
       margin-bottom: 10px;
     }
 
@@ -1396,8 +1682,8 @@
       gap: 6px;
       flex-wrap: wrap;
       font-size: 11px;
-      font-weight: bold;
-      color: #7dd3fc;
+      font-weight: 700;
+      color: var(--gold);
       margin-bottom: 6px;
     }
 
@@ -1657,19 +1943,25 @@
     }
 
     .header-pill-btn {
-      background: #1e293b;
-      border: 1px solid #334155;
-      color: #e2e8f0;
-      border-radius: 6px;
-      padding: 6px 12px;
-      min-block-size: 38px;
-      font-size: 12px;
-      font-weight: bold;
+      background: #1c1714;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 11px;
+      min-block-size: 34px;
+      font-size: 11px;
+      font-weight: 600;
       font-family: inherit;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .header-pill-btn:hover {
+      border-color: rgba(230, 126, 34, 0.55);
+      background: #251e1a;
     }
 
     .header-pill-btn.is-active {
@@ -2197,235 +2489,290 @@
   <div id="toast" role="status" aria-live="polite">Ajustes Guardados!</div>
   <header class="header">
     <div class="header-brand">
-      <span class="header-title">ESP<span class="header-title-accent">-RESSO</span></span>
-      <span class="header-sub">OSTER 7200 PRO / ESP32-S3</span>
+      <span class="brand-icon" aria-hidden="true">☕</span>
+      <div>
+        <div class="header-title">ESP<span class="header-title-accent">-RESSO</span></div>
+        <div class="header-sub">OSTER 7200 PRO · ATELIER</div>
+      </div>
     </div>
-    <button type="button" id="headerActiveBeanPill" class="header-bean-pill" onclick="abrirBovedaCafes()"
-      title="Abrir Bóveda de Cafés">🫘 Grano: --</button>
+
+    <nav class="atelier-nav" aria-label="Navegación principal">
+      <button type="button" class="atelier-nav-btn is-active" onclick="window.scrollTo({top:0, behavior:'smooth'})">Extracción</button>
+      <button type="button" class="atelier-nav-btn" onclick="abrirBovedaCafes()">Bóveda de Cafés</button>
+      <button type="button" class="atelier-nav-btn" onclick="if(Array.isArray(globalHistory)&&globalHistory.length>0){verGraficoHistorial(0);}else{document.getElementById('atelierHistoryPanel')?.scrollIntoView({behavior:'smooth'});}">Historial (10)</button>
+      <button type="button" class="atelier-nav-btn" onclick="abrirEstacionFiltrados()">Pour-Over</button>
+      <button type="button" class="atelier-nav-btn" onclick="abrirAjustesMaquina('t-maq')">PID &amp; Ajustes</button>
+    </nav>
+
     <div class="header-actions">
-      <button type="button" id="btnPreviewHmi" class="header-pill-btn" onclick="abrirHmi7Preview()">📱 HMI 7"
-        1024×600</button>
+      <button type="button" id="headerTankPill" class="header-pill-btn" onclick="recargarTanqueWeb()" title="Registrar tanque lleno (1000 ml)">💧 <span id="valTank">-- ml</span></button>
+      <button type="button" id="headerBlePill" class="header-pill-btn" onclick="fetch('http://192.168.1.68/tare').then(()=>mostrarToast('Balanza Tarada (0.0g)','#10b981',2000))" title="Tarar balanza Timemore">⚖️ BLE <span id="valBat" style="color:var(--success); font-size:10px; display:none;">--%</span></button>
+      <button type="button" id="btnPreviewHmi" class="header-pill-btn" onclick="abrirHmi7Preview()">📱 HMI 7"</button>
       <button type="button" id="btnVerOled" class="header-pill-btn" onclick="abrirOledModal()">🖥️ OLED</button>
-      <button type="button" class="header-pill-btn" onclick="abrirAjustesMaquina('t-maq')">⚙️ Ajustes Máquina</button>
     </div>
   </header>
 
   <div class="dashboard">
-    <!-- PANEL IZQUIERDO: MONITOR -->
-    <div class="panel">
-      <div class="panel-title" style="display: flex; justify-content: space-between; align-items: center;">
-        <span>TELEMETRÍA EN VIVO</span>
-        <div id="relayLed" style="width: 12px; height: 12px; background: #333; border-radius: 50%; transition: 0.1s;">
+    <!-- FILA HERO: 4 TARJETAS KPI (WARM SPECIALTY ATELIER) -->
+    <section class="atelier-kpi-row" aria-label="Telemetría principal">
+      <!-- 1. Temperatura Caldera con Arc Gauge -->
+      <article class="atelier-kpi-card">
+        <div class="atelier-kpi-head">
+          <span>TEMPERATURA CALDERA</span>
+          <span id="relayLed" title="Estado resistencia SSR" style="width:10px; height:10px; background:#3a2f28; border-radius:50%; transition:0.15s;"></span>
         </div>
-      </div>
-      <div id="cooldownBanner"
-        style="display: none; background: rgba(56, 189, 248, 0.15); border: 1px solid #38bdf8; color: #38bdf8; padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; font-weight: bold; text-align: center;">
-        ❄️ ENFRIANDO BLOQUE — PURGA AGUA HASTA META</div>
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap;">
-        <!-- Columna Izquierda: Etiquetas -->
-        <div
-          style="display: flex; flex-direction: column; justify-content: space-between; gap: 22px; min-width: 115px;">
-          <span style="color:#888; line-height: 48px;">Temp. Bloque</span>
-          <span style="height: 28px;"></span>
-          <span style="color:#888; line-height: 36px;">Presión</span>
-          <span style="color:#888; line-height: 36px;">Cronómetro</span>
-          <div style="display: flex; flex-direction: column; padding-top: 6px; border-top: 1px dashed #333;">
-            <span style="color:#888;">Peso en taza <span id="valBat"
-                style="color:#2ecc71; font-size:10px; margin-left:4px; display:none;">(🔋 --%)</span></span>
-            <button
-              onclick="fetch('http://192.168.1.68/tare').then(() => { let t = document.getElementById('toast'); t.innerText = 'Balanza Tarada (0.0g)'; t.style.backgroundColor = '#10b981'; t.className = 'show'; setTimeout(() => { t.className = t.className.replace('show', ''); }, 2000); });"
-              style="background: #333; border: 1px solid #555; color: #fff; padding: 2px 8px; border-radius: 4px; margin-top: 4px; font-size: 11px; cursor: pointer; width: fit-content;">TARE
-              0.0g</button>
+        <div class="atelier-gauge-box">
+          <svg class="atelier-gauge-svg" viewBox="0 0 140 82" aria-hidden="true">
+            <defs>
+              <linearGradient id="atelierCopperGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#d97706" />
+                <stop offset="100%" stop-color="#fbbf24" />
+              </linearGradient>
+            </defs>
+            <path class="atelier-gauge-track" d="M 18 72 A 52 52 0 0 1 122 72" />
+            <path id="arcTempFill" class="atelier-gauge-fill" stroke="url(#atelierCopperGrad)"
+              stroke-dasharray="163.4" stroke-dashoffset="163.4" d="M 18 72 A 52 52 0 0 1 122 72" />
+          </svg>
+          <div class="atelier-gauge-center">
+            <div class="monitor-val" id="valTemp">--.-<span class="unit">°C</span></div>
           </div>
         </div>
+        <div class="atelier-kpi-foot">
+          <button type="button" class="atelier-step-btn" onclick="changeTemp(-1)" aria-label="Bajar temperatura 1 grado">−</button>
+          <span>Meta <b id="valMeta" style="color:var(--gold);">--</b>°C</span>
+          <button type="button" class="atelier-step-btn" onclick="changeTemp(1)" aria-label="Subir temperatura 1 grado">+</button>
+        </div>
+      </article>
 
-        <!-- Columna Central: Pantalla OLED (Solo visible al pulsar VER OLED) -->
-        <div id="oledInlineBox"
-          style="display: none; flex-direction: column; align-items: center; justify-content: center; margin: auto; background: #000; border: 2px solid #38bdf8; border-radius: 8px; padding: 8px; box-shadow: 0 0 20px rgba(56, 189, 248, 0.25);">
-          <div
-            style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 11px; color: #38bdf8; font-weight: bold;">
-            <span>OLED 2.42" EN VIVO</span>
-            <span style="cursor: pointer; color: #e74c3c; padding: 0 4px;" onclick="cerrarOledModal()">✖</span>
-          </div>
-          <canvas id="oledMirrorCanvas" width="512" height="256"
-            style="width: 280px; max-width: 100%; height: auto; aspect-ratio: 2 / 1; background: #000; border: 1px solid #1e293b; border-radius: 4px; margin: 0; display: block; image-rendering: pixelated;"></canvas>
-          <button onclick="descargarCapturaOled()"
-            style="margin-top: 6px; width: 100%; background: #38bdf8; color: #000; border: none; border-radius: 4px; padding: 4px 8px; font-size: 11px; font-weight: bold; cursor: pointer;">📸
-            CAPTURAR PNG</button>
+      <!-- 2. Presión & Dimmer con Arc Gauge -->
+      <article class="atelier-kpi-card">
+        <div class="atelier-kpi-head">
+          <span>PRESIÓN &amp; DIMMER</span>
+          <span id="valTime" style="font-family:ui-monospace,monospace; font-size:12px; color:var(--pump); font-weight:700;">0.0<span class="unit">s</span></span>
         </div>
-
-        <!-- Columna Derecha: Valores en Vivo -->
-        <div
-          style="display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; margin-left: auto;">
-          <div class="monitor-val" id="valTemp">--.-<span class="unit">°C</span></div>
-          <div class="target" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
-            <span>Meta: <span id="valMeta">--</span>°C</span>
-            <button onclick="changeTemp(-1)"
-              style="background:#2a2a2a; border:1px solid #555; color:var(--text); width:32px; height:32px; border-radius:4px; font-size:18px; font-weight:bold; cursor:pointer;">-</button>
-            <button onclick="changeTemp(1)"
-              style="background:#2a2a2a; border:1px solid #555; color:var(--accent); width:32px; height:32px; border-radius:4px; font-size:18px; font-weight:bold; cursor:pointer;">+</button>
+        <div class="atelier-gauge-box">
+          <svg class="atelier-gauge-svg" viewBox="0 0 140 82" aria-hidden="true">
+            <path class="atelier-gauge-track" d="M 18 72 A 52 52 0 0 1 122 72" />
+            <path id="arcPresFill" class="atelier-gauge-fill" stroke="#38bdf8"
+              stroke-dasharray="163.4" stroke-dashoffset="163.4" d="M 18 72 A 52 52 0 0 1 122 72" />
+          </svg>
+          <div class="atelier-gauge-center">
+            <div class="monitor-val" id="valPres">--.-<span class="unit">bar</span></div>
           </div>
-          <div class="monitor-val" style="font-size: 32px; margin-top: 10px;" id="valPres">--.-<span
-              class="unit">bar</span></div>
-          <div class="monitor-val" style="font-size: 32px; color: var(--pump);" id="valTime">0.0<span
-              class="unit">s</span></div>
-          <div style="margin-top: 5px; padding-top: 5px; border-top: 1px dashed #333; width: 100%; text-align: right;">
-            <div class="monitor-val" style="font-size: 32px; color: #10b981; margin-bottom: 2px;" id="valWeight">
-              0.0<span class="unit">g</span></div>
-            <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
-              <span id="valRatio" style="font-size: 14px; color: #f59e0b; font-weight: bold;">1:0.0</span>
-              <span style="color:#444;">|</span>
-              <span id="valFlow" style="font-size: 14px; color: #38bdf8; font-weight: bold;">0.0 <span
-                  style="font-size:11px; color:#888;">g/s</span></span>
+        </div>
+        <div class="atelier-kpi-foot" id="atelierPresDimmerSub">Bomba 0% · Tope 10.0b</div>
+      </article>
+
+      <!-- 3. Balanza Timemore & Dosis -->
+      <article class="atelier-kpi-card">
+        <div class="atelier-kpi-head">
+          <span>BALANZA TIMEMORE</span>
+          <button type="button" class="ikape-mini-btn" style="padding:2px 8px; min-block-size:24px; font-size:10px;"
+            onclick="fetch('http://192.168.1.68/tare').then(()=>mostrarToast('Balanza Tarada (0.0g)','#10b981',2000))">TARE 0.0g</button>
+        </div>
+        <div style="text-align:center;">
+          <div class="monitor-val" id="valWeight" style="font-size:36px; color:var(--text);">0.0<span class="unit">g</span></div>
+          <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-top:4px; font-size:12px; font-variant-numeric:tabular-nums;">
+            <span id="valFlow" style="color:var(--steam); font-weight:700;">0.0 <span style="font-size:10px; color:var(--muted);">g/s</span></span>
+            <span style="color:var(--border);">·</span>
+            <span style="color:var(--muted);">Ratio <b id="valRatio" style="color:var(--gold);">1:0.0</b></span>
+          </div>
+        </div>
+        <div class="atelier-kpi-foot" style="font-size:11px;">
+          <span>Dosis: <b id="valDosisShot" style="color:var(--gold);">-- g</b></span>
+          <button type="button" id="btnLimpiarDosis" onclick="limpiarDosisRegistrada()" title="Borrar dosis registrada"
+            style="display:none; background:transparent; border:none; color:var(--danger); font-size:11px; cursor:pointer;">✖</button>
+          <span style="color:var(--border);">·</span>
+          <span>Nota: <b id="valScore" style="color:var(--success);">-- pts</b></span>
+        </div>
+      </article>
+
+      <!-- 4. Grano en Uso (Enlace directo a Bóveda) -->
+      <article class="atelier-kpi-card atelier-bean-card" onclick="abrirBovedaCafes()" role="button" tabindex="0"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirBovedaCafes();}"
+        title="Abrir Bóveda de Cafés y Recetas">
+        <div class="atelier-kpi-head">
+          <span>GRANO EN USO</span>
+          <span style="color:var(--accent); font-size:10px;">Bóveda ↗</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:3px; min-inline-size:0;">
+          <div id="atelierBeanName" class="atelier-bean-title">Cargando bóveda...</div>
+          <div id="atelierBeanMeta" style="font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Abre la bóveda para elegir grano</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11px; margin-top:2px;">
+            <span id="atelierBeanFresh" style="color:var(--success);">--</span>
+            <span style="color:var(--muted);">DF54: <b id="valGrindCard" style="color:var(--accent);">2,5</b></span>
+          </div>
+        </div>
+        <div class="atelier-stock-track" title="Stock restante en la bolsa">
+          <div id="atelierBeanStockBar" class="atelier-stock-fill"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- WORKSPACE ASIMÉTRICO: 65% CURVA + HISTORIAL | 35% CONTROL -->
+    <div class="atelier-workspace">
+      <!-- COLUMNA PRINCIPAL (IZQUIERDA) -->
+      <div class="atelier-main-col">
+        <div class="panel">
+          <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span>CURVA DE EXTRACCIÓN EN VIVO</span>
+            <div style="display:flex; align-items:center; gap:12px; font-size:11px; text-transform:none; letter-spacing:0;">
+              <span style="color:#38bdf8; font-weight:600;">● Presión</span>
+              <span style="color:#e67e22; font-weight:600;">● Temperatura</span>
+              <span style="color:#10b981; font-weight:600;">● Peso</span>
             </div>
           </div>
-        </div>
-      </div>
 
-      <canvas id="graphCanvas" style="display: block; margin-top: 12px;"></canvas>
+          <div id="cooldownBanner"
+            style="display: none; background: rgba(56, 189, 248, 0.14); border: 1px solid #38bdf8; color: #7dd3fc; padding: 8px 12px; border-radius: 8px; margin-bottom: 10px; font-size: 12px; font-weight: 700; text-align: center;">
+            ❄️ ENFRIANDO BLOQUE — PURGA AGUA HASTA META</div>
 
-      <!-- HUB INTELIGENTE BALANZA IKAPE (.190: GRANOS, AUTO-DOSIS, BÓVEDA Y FILTRADOS) -->
-      <div style="margin-top: 12px; background: #111; padding: 12px 14px; border-radius: 6px; border: 1px solid #333;">
-        <div
-          style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
-          <div style="flex: 1 1 230px;">
+          <!-- OLED Inline Mirror (Visible al pulsar OLED) -->
+          <div id="oledInlineBox"
+            style="display: none; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto 10px; background: #000; border: 1px solid #38bdf8; border-radius: 8px; padding: 8px; max-width: 310px;">
             <div
-              style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color:#94a3b8; font-size:11px; font-weight:bold;">
-              <span>HUB BALANZA IKAPE</span>
-              <span id="ikapeStatusDot" style="color:#555;">●</span>
-              <span id="valIkapeBat" style="display:none; color:#2ecc71; font-size:10px;">(🔋 --%)</span>
-              <span id="ikapeM2mBadge"
-                style="display:none; color:#38bdf8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); padding:1px 6px; border-radius:999px; font-size:10px;">🔗
-                M2M Oster</span>
-              <span id="valIkapeStable" style="display:none; color:#6ee7b7; font-size:10px;">● Estable</span>
+              style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 11px; color: #38bdf8; font-weight: bold;">
+              <span>OLED 2.42" EN VIVO</span>
+              <span style="cursor: pointer; color: #ef4444; padding: 0 4px;" onclick="cerrarOledModal()">✖</span>
             </div>
-            <div id="ikapeAutoDoseHint" style="font-size: 11px; color: #94a3b8; margin-top: 4px;">
-              Esperando conexión con ESP32 IKAPE (.190)...
+            <canvas id="oledMirrorCanvas" width="512" height="256"
+              style="width: 280px; max-width: 100%; height: auto; aspect-ratio: 2 / 1; background: #000; border: 1px solid #1e293b; border-radius: 4px; margin: 0; display: block; image-rendering: pixelated;"></canvas>
+            <button onclick="descargarCapturaOled()"
+              style="margin-top: 6px; width: 100%; background: #38bdf8; color: #000; border: none; border-radius: 6px; padding: 5px 8px; font-size: 11px; font-weight: bold; cursor: pointer;">📸
+              CAPTURAR PNG</button>
+          </div>
+
+          <canvas id="graphCanvas" style="display: block;"></canvas>
+        </div>
+
+        <!-- HISTORIAL CON SPARKLINES (ÚLTIMAS 10 EN CACHÉ LOCAL) -->
+        <div id="atelierHistoryPanel" class="panel">
+          <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span>HISTORIAL DE EXTRACCIONES (Últimas 10 · Caché Local)</span>
+            <button type="button" class="ikape-mini-btn" style="font-size:10px; padding:3px 9px; min-block-size:26px;"
+              onclick="limpiarCacheHistorial()" title="Vaciar historial guardado en este navegador">🗑️ Limpiar caché</button>
+          </div>
+          <div id="historyList" style="display: flex; flex-direction: column; gap: 8px; max-block-size: 320px; overflow-y: auto; padding-right: 2px;">
+            <div style="color: var(--muted); font-size: 12px;">Sin datos aún...</div>
+          </div>
+        </div>
+
+        <!-- HUB BALANZA IKAPE (.190: GRANOS Y AUTO-DOSIS) -->
+        <div class="panel" style="padding: 12px 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <div style="flex: 1 1 230px;">
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color:var(--muted); font-size:11px; font-weight:700;">
+                <span>HUB BALANZA IKAPE (.190)</span>
+                <span id="ikapeStatusDot" style="color:#555;">●</span>
+                <span id="valIkapeBat" style="display:none; color:var(--success); font-size:10px;">(🔋 --%)</span>
+                <span id="ikapeM2mBadge"
+                  style="display:none; color:#38bdf8; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); padding:1px 6px; border-radius:999px; font-size:10px;">🔗 M2M Oster</span>
+                <span id="valIkapeStable" style="display:none; color:#6ee7b7; font-size:10px;">● Estable</span>
+              </div>
+              <div id="ikapeAutoDoseHint" style="font-size: 11px; color: var(--muted); margin-top: 3px;">
+                Esperando conexión con ESP32 IKAPE (.190)...
+              </div>
             </div>
-            <div style="display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap;">
-              <button type="button" class="ikape-mini-btn" onclick="tararBalanzaGranos()">TARE 0.0g</button>
+
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div style="text-align:right; font-variant-numeric:tabular-nums;">
+                <div id="valGranos" style="font-family:ui-monospace,monospace; font-size: 20px; font-weight: 700; color: var(--gold);">0.0<span class="unit">g</span></div>
+                <div style="font-size: 10px; color: var(--steam);" id="valIkapeFlow">0.0 <span style="color:var(--muted);">g/s</span></div>
+              </div>
+              <button type="button" class="ikape-mini-btn" onclick="tararBalanzaGranos()">TARE</button>
               <button type="button" id="btnRegistrarDosis" class="ikape-mini-btn"
-                style="border-color:#f59e0b; color:#f59e0b;" onclick="registrarDosisGranos()">✔ REGISTRAR DOSIS</button>
+                style="border-color:var(--gold); color:var(--gold);" onclick="registrarDosisGranos()">✔ FIJAR DOSIS</button>
             </div>
           </div>
 
-          <div style="text-align: right; min-inline-size: 135px;">
-            <div id="valGranos" style="font-size: 28px; font-weight: bold; color: #f59e0b;">0.0<span
-                class="unit">g</span></div>
-            <div style="font-size: 11px; color: #38bdf8; font-weight: bold;" id="valIkapeFlow">0.0 <span
-                style="color:#888; font-weight:normal;">g/s</span></div>
-            <div style="font-size: 11px; color: #888; margin-top: 2px;">Dosis: <span id="valDosisShot"
-                style="color: #e0e0e0; font-weight: bold;">-- g</span>
-              <button type="button" id="btnLimpiarDosis" onclick="limpiarDosisRegistrada()"
-                title="Borrar dosis registrada"
-                style="display: none; background: transparent; border: none; color: #e74c3c; font-size: 11px; cursor: pointer; padding: 0 3px;">✖</button>
-            </div>
+          <div class="dose-progress-track" title="Progreso hacia la dosis objetivo del grano activo">
+            <div id="ikapeDoseBarFill" class="dose-progress-fill"></div>
           </div>
-        </div>
 
-        <div class="dose-progress-track" title="Progreso hacia la dosis objetivo del grano activo">
-          <div id="ikapeDoseBarFill" class="dose-progress-fill"></div>
-        </div>
-
-        <div id="ikapeActiveBeanBar"
-          style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:7px; font-size:11px; color:#cbd5e1;">
-          <span id="ikapeBeanSummary">🫘 Grano activo: <b style="color:#fbbf24;">Cargando bóveda...</b></span>
-          <span id="ikapeTargetRatioHint" style="color:#10b981; font-weight:bold;">Meta BBW: --</span>
-        </div>
-
-        <details style="margin-top:8px; font-size:11px; color:#94a3b8;">
-          <summary style="cursor:pointer; user-select:none;">⚡ Opciones Auto-Wake / Auto-Dosis</summary>
-          <div class="ikape-switch-row" style="margin-top:6px;">
-            <div class="ikape-switch-item">
-              <input id="swAutoWake" name="autoWake" type="checkbox" switch checked onchange="cambiarConfigIkape()">
-              <label for="swAutoWake">⚡ Auto-Wake Cafetera al pesar</label>
-            </div>
-            <div class="ikape-switch-item">
-              <input id="swAutoDose" name="autoDose" type="checkbox" switch checked onchange="cambiarConfigIkape()">
-              <label for="swAutoDose">🤖 Auto-Dosis manos libres</label>
-            </div>
+          <div id="ikapeActiveBeanBar"
+            style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:7px; font-size:11px; color:#cbd5e1;">
+            <span id="ikapeBeanSummary">🫘 Grano activo: <b style="color:var(--gold);">Cargando bóveda...</b></span>
+            <span id="ikapeTargetRatioHint" style="color:var(--success); font-weight:700;">Meta BBW: --</span>
           </div>
-        </details>
+
+          <details style="margin-top:8px; font-size:11px; color:var(--muted);">
+            <summary style="cursor:pointer; user-select:none;">⚡ Opciones Auto-Wake / Auto-Dosis</summary>
+            <div class="ikape-switch-row" style="margin-top:6px;">
+              <div class="ikape-switch-item">
+                <input id="swAutoWake" name="autoWake" type="checkbox" switch checked onchange="cambiarConfigIkape()">
+                <label for="swAutoWake">⚡ Auto-Wake Cafetera al pesar</label>
+              </div>
+              <div class="ikape-switch-item">
+                <input id="swAutoDose" name="autoDose" type="checkbox" switch checked onchange="cambiarConfigIkape()">
+                <label for="swAutoDose">🤖 Auto-Dosis manos libres</label>
+              </div>
+            </div>
+          </details>
+        </div>
       </div>
 
-      <!-- NUEVO: Monitores de Tanque, Calificación y Molienda DF54 -->
-      <div
-        style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; background: #111; padding: 10px; border-radius: 6px; border: 1px solid #333;">
-        <div style="text-align: center; width: 32%;">
-          <div style="color:#888; font-size:11px;">TANQUE AGUA</div>
-          <div id="valTank" style="color:#3498db; font-size:15px; font-weight:bold; margin-top:2px;">-- ml</div>
-          <button type="button" onclick="recargarTanqueWeb()"
-            style="margin-top:3px; background:#1e293b; border:1px solid #38bdf8; color:#7dd3fc; border-radius:4px; font-size:10px; padding:1px 6px; cursor:pointer;">💧
-            Llenar 1L</button>
-        </div>
-        <div style="width: 1px; background: #333; height: 30px;"></div>
-        <div style="text-align: center; width: 32%;">
-          <div style="color:#888; font-size:11px;">ÚLTIMO SHOT</div>
-          <div id="valScore" style="color:#2ecc71; font-size:15px; font-weight:bold; margin-top:2px;">-- pts</div>
-        </div>
-        <div style="width: 1px; background: #333; height: 30px;"></div>
-        <div style="text-align: center; width: 34%;">
-          <div style="color:#888; font-size:11px;">MOLIENDA DF54</div>
-          <div id="valGrindCard" style="color:#e67e22; font-size:14px; font-weight:bold; margin-top:2px;">2,5</div>
-        </div>
-      </div>
-    </div>
+      <!-- COLUMNA DERECHA: PANEL DE CONTROL -->
+      <div class="atelier-side-col">
+        <div class="panel">
+          <div class="panel-title">PANEL DE CONTROL</div>
 
-    <!-- PANEL DERECHO: OPERACIÓN ORDENADA -->
-    <div class="panel">
-      <div class="panel-title">OPERACIÓN</div>
-      <button class="btn" id="btnPower" onclick="togglePower()" style="margin-bottom:8px;">🔥 CALDERA</button>
-      <div class="dual-btn-grid">
-        <button class="btn" id="btnPump" onclick="togglePump()">💧 BOMBA</button>
-        <button class="btn" id="btnSteam" onclick="toggleSteam()">💨 VAPOR</button>
-      </div>
+          <button class="btn" id="btnPower" onclick="togglePower()">🔥 CALDERA</button>
+          <button class="btn btn-hero-pump" id="btnPump" onclick="togglePump()">▶ EXTRAER</button>
+          <button class="btn" id="btnSteam" onclick="toggleSteam()" style="margin-bottom: 12px;">💨 VAPOR</button>
 
-      <div class="ctrl-section-label">MODO DE EXTRACCIÓN</div>
-      <div class="dual-btn-grid" style="margin-bottom:10px;">
-        <button id="btnModo0" class="btn" style="font-size:11px; padding:10px 6px;" onclick="setModoExtrac(0)">FLOW
-          PROFILING</button>
-        <button id="btnModo1" class="btn" style="font-size:11px; padding:10px 6px;" onclick="setModoExtrac(1)">BREW BY
-          WEIGHT</button>
-      </div>
-
-      <!-- TARJETA CONTEXTUAL DEL MODO ACTIVO -->
-      <div id="pressureControlCard" class="pres-card">
-        <div class="pres-card-head">
-          <span id="presCardTitle">🎚️ FLOW PROFILING</span>
-          <span id="valDimmerBadge" style="color:#94a3b8; font-weight:normal;">0% · Tope 10.0b</span>
-        </div>
-        <div
-          style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11px; color:#94a3b8;">
-          <label for="quickPresSlider" id="quickPresLabel">Presión Principal (E2)</label>
-          <span id="valQuickPresBar" style="color:#38bdf8; font-weight:bold;">9.0 bar</span>
-        </div>
-        <div class="pres-slider-row">
-          <button type="button" class="ikape-mini-btn" style="padding:3px 8px;"
-            onclick="ajustarPresionDelta(-0.5)">-0.5</button>
-          <input type="range" id="quickPresSlider" name="quickPres" class="pres-slider" min="0" max="10" step="0.1"
-            value="9.0">
-          <button type="button" class="ikape-mini-btn" style="padding:3px 8px;"
-            onclick="ajustarPresionDelta(0.5)">+0.5</button>
-        </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px;">
-          <div id="quickPresSummary" style="font-size:10px; color:#94a3b8; line-height:1.35;">
-            E1: 3.5b (5.0s) → E2: 9.0b → E3: 6.0b (-10g)
+          <div class="pres-card" style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px;">
+            <span style="font-size:11px; color:var(--muted); font-weight:600;">Dosis → Meta</span>
+            <span id="atelierDoseTargetPill" style="font-family:ui-monospace,monospace; font-variant-numeric:tabular-nums; font-size:12px; font-weight:700; color:var(--gold);">-- g → -- g</span>
           </div>
-          <button type="button" id="btnQuickPresAuto" class="ikape-mini-btn" hidden
-            style="border-color:#f59e0b; color:#fde68a; padding:3px 7px; font-size:10px;"
-            onclick="volverPerfilAutomatico()">↺ Auto</button>
-        </div>
-        <button type="button" id="btnOpenModeConfig" class="btn"
-          style="margin:6px 0 0; padding:9px; font-size:12px; background:#1a2433; color:#7dd3fc; border-color:#38bdf8;"
-          onclick="abrirConfigModoActivo()">🎚️ Configurar Flow Profiling</button>
-      </div>
 
-      <div class="ctrl-section-label">ESTACIONES</div>
-      <div class="dual-btn-grid">
-        <button type="button" class="btn" style="background:#222; color:#ddd6fe; border-color:#8b5cf6; font-size:12px;"
-          onclick="abrirBovedaCafes()">🫘 Bóveda Cafés</button>
-        <button type="button" class="btn" style="background:#222; color:#7dd3fc; border-color:#0284c7; font-size:12px;"
-          onclick="abrirEstacionFiltrados()">🫖 Filtrados V60</button>
+          <div class="ctrl-section-label">MODO DE EXTRACCIÓN</div>
+          <div class="dual-btn-grid" style="margin-bottom:10px;">
+            <button id="btnModo0" class="btn" style="font-size:11px; padding:10px 6px;" onclick="setModoExtrac(0)">Flow Profiling</button>
+            <button id="btnModo1" class="btn" style="font-size:11px; padding:10px 6px;" onclick="setModoExtrac(1)">Brew By Weight</button>
+          </div>
+
+          <!-- TARJETA CONTEXTUAL DEL MODO ACTIVO -->
+          <div id="pressureControlCard" class="pres-card">
+            <div class="pres-card-head">
+              <span id="presCardTitle">🎚️ FLOW PROFILING</span>
+              <span id="valDimmerBadge" style="color:var(--muted); font-weight:normal;">0% · Tope 10.0b</span>
+            </div>
+            <div
+              style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11px; color:var(--muted);">
+              <label for="quickPresSlider" id="quickPresLabel">Presión Principal (E2)</label>
+              <span id="valQuickPresBar" style="color:var(--steam); font-weight:700; font-variant-numeric:tabular-nums;">9.0 bar</span>
+            </div>
+            <div class="pres-slider-row">
+              <button type="button" class="ikape-mini-btn" style="padding:3px 8px;"
+                onclick="ajustarPresionDelta(-0.5)">-0.5</button>
+              <input type="range" id="quickPresSlider" name="quickPres" class="pres-slider" min="0" max="10" step="0.1"
+                value="9.0">
+              <button type="button" class="ikape-mini-btn" style="padding:3px 8px;"
+                onclick="ajustarPresionDelta(0.5)">+0.5</button>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px;">
+              <div id="quickPresSummary" style="font-size:10px; color:var(--muted); line-height:1.35;">
+                E1: 3.5b (5.0s) → E2: 9.0b → E3: 6.0b (-10g)
+              </div>
+              <button type="button" id="btnQuickPresAuto" class="ikape-mini-btn" hidden
+                style="border-color:var(--gold); color:#fde68a; padding:3px 7px; font-size:10px;"
+                onclick="volverPerfilAutomatico()">↺ Auto</button>
+            </div>
+            <button type="button" id="btnOpenModeConfig" class="btn"
+              style="margin:8px 0 0; padding:9px; font-size:12px; background:#1c2128; color:#7dd3fc; border-color:rgba(56,189,248,0.45);"
+              onclick="abrirConfigModoActivo()">🎚️ Configurar Flow Profiling</button>
+          </div>
+
+          <div class="ctrl-section-label">ESTACIONES &amp; HERRAMIENTAS</div>
+          <div class="dual-btn-grid">
+            <button type="button" class="btn" style="font-size:12px; color:#fde68a; border-color:rgba(245,158,11,0.45);"
+              onclick="abrirBovedaCafes()">🫘 Bóveda Cafés</button>
+            <button type="button" class="btn" style="font-size:12px; color:#7dd3fc; border-color:rgba(56,189,248,0.45);"
+              onclick="abrirEstacionFiltrados()">🫖 Filtrados V60</button>
+          </div>
+          <button type="button" class="btn" style="margin-top:8px; margin-bottom:0; font-size:12px; padding:9px; color:#6ee7b7; border-color:rgba(16,185,129,0.45);"
+            onclick="abrirPantallaCalibracion()">🎯 Calibración de Bomba &amp; Transductor</button>
+        </div>
       </div>
     </div>
 
@@ -2629,18 +2976,6 @@
         </div>
         <textarea id="pidCsvSource" class="visually-hidden" readonly
           aria-label="Contenido CSV de ajustes PID"></textarea>
-      </div>
-    </div>
-
-    <!-- NUEVO PANEL: HISTORIAL -->
-    <div class="panel" style="grid-column: 1 / -1;">
-      <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <span>HISTORIAL DE EXTRACCIONES (Últimas 10 · Caché Local)</span>
-        <button type="button" class="ikape-mini-btn" style="font-size:10px; padding:3px 8px;"
-          onclick="limpiarCacheHistorial()" title="Vaciar historial guardado en este navegador">🗑️ Limpiar caché</button>
-      </div>
-      <div id="historyList" style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px;">
-        <div style="color: #888; font-size: 12px;">Sin datos aún...</div>
       </div>
     </div>
 
@@ -3541,17 +3876,33 @@
 
     function animarGrafico() {
       let now = performance.now();
-      // Calcula el % de avance en los 500ms (0.0 a 1.0)
       let progress = Math.min((now - lastDataTime) / 500.0, 1.0);
 
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = canvas.clientWidth * dpr;
-      canvas.height = canvas.clientHeight * dpr;
-      ctx.scale(dpr, dpr);
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
+      const w = canvas.clientWidth || 500;
+      const h = canvas.clientHeight || 240;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       ctx.clearRect(0, 0, w, h);
+
+      // Cuadrícula cálida sutil
+      ctx.save();
+      ctx.strokeStyle = 'rgba(243, 237, 230, 0.05)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      for (let g = 1; g <= 3; g++) {
+        const gy = (h * g) / 4;
+        ctx.moveTo(0, gy);
+        ctx.lineTo(w, gy);
+        const gx = (w * g) / 4;
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, h);
+      }
+      ctx.stroke();
+      ctx.restore();
 
       // 1. Suavizado Y (Lerp): Escala vertical sin saltos bruscos
       let targetMinT = Math.min(...tempHistory) - 5;
@@ -3564,43 +3915,61 @@
       let stepX = w / (tempHistory.length - 1);
       let offsetX = (1.0 - progress) * stepX;
 
-      // Trazar Temperatura
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Trazar Presión (azul cielo con relleno suave)
+      ctx.beginPath();
+      for (let i = 0; i < presHistory.length; i++) {
+        let x = (i * stepX) + offsetX;
+        let y = h - (presHistory[i] / 12) * h;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4; ctx.stroke();
+      if (presHistory.length > 1) {
+        const lastX = ((presHistory.length - 1) * stepX) + offsetX;
+        ctx.lineTo(lastX, h);
+        ctx.lineTo(offsetX, h);
+        ctx.closePath();
+        const pGrad = ctx.createLinearGradient(0, 0, 0, h);
+        pGrad.addColorStop(0, 'rgba(56, 189, 248, 0.18)');
+        pGrad.addColorStop(1, 'rgba(56, 189, 248, 0.01)');
+        ctx.fillStyle = pGrad;
+        ctx.fill();
+      }
+
+      // Trazar Temperatura (cobre cálido)
       ctx.beginPath();
       for (let i = 0; i < tempHistory.length; i++) {
         let x = (i * stepX) + offsetX;
         let y = h - ((tempHistory[i] - currentMinT) / rangeT) * h;
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = '#e67e22'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = '#e67e22'; ctx.lineWidth = 2.1; ctx.stroke();
 
-      // Trazar Presión
-      ctx.beginPath();
-      for (let i = 0; i < presHistory.length; i++) {
-        let x = (i * stepX) + offsetX;
-        let y = h - (presHistory[i] / 15) * h; // Escala 0-15 bar
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = '#3498db'; ctx.lineWidth = 2; ctx.stroke();
-
-      // Trazar Peso
+      // Trazar Peso (verde salvia)
       ctx.beginPath();
       for (let i = 0; i < weightHistory.length; i++) {
         let x = (i * stepX) + offsetX;
-        let y = h - (weightHistory[i] / 100) * h; // Escala 0-100 g
+        let y = h - (weightHistory[i] / 80) * h;
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.1; ctx.stroke();
+      ctx.restore();
 
       // Unidades en vivo suavizadas
-      ctx.font = "bold 12px Arial"; ctx.fillStyle = "#e67e22";
-      ctx.fillText(currentMaxT.toFixed(1) + "°C", 5, 14);
-      ctx.fillText(currentMinT.toFixed(1) + "°C", 5, h - 5);
-      ctx.fillStyle = "#3498db";
-      ctx.fillText("15 bar", w - 45, 14);
+      ctx.font = "600 10px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#e67e22";
+      ctx.fillText(currentMaxT.toFixed(1) + "°C", 8, 14);
+      ctx.fillText(currentMinT.toFixed(1) + "°C", 8, h - 6);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText("12 bar", w - 8, 14);
       ctx.fillStyle = "#10b981";
-      ctx.fillText("100 g", w - 45, h - 5);
+      ctx.fillText("80 g", w - 8, h - 6);
 
-      // Mantener el bucle infinito a 60hz
       requestAnimationFrame(animarGrafico);
     }
     // Inicia el motor de animación apenas carga la web
@@ -5133,10 +5502,26 @@
       };
     }
 
+    function buildShotSparklineSvg(log, diagStatus) {
+      const presArr = (log && Array.isArray(log.pres) && log.pres.length > 1) ? log.pres : [];
+      if (presArr.length < 2) return '';
+      const w = 110, h = 28, pad = 2;
+      const maxP = Math.max(10, ...presArr);
+      const pts = presArr.map((v, i) => {
+        const x = (i / (presArr.length - 1)) * w;
+        const y = h - pad - ((Math.max(0, v) / maxP) * (h - pad * 2));
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      const stroke = diagStatus === 'good' ? '#10b981' : (diagStatus === 'bad' ? '#ef4444' : (diagStatus === 'steam' ? '#38bdf8' : '#fbbf24'));
+      return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true" style="display:block; overflow:visible;">
+        <polyline fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+      </svg>`;
+    }
+
     function renderHistoryCards() {
       const container = document.getElementById('historyList');
       if (!globalHistory || globalHistory.length === 0) {
-        container.innerHTML = '<div style="color: #888; font-size: 12px;">Sin datos aún...</div>';
+        container.innerHTML = '<div style="color: var(--muted); font-size: 12px;">Sin datos aún...</div>';
         return;
       }
       container.innerHTML = '';
@@ -5146,7 +5531,7 @@
         card.className = 'history-card';
         card.addEventListener('click', () => verGraficoHistorial(originalIndex));
 
-        const tipo = log.isSteam ? 'VAPOR' : 'EXTRACCIÓN';
+        const tipo = log.isSteam ? 'VAPOR' : 'SHOT';
         const rawLocalDose = (typeof dosisPorShot !== 'undefined') ? parseFloat(dosisPorShot[originalIndex]) : NaN;
         const espDose = parseFloat(log.dose || 0);
         const dosisGuardada = (!log.isSteam && (rawLocalDose > 0 ? rawLocalDose : espDose) > 0)
@@ -5161,33 +5546,42 @@
         const fechaCorta = formatearFechaHoraShot(log.recordedAt || (meta && meta.recordedAt), true);
         const beanLabel = (!log.isSteam && ((meta && meta.bean) || log.bean)) ? String((meta && meta.bean) || log.bean) : '';
 
-        let lineaGranos = '';
-        if (!log.isSteam && dosisGuardada > 0) {
-          const ratioFinal = stats.maxW > 0 ? ` · <b style="color:#f59e0b;">1:${(stats.maxW / dosisGuardada).toFixed(2)}</b>` : '';
-          lineaGranos = `<div><span style="color:#fbbf24;">Dosis: ${dosisGuardada.toFixed(1)}g${ratioFinal}</span></div>`;
-        }
-        const yieldTxt = (!log.isSteam && stats.maxW > 0) ? ` · ${stats.maxW.toFixed(1)}g` : '';
+        const ratioTxt = (!log.isSteam && dosisGuardada > 0 && stats.maxW > 0)
+          ? `1:${(stats.maxW / dosisGuardada).toFixed(2)}`
+          : '';
+        const yieldTxt = (!log.isSteam && stats.maxW > 0) ? `${stats.maxW.toFixed(1)}g` : '';
         const verdictClass = diag.status === 'good' ? 'diag-good' : (diag.status === 'bad' ? 'diag-bad' : (diag.status === 'steam' ? 'diag-steam' : 'diag-adjust'));
 
-        card.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <b style="color:#e67e22">${tipo} #${originalIndex + 1}</b>
-            ${fechaCorta ? `<span style="color:#94a3b8; font-size:10px;">🕒 ${escapeHtmlSafe(fechaCorta)}</span>` : ''}
+        const infoDiv = document.createElement('div');
+        infoDiv.className = 'history-card-info';
+        const parts = [
+          `${log.duration}s`,
+          yieldTxt || null,
+          ratioTxt || null,
+          `${log.maxP}b`,
+          `${log.maxT}°C`,
+          brakeInfo ? brakeInfo.cardText : null
+        ].filter(Boolean);
+
+        infoDiv.innerHTML = `
+          <div class="history-card-top">
+            <b style="color:var(--accent);">#${originalIndex + 1} · ${tipo}</b>
+            ${fechaCorta ? `<span style="color:var(--muted); font-size:11px;">🕒 ${escapeHtmlSafe(fechaCorta)}</span>` : ''}
+            ${beanLabel ? `<span style="color:var(--gold); font-size:11px; font-weight:600;">🫘 ${escapeHtmlSafe(beanLabel)}</span>` : ''}
           </div>
-          ${beanLabel ? `<div style="color:#cbd5e1; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">🫘 ${escapeHtmlSafe(beanLabel)}</div>` : ''}
-          ${lineaGranos}
-          <div>Dur: ${log.duration}s${yieldTxt}</div>
-          <div>Max T: ${log.maxT}°C · Max P: ${log.maxP} bar</div>
+          <div class="history-card-sub">${parts.map(p => escapeHtmlSafe(p)).join(' · ')}</div>
         `;
-        if (brakeInfo) {
-          const brakeLine = document.createElement('div');
-          brakeLine.style.cssText = 'color:#f87171; font-size:11px;';
-          brakeLine.textContent = brakeInfo.cardText;
-          card.appendChild(brakeLine);
-        }
+
+        const sparkDiv = document.createElement('div');
+        sparkDiv.className = 'history-spark-wrap';
+        sparkDiv.innerHTML = buildShotSparklineSvg(log, diag.status);
+
         const verdictEl = document.createElement('div');
         verdictEl.className = `history-card-verdict ${verdictClass}`;
         verdictEl.textContent = diag.shortBadge;
+
+        card.appendChild(infoDiv);
+        card.appendChild(sparkDiv);
         card.appendChild(verdictEl);
         container.appendChild(card);
       });
@@ -6858,25 +7252,41 @@
         };
         const stageTag = stageLabels[pressureCfg.pStage] || '';
 
-        // Telemetría digital de presión (DimmerLink)
-        let presStr = currentPres.toFixed(1) + '<span class="unit">bar</span>';
-        if (d.bomba == 1 && d.vapor != 1) {
-          const badgeColor = d.freno == 1 ? '#e74c3c' : ((pressureCfg.pStage === 3 || pressureCfg.pStage === 6) ? '#f59e0b' : (pressureCfg.pStage === 1 ? '#38bdf8' : '#2ecc71'));
-          presStr = `<span style="color:${badgeColor}; font-size:13px; margin-right:8px;">${stageTag} → ${pressureCfg.pTarget.toFixed(1)}b (${pressureCfg.dimmer}%)</span>` + presStr;
+        // Telemetría digital de presión y medidores de arco (Warm Specialty Atelier)
+        const arcLen = 163.4;
+        const arcTempEl = document.getElementById('arcTempFill');
+        if (arcTempEl && d.actual !== undefined) {
+          const maxTSpan = d.vapor == 1 ? 155 : 110;
+          const pctT = Math.max(0.03, Math.min(1, (Number(d.actual) - 20) / (maxTSpan - 20)));
+          arcTempEl.setAttribute('stroke-dashoffset', (arcLen * (1 - pctT)).toFixed(1));
         }
-        document.getElementById('valPres').innerHTML = presStr;
+        const arcPresEl = document.getElementById('arcPresFill');
+        if (arcPresEl) {
+          const pctP = Math.max(0, Math.min(1, currentPres / 12.0));
+          arcPresEl.setAttribute('stroke-dashoffset', (arcLen * (1 - pctP)).toFixed(1));
+        }
+
+        document.getElementById('valPres').innerHTML = currentPres.toFixed(1) + '<span class="unit">bar</span>';
+        const presDimSub = document.getElementById('atelierPresDimmerSub');
+        if (presDimSub) {
+          if (d.bomba == 1 && d.vapor != 1) {
+            const subColor = d.freno == 1 ? '#ef4444' : ((pressureCfg.pStage === 3 || pressureCfg.pStage === 6) ? '#fbbf24' : '#38bdf8');
+            presDimSub.innerHTML = `<span style="color:${subColor}; font-weight:700;">${escapeHtmlSafe(stageTag || 'EN VIVO')} → ${pressureCfg.pTarget.toFixed(1)}b (${pressureCfg.dimmer}%)</span>`;
+          } else {
+            const ceilShow = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
+            presDimSub.textContent = `Bomba ${pressureCfg.dimmer}% · Tope ${ceilShow.toFixed(1)}b`;
+          }
+        }
 
         state.target = Math.round(d.objetivo);
         document.getElementById('valMeta').innerText = state.target;
+        const valTimeEl = document.getElementById('valTime');
         if (d.freno == 1) {
-          document.getElementById('valTime').innerHTML = `<span style="font-size:14px; color: #e74c3c;">FRENO → ${pressureCfg.pTarget.toFixed(1)}b</span><br>` + d.tiempo.toFixed(1) + '<span class="unit">s</span>';
-          document.getElementById('valTime').classList.add('freno-activo');
-        } else if (d.bomba == 1 && d.vapor != 1) {
-          document.getElementById('valTime').innerHTML = `<span style="font-size:13px; color: #38bdf8;">${stageTag || 'DIMMER'} · ${pressureCfg.dimmer}%</span><br>` + d.tiempo.toFixed(1) + '<span class="unit">s</span>';
-          document.getElementById('valTime').classList.remove('freno-activo');
+          valTimeEl.innerHTML = `🛑 ` + d.tiempo.toFixed(1) + '<span class="unit">s</span>';
+          valTimeEl.classList.add('freno-activo');
         } else {
-          document.getElementById('valTime').innerHTML = d.tiempo.toFixed(1) + '<span class="unit">s</span>';
-          document.getElementById('valTime').classList.remove('freno-activo');
+          valTimeEl.innerHTML = d.tiempo.toFixed(1) + '<span class="unit">s</span>';
+          valTimeEl.classList.remove('freno-activo');
         }
 
         // Actualizar tarjeta contextual de modo y barra de control en vivo
@@ -6964,8 +7374,15 @@
 
         // Actualizar meta dinámica Brew-by-Ratio en vivo
         const ratioHintEl = document.getElementById('ikapeTargetRatioHint');
+        const effW = Number(d.effWeight !== undefined ? d.effWeight : d.tWeight || 0);
+        const curDosePill = (ultimaDosisPesada >= 5.0) ? ultimaDosisPesada : Number(d.dose || 0);
+        const doseTargetPill = document.getElementById('atelierDoseTargetPill');
+        if (doseTargetPill) {
+          const dTxt = curDosePill >= 5.0 ? `${curDosePill.toFixed(1)}g` : '-- g';
+          const mTxt = (d.extMode == 1 && effW > 0) ? `${effW.toFixed(1)}g` : (d.extMode == 1 ? '-- g' : 'Flow');
+          doseTargetPill.textContent = `${dTxt} → ${mTxt}`;
+        }
         if (ratioHintEl) {
-          const effW = Number(d.effWeight !== undefined ? d.effWeight : d.tWeight || 0);
           if (d.extMode == 1 && d.useRatio == 1 && Number(d.dose || ultimaDosisPesada) >= 5.0) {
             ratioHintEl.innerText = `Meta BBW: ${effW.toFixed(1)}g (1:${Number(d.tRatio || 2.0).toFixed(1)})`;
             ratioHintEl.style.color = '#10b981';
@@ -7013,9 +7430,11 @@
         state.pwr = d.estado == 1; state.stm = d.vapor == 1; state.pmp = d.bomba == 1;
         document.getElementById('btnPower').className = 'btn ' + (state.pwr ? 'active-power' : '');
         document.getElementById('btnSteam').className = 'btn ' + (state.stm ? 'active-steam' : '');
-        document.getElementById('btnPump').className = 'btn ' + (state.pmp ? 'active-pump' : '');
-        document.getElementById('relayLed').style.background = (d.rele == 1) ? '#e74c3c' : '#333';
-        document.getElementById('relayLed').style.boxShadow = (d.rele == 1) ? '0 0 10px #e74c3c' : 'none';
+        const btnPumpEl = document.getElementById('btnPump');
+        btnPumpEl.className = 'btn btn-hero-pump' + (state.pmp ? ' active-pump' : '');
+        btnPumpEl.innerText = state.pmp ? '⏹ DETENER EXTRACCIÓN' : '▶ EXTRAER';
+        document.getElementById('relayLed').style.background = (d.rele == 1) ? '#ef4444' : '#3a2f28';
+        document.getElementById('relayLed').style.boxShadow = (d.rele == 1) ? '0 0 10px #ef4444' : 'none';
 
         const nowMs = performance.now();
         const chartModalEl = document.getElementById('chartModal');
@@ -7289,17 +7708,21 @@
           actualizarResumenGranoActivoDashboard();
         }
 
-        // Botones de Modo Visuales
+        // Botones de Modo Visuales (Atelier)
         if (isBbwMode) {
           document.getElementById('btnModo1').style.background = 'var(--accent)';
-          document.getElementById('btnModo1').style.color = '#000';
-          document.getElementById('btnModo0').style.background = '#222';
-          document.getElementById('btnModo0').style.color = '#aaa';
+          document.getElementById('btnModo1').style.color = '#13100e';
+          document.getElementById('btnModo1').style.borderColor = 'var(--accent)';
+          document.getElementById('btnModo0').style.background = '#241d18';
+          document.getElementById('btnModo0').style.color = 'var(--muted)';
+          document.getElementById('btnModo0').style.borderColor = '#3b3028';
         } else {
           document.getElementById('btnModo0').style.background = 'var(--accent)';
-          document.getElementById('btnModo0').style.color = '#000';
-          document.getElementById('btnModo1').style.background = '#222';
-          document.getElementById('btnModo1').style.color = '#aaa';
+          document.getElementById('btnModo0').style.color = '#13100e';
+          document.getElementById('btnModo0').style.borderColor = 'var(--accent)';
+          document.getElementById('btnModo1').style.background = '#241d18';
+          document.getElementById('btnModo1').style.color = 'var(--muted)';
+          document.getElementById('btnModo1').style.borderColor = '#3b3028';
         }
 
         // --- ACTUALIZAR PANEL DE TANQUE, NOTA Y MOLIENDA DF54 ---
@@ -7474,6 +7897,10 @@
       const sumEl = document.getElementById('ikapeBeanSummary');
       const headerPill = document.getElementById('headerActiveBeanPill');
       const grindTitleEl = document.getElementById('valGrindCard')?.previousElementSibling;
+      const beanTitleEl = document.getElementById('atelierBeanName');
+      const beanMetaEl = document.getElementById('atelierBeanMeta');
+      const beanFreshEl = document.getElementById('atelierBeanFresh');
+      const beanStockBar = document.getElementById('atelierBeanStockBar');
 
       const activeBean = vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId));
       const fallbackBeanName = String(
@@ -7486,19 +7913,46 @@
       let displayName = '';
       let displayRem = null;
       let freshTxt = '';
+      let freshLabelPlain = '--';
+      let roasterTxt = '';
+      let initGrams = 0;
+      let estShots = null;
 
       if (activeBean) {
         displayName = String(activeBean.name || '').trim();
+        roasterTxt = String(activeBean.roaster || '').trim();
+        initGrams = Number(activeBean.initGrams || 0);
         displayRem = (beanRemFromStatus !== undefined && !Number.isNaN(Number(beanRemFromStatus)))
           ? Number(beanRemFromStatus)
           : Number(activeBean.remGrams || 0);
+        const recDose = Number(activeBean.dose || 18);
+        if (displayRem >= 0 && recDose > 0) estShots = Math.max(0, Math.floor(displayRem / recDose));
         const fresh = calcularFrescuraPostTueste(activeBean.roastDate);
-        if (fresh.days !== null) freshTxt = ` · <span class="fresh-badge ${fresh.cls}">${fresh.label}</span>`;
+        if (fresh.days !== null) {
+          freshTxt = ` · <span class="fresh-badge ${fresh.cls}">${fresh.label}</span>`;
+          freshLabelPlain = fresh.label;
+        }
       } else if (fallbackBeanName) {
         displayName = fallbackBeanName;
         if (beanRemFromStatus !== undefined && !Number.isNaN(Number(beanRemFromStatus))) {
           displayRem = Number(beanRemFromStatus);
         }
+      }
+
+      if (beanTitleEl) beanTitleEl.textContent = displayName || 'Sin grano activo';
+      if (beanMetaEl) {
+        const metaParts = [];
+        if (roasterTxt) metaParts.push(roasterTxt);
+        if (displayRem !== null) metaParts.push(`${displayRem.toFixed(0)}g disp.`);
+        if (estShots !== null) metaParts.push(`~${estShots} shots`);
+        beanMetaEl.textContent = metaParts.join(' · ') || 'Pulsa para elegir en Bóveda';
+      }
+      if (beanFreshEl) beanFreshEl.textContent = freshLabelPlain;
+      if (beanStockBar) {
+        const pct = (initGrams > 0 && displayRem !== null)
+          ? Math.max(0, Math.min(100, (displayRem / initGrams) * 100))
+          : (displayName ? 45 : 0);
+        beanStockBar.style.inlineSize = `${pct.toFixed(1)}%`;
       }
 
       if (headerPill) {
