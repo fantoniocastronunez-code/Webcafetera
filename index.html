@@ -1023,6 +1023,53 @@
       background: #211d15;
     }
 
+    .bean-card.is-depleted {
+      background: #151517;
+      border-color: #2b2f38;
+      opacity: 0.92;
+    }
+
+    .past-beans-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px dashed #334155;
+    }
+
+    .past-beans-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: bold;
+      color: #cbd5e1;
+      letter-spacing: 0.5px;
+    }
+
+    .past-beans-count {
+      font-size: 11px;
+      color: #94a3b8;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .cups-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(230, 126, 34, 0.14);
+      border: 1px solid rgba(230, 126, 34, 0.45);
+      color: #fdba74;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
     .fresh-badge {
       display: inline-block;
       padding: 2px 7px;
@@ -2517,6 +2564,14 @@
         role="status" aria-live="polite"></div>
 
       <div id="beansVaultList" class="bean-vault-grid"></div>
+
+      <section id="pastBeansSection" class="past-beans-section" aria-labelledby="pastBeansTitle" hidden>
+        <div class="past-beans-header">
+          <span id="pastBeansTitle">🏺 CAFÉS PASADOS (AGOTADOS)</span>
+          <span id="pastBeansCount" class="past-beans-count">0</span>
+        </div>
+        <div id="pastBeansList" class="bean-vault-grid"></div>
+      </section>
 
       <form id="beanVaultForm" aria-labelledby="beanFormLegend"
         style="background:#191919; border:1px solid #333; border-radius:8px; padding:12px;">
@@ -6648,6 +6703,20 @@
 
     let vaultBeansCache = JSON.parse(localStorage.getItem('ikape_beans_vault_cache') || '[]');
     let vaultActiveBeanId = parseInt(localStorage.getItem('ikape_active_bean_id') || '0', 10) || 0;
+    let pastBeansArchive = JSON.parse(localStorage.getItem('ikape_past_beans_archive') || '[]');
+    if (!Array.isArray(pastBeansArchive)) pastBeansArchive = [];
+
+    function obtenerInfoTazasCafe(b) {
+      const initG = Math.max(1, Number(b?.initGrams || 250));
+      const remG = Math.max(0, Number(b?.remGrams || 0));
+      const doseG = Math.max(7, Number(b?.doseGrams || 18.5));
+      if (b && b.cups !== undefined && b.cups !== null && !Number.isNaN(Number(b.cups))) {
+        const c = Math.max(0, Math.round(Number(b.cups)));
+        return { cups: c, isApprox: false, label: `${c} ${c === 1 ? 'taza' : 'tazas'}` };
+      }
+      const est = Math.max(0, Math.round(Math.max(0, initG - remG) / doseG));
+      return { cups: est, isApprox: true, label: est > 0 ? `~${est} ${est === 1 ? 'taza' : 'tazas'}` : '0 tazas' };
+    }
 
     function escapeHtmlSafe(str) {
       return String(str ?? '')
@@ -6861,65 +6930,181 @@
 
     function renderizarTarjetasBoveda() {
       const listEl = document.getElementById('beansVaultList');
+      const pastSecEl = document.getElementById('pastBeansSection');
+      const pastListEl = document.getElementById('pastBeansList');
+      const pastCountEl = document.getElementById('pastBeansCount');
       if (!listEl) return;
-      if (!vaultBeansCache || vaultBeansCache.length === 0) {
-        listEl.innerHTML = '<div style="color:#94a3b8; font-size:12px;">Conéctate a la ESP32 IKAPE (.190) o agrega tu primera bolsa abajo.</div>';
-        return;
-      }
+
+      const allBeans = Array.isArray(vaultBeansCache) ? vaultBeansCache : [];
+      const activeBeans = allBeans.filter(b => Number(b.remGrams || 0) > 0.05);
+      const depletedBeans = allBeans.filter(b => Number(b.remGrams || 0) <= 0.05);
 
       listEl.innerHTML = '';
-      vaultBeansCache.forEach((b) => {
-        const isAct = Number(b.id) === Number(vaultActiveBeanId);
-        const initG = Math.max(1, Number(b.initGrams || 250));
-        const remG = Math.max(0, Number(b.remGrams || 0));
-        const doseG = Math.max(7, Number(b.doseGrams || 18.5));
-        const pct = Math.min(100, Math.round((remG / initG) * 100));
-        const shotsLeft = Math.floor(remG / doseG);
-        const fresh = calcularFrescuraPostTueste(b.roastDate);
-        const outW = (doseG * Number(b.targetRatio || 2.0)).toFixed(1);
+      if (allBeans.length === 0) {
+        listEl.innerHTML = '<div style="color:#94a3b8; font-size:12px;">Conéctate a la ESP32 IKAPE (.190) o agrega tu primera bolsa abajo.</div>';
+      } else if (activeBeans.length === 0) {
+        listEl.innerHTML = '<div style="color:#94a3b8; font-size:12px;">No hay bolsas con stock disponible. Agrega una nueva bolsa abajo o repón una de Cafés Pasados.</div>';
+      } else {
+        activeBeans.forEach((b) => {
+          const isAct = Number(b.id) === Number(vaultActiveBeanId);
+          const initG = Math.max(1, Number(b.initGrams || 250));
+          const remG = Math.max(0, Number(b.remGrams || 0));
+          const doseG = Math.max(7, Number(b.doseGrams || 18.5));
+          const pct = Math.min(100, Math.round((remG / initG) * 100));
+          const shotsLeft = Math.floor(remG / doseG);
+          const fresh = calcularFrescuraPostTueste(b.roastDate);
+          const outW = (doseG * Number(b.targetRatio || 2.0)).toFixed(1);
+          const cupsInfo = obtenerInfoTazasCafe(b);
 
-        const card = document.createElement('div');
-        card.className = 'bean-card' + (isAct ? ' is-active' : '');
-        card.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+          const card = document.createElement('div');
+          card.className = 'bean-card' + (isAct ? ' is-active' : '');
+          card.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+              <div>
+                <div style="font-weight:bold; font-size:14px; color:${isAct ? '#fbbf24' : '#f8fafc'};">
+                  ${isAct ? '★ ' : ''}${escapeHtmlSafe(b.name)}
+                </div>
+                <div style="font-size:11px; color:#94a3b8;">
+                  ${escapeHtmlSafe(b.roaster || 'Tostador local')} · ${escapeHtmlSafe(b.process || 'Lavado')}
+                </div>
+              </div>
+              <span class="fresh-badge ${fresh.cls}">${escapeHtmlSafe(fresh.label)}</span>
+            </div>
+
             <div>
-              <div style="font-weight:bold; font-size:14px; color:${isAct ? '#fbbf24' : '#f8fafc'};">
-                ${isAct ? '★ ' : ''}${escapeHtmlSafe(b.name)}
+              <div style="display:flex; justify-content:space-between; font-size:11px; color:#cbd5e1;">
+                <span>Stock: <b>${remG.toFixed(1)}g</b> / ${initG.toFixed(0)}g</span>
+                <span style="color:${shotsLeft <= 2 ? '#f87171' : '#94a3b8'};">~${shotsLeft} shots · ☕ ${escapeHtmlSafe(cupsInfo.label)}</span>
               </div>
-              <div style="font-size:11px; color:#94a3b8;">
-                ${escapeHtmlSafe(b.roaster || 'Tostador local')} · ${escapeHtmlSafe(b.process || 'Lavado')}
+              <div class="dose-progress-track" style="margin-top:4px;">
+                <div class="dose-progress-fill" style="inline-size:${pct}%; background:${pct < 20 ? '#ef4444' : '#10b981'};"></div>
               </div>
             </div>
-            <span class="fresh-badge ${fresh.cls}">${escapeHtmlSafe(fresh.label)}</span>
-          </div>
 
-          <div>
-            <div style="display:flex; justify-content:space-between; font-size:11px; color:#cbd5e1;">
-              <span>Stock: <b>${remG.toFixed(1)}g</b> / ${initG.toFixed(0)}g</span>
-              <span style="color:${shotsLeft <= 2 ? '#f87171' : '#94a3b8'};">~${shotsLeft} shots</span>
+            <div style="font-size:11px; color:#e2e8f0; background:#121212; border:1px solid #2b2b2b; border-radius:5px; padding:6px 8px;">
+              Dosis <b>${doseG.toFixed(1)}g</b> → <b>${outW}g</b> (1:${Number(b.targetRatio || 2).toFixed(1)})<br>
+              Bloque <b>${Math.round(b.targetTemp || 93)}°C</b> · DF54 <b>${fmtComma(b.grindDf54 || 2.0)}</b> · Pre ${b.preSec || 3}s / Pausa ${b.pauseSec || 3}s
             </div>
-            <div class="dose-progress-track" style="margin-top:4px;">
-              <div class="dose-progress-fill" style="inline-size:${pct}%; background:${pct < 20 ? '#ef4444' : '#10b981'};"></div>
+
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto;">
+              <button type="button" class="ikape-mini-btn" style="flex:1 1 130px; border-color:#10b981; color:#6ee7b7;" data-act="select">⚡ ${isAct ? 'RE-APLICAR A OSTER' : 'ACTIVAR Y ENVIAR'}</button>
+              <button type="button" class="ikape-mini-btn" data-act="edit" aria-label="Editar ${escapeHtmlSafe(b.name)}">✏️</button>
+              <button type="button" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" data-act="del" aria-label="Eliminar ${escapeHtmlSafe(b.name)}">🗑️</button>
             </div>
-          </div>
+          `;
 
-          <div style="font-size:11px; color:#e2e8f0; background:#121212; border:1px solid #2b2b2b; border-radius:5px; padding:6px 8px;">
-            Dosis <b>${doseG.toFixed(1)}g</b> → <b>${outW}g</b> (1:${Number(b.targetRatio || 2).toFixed(1)})<br>
-            Bloque <b>${Math.round(b.targetTemp || 93)}°C</b> · DF54 <b>${fmtComma(b.grindDf54 || 2.0)}</b> · Pre ${b.preSec || 3}s / Pausa ${b.pauseSec || 3}s
-          </div>
+          card.querySelector('[data-act="select"]').addEventListener('click', () => activarBolsaEnSistema(b.id, b.name));
+          card.querySelector('[data-act="edit"]').addEventListener('click', () => cargarBolsaEnFormulario(b));
+          card.querySelector('[data-act="del"]').addEventListener('click', () => eliminarBolsaDeIkape(b.id, b.name));
+          listEl.appendChild(card);
+        });
+      }
 
-          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto;">
-            <button type="button" class="ikape-mini-btn" style="flex:1 1 130px; border-color:#10b981; color:#6ee7b7;" data-act="select">⚡ ${isAct ? 'RE-APLICAR A OSTER' : 'ACTIVAR Y ENVIAR'}</button>
-            <button type="button" class="ikape-mini-btn" data-act="edit" aria-label="Editar ${escapeHtmlSafe(b.name)}">✏️</button>
-            <button type="button" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" data-act="del" aria-label="Eliminar ${escapeHtmlSafe(b.name)}">🗑️</button>
-          </div>
-        `;
+      if (pastSecEl && pastListEl) {
+        const combinedPast = [
+          ...depletedBeans.map(b => ({ ...b, _archived: false })),
+          ...pastBeansArchive.map((b, idx) => ({ ...b, _archived: true, _archIdx: idx }))
+        ];
+        pastSecEl.hidden = combinedPast.length === 0;
+        if (pastCountEl) pastCountEl.textContent = String(combinedPast.length);
+        pastListEl.innerHTML = '';
 
-        card.querySelector('[data-act="select"]').addEventListener('click', () => activarBolsaEnSistema(b.id, b.name));
-        card.querySelector('[data-act="edit"]').addEventListener('click', () => cargarBolsaEnFormulario(b));
-        card.querySelector('[data-act="del"]').addEventListener('click', () => eliminarBolsaDeIkape(b.id, b.name));
-        listEl.appendChild(card);
-      });
+        combinedPast.forEach((b) => {
+          const initG = Math.max(1, Number(b.initGrams || 250));
+          const doseG = Math.max(7, Number(b.doseGrams || 18.5));
+          const outW = (doseG * Number(b.targetRatio || 2.0)).toFixed(1);
+          const cupsInfo = obtenerInfoTazasCafe(b);
+          const roastTxt = b.roastDate ? ` · Tueste ${escapeHtmlSafe(b.roastDate)}` : '';
+          const finishedTxt = b.finishedAt ? ` · Fin ${escapeHtmlSafe(b.finishedAt)}` : '';
+
+          const card = document.createElement('div');
+          card.className = 'bean-card is-depleted';
+          card.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+              <div>
+                <div style="font-weight:bold; font-size:14px; color:#e2e8f0;">
+                  ${escapeHtmlSafe(b.name)}
+                </div>
+                <div style="font-size:11px; color:#94a3b8;">
+                  ${escapeHtmlSafe(b.roaster || 'Tostador local')} · ${escapeHtmlSafe(b.process || 'Lavado')}${roastTxt}
+                </div>
+              </div>
+              <span class="fresh-badge" style="color:#fca5a5; border-color:rgba(239,68,68,0.45); background:rgba(239,68,68,0.12);">${b._archived ? 'ARCHIVADO' : 'AGOTADO'}</span>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="cups-pill">☕ ${escapeHtmlSafe(cupsInfo.label)} realizadas</span>
+              <span style="font-size:11px; color:#94a3b8;">Bolsa ${initG.toFixed(0)}g${finishedTxt}</span>
+            </div>
+
+            <div style="font-size:11px; color:#cbd5e1; background:#121212; border:1px solid #262930; border-radius:5px; padding:6px 8px;">
+              Última receta: <b>${doseG.toFixed(1)}g</b> → <b>${outW}g</b> (1:${Number(b.targetRatio || 2).toFixed(1)})<br>
+              Bloque <b>${Math.round(b.targetTemp || 93)}°C</b> · DF54 <b>${fmtComma(b.grindDf54 || 2.0)}</b> · Pre ${b.preSec || 3}s / Pausa ${b.pauseSec || 3}s
+            </div>
+
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto;">
+              ${b._archived
+                ? `<button type="button" class="ikape-mini-btn" style="flex:1 1 120px; border-color:#38bdf8; color:#7dd3fc;" data-act="repeat">🔄 Repetir bolsa</button>
+                   <button type="button" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" data-act="del-arch" aria-label="Eliminar del historial ${escapeHtmlSafe(b.name)}">🗑️</button>`
+                : `<button type="button" class="ikape-mini-btn" style="flex:1 1 110px; border-color:#38bdf8; color:#7dd3fc;" data-act="edit">🔄 Reponer / Editar</button>
+                   <button type="button" class="ikape-mini-btn" style="border-color:#f59e0b; color:#fde68a;" data-act="archive" title="Guardar en historial y liberar slot en ESP32">📦 Archivar</button>
+                   <button type="button" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" data-act="del" aria-label="Eliminar ${escapeHtmlSafe(b.name)}">🗑️</button>`
+              }
+            </div>
+          `;
+
+          if (b._archived) {
+            card.querySelector('[data-act="repeat"]').addEventListener('click', () => {
+              cargarBolsaEnFormulario({ ...b, id: -1, remGrams: b.initGrams || 250 });
+              document.getElementById('beanFormLegend').innerText = `🔄 REPETIR BOLSA: ${b.name}`;
+            });
+            card.querySelector('[data-act="del-arch"]').addEventListener('click', () => {
+              if (!confirm(`¿Eliminar «${b.name}» del historial de cafés pasados?`)) return;
+              pastBeansArchive.splice(b._archIdx, 1);
+              localStorage.setItem('ikape_past_beans_archive', JSON.stringify(pastBeansArchive));
+              renderizarTarjetasBoveda();
+              mostrarToastIkape('Registro eliminado de cafés pasados', '#94a3b8');
+            });
+          } else {
+            card.querySelector('[data-act="edit"]').addEventListener('click', () => cargarBolsaEnFormulario(b));
+            card.querySelector('[data-act="archive"]').addEventListener('click', () => archivarCafeAgotado(b));
+            card.querySelector('[data-act="del"]').addEventListener('click', () => eliminarBolsaDeIkape(b.id, b.name));
+          }
+          pastListEl.appendChild(card);
+        });
+      }
+    }
+
+    function archivarCafeAgotado(b) {
+      const cupsInfo = obtenerInfoTazasCafe(b);
+      if (!confirm(`¿Archivar «${b.name}» (${cupsInfo.label}) en Cafés Pasados y liberar su espacio en la ESP32 IKAPE?`)) return;
+      fetch(`http://192.168.1.190/deleteBean?id=${b.id}`)
+        .then(r => {
+          if (!r.ok) throw new Error('keep_one');
+          const d = new Date();
+          const finishedAt = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          pastBeansArchive.unshift({
+            name: b.name,
+            roaster: b.roaster || '',
+            roastDate: b.roastDate || '',
+            process: b.process || 'Lavado',
+            initGrams: Number(b.initGrams || 250),
+            remGrams: 0,
+            doseGrams: Number(b.doseGrams || 18.5),
+            targetRatio: Number(b.targetRatio || 2.0),
+            targetTemp: Number(b.targetTemp || 93),
+            grindDf54: Number(b.grindDf54 || 2.0),
+            preSec: Number(b.preSec || 3),
+            pauseSec: Number(b.pauseSec || 3),
+            expSec: Number(b.expSec || 30),
+            cups: cupsInfo.cups,
+            finishedAt
+          });
+          localStorage.setItem('ikape_past_beans_archive', JSON.stringify(pastBeansArchive));
+          return cargarBovedaDesdeIkape(false);
+        })
+        .then(() => mostrarToastIkape(`«${b.name}» archivado en Cafés Pasados ✔`, '#10b981'))
+        .catch(() => mostrarToastIkape('Debe quedar al menos 1 bolsa en la ESP32 (crea una nueva antes de archivar)', '#e67e22'));
     }
 
     function activarBolsaEnSistema(id, nombre) {
