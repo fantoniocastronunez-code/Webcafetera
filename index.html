@@ -3462,11 +3462,11 @@
             </div>
             <div class="vault-field">
               <label for="bfInitG">Bolsa Inicial (g)</label>
-              <input type="number" id="bfInitG" name="initGrams" step="1" min="10" max="5000" value="250" oninput="actualizarHintValorBolsa()" required>
+              <input type="number" id="bfInitG" name="initGrams" step="any" min="10" max="5000" value="250" oninput="actualizarHintValorBolsa()" required>
             </div>
             <div class="vault-field">
               <label for="bfRemG">Stock Restante (g)</label>
-              <input type="number" id="bfRemG" name="remGrams" step="0.1" min="0" max="5000" value="250" required>
+              <input type="number" id="bfRemG" name="remGrams" step="any" min="0" max="5000" value="250" required>
             </div>
             <div class="vault-field">
               <label for="bfOrigin">Origen / Región / Finca</label>
@@ -3493,11 +3493,11 @@
             </div>
             <div class="vault-field">
               <label for="bfScaScore">Puntaje SCA (pts)</label>
-              <input type="number" id="bfScaScore" name="scaScore" step="0.25" min="70" max="100" placeholder="Ej: 87.5">
+              <input type="number" id="bfScaScore" name="scaScore" step="any" min="0" max="100" placeholder="Ej: 87.5">
             </div>
             <div class="vault-field">
               <label for="bfBagPrice">Valor Bolsa ($)</label>
-              <input type="number" id="bfBagPrice" name="bagPrice" step="0.01" min="0" placeholder="Ej: 18900 o 24.50" oninput="actualizarHintValorBolsa()">
+              <input type="number" id="bfBagPrice" name="bagPrice" step="any" min="0" placeholder="Ej: 18900 o 24.50" oninput="actualizarHintValorBolsa()">
               <div id="bfPricePerGramHint" style="font-size:10px; color:var(--text-muted); margin-top:2px;">Valor/g: -- · Costo taza: --</div>
             </div>
             <div class="vault-field" style="grid-column: 1 / -1;">
@@ -3515,19 +3515,19 @@
           <div id="bfEspressoSection" class="vault-form-grid">
             <div class="vault-field">
               <label for="bfDose">Dosis Receta (g)</label>
-              <input type="number" id="bfDose" name="doseGrams" step="0.1" min="7" max="30" value="19.0" required>
+              <input type="number" id="bfDose" name="doseGrams" step="any" min="7" max="30" value="19.0" required>
             </div>
             <div class="vault-field">
               <label for="bfRatio">Ratio Meta (1:X)</label>
-              <input type="number" id="bfRatio" name="targetRatio" step="0.1" min="1.0" max="4.0" value="2.0" required>
+              <input type="number" id="bfRatio" name="targetRatio" step="any" min="1.0" max="4.0" value="2.0" required>
             </div>
             <div class="vault-field">
               <label for="bfTemp">Temp. Bloque (°C)</label>
-              <input type="number" id="bfTemp" name="targetTemp" step="1" min="80" max="105" value="93" required>
+              <input type="number" id="bfTemp" name="targetTemp" step="any" min="80" max="105" value="93" required>
             </div>
             <div class="vault-field">
               <label for="bfGrind">Molienda DF54 (0–9)</label>
-              <input type="number" id="bfGrind" name="grindDf54" step="0.1" min="0" max="9.0" value="2.0" required>
+              <input type="number" id="bfGrind" name="grindDf54" step="any" min="0" max="9.0" value="2.0" required>
             </div>
             <div class="vault-field">
               <label for="bfPre">Pre-infusión (s)</label>
@@ -3543,11 +3543,13 @@
             </div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
-            <button type="submit" class="btn-save" style="margin-top:0; flex:1 1 200px;">💾 GUARDAR BOLSA EN ESP32
+            <button type="submit" id="btnSaveBeanVault" class="btn-save" style="margin-top:0; flex:1 1 200px;">💾 GUARDAR BOLSA EN ESP32
               IKAPE</button>
-            <button type="button" class="ikape-mini-btn" onclick="limpiarFormularioBolsa()">↺ Limpiar / Nueva
+            <button type="button" class="ikape-mini-btn" onclick="limpiarFormularioBolsa(false)">↺ Limpiar / Nueva
               bolsa</button>
           </div>
+          <div id="beanFormStatusBanner" role="status" aria-live="polite"
+            style="display:none; font-size:12px; border-radius:6px; padding:8px 10px;"></div>
         </fieldset>
       </form>
 
@@ -8175,7 +8177,7 @@
         variety: String(r.variety || '').trim(),
         altitude: String(r.altitude || '').trim(),
         roastLevel: String(r.roastLevel || '').trim(),
-        scaScore: (scaNum !== null && Number.isFinite(scaNum) && scaNum >= 50 && scaNum <= 100) ? Number(scaNum.toFixed(2)) : null,
+        scaScore: (scaNum !== null && Number.isFinite(scaNum) && scaNum > 0 && scaNum <= 100) ? Number(scaNum.toFixed(2)) : null,
         bagPrice: (priceNum !== null && Number.isFinite(priceNum) && priceNum > 0) ? Number(priceNum.toFixed(2)) : null,
         notes: String(r.notes || '').trim()
       };
@@ -8990,15 +8992,23 @@
     function cargarBolsaEnFormulario(b) {
       const tipoInfo = parsearProcesoYTipoGrano(b);
       const extInfo = obtenerMetaExtendidaGrano(b, b.doseGrams || 19.0, b.initGrams || 250);
-      document.getElementById('bfId').value = b.id;
+      document.getElementById('bfId').value = (b.id !== undefined && b.id !== null) ? b.id : -1;
       document.getElementById('bfName').value = b.name || '';
       document.getElementById('bfRoaster').value = b.roaster || '';
       const btEl = document.getElementById('bfBrewType');
       if (btEl) btEl.value = tipoInfo.brewType;
-      document.getElementById('bfProcess').value = tipoInfo.process || 'Lavado';
+      const procSel = document.getElementById('bfProcess');
+      if (procSel) {
+        const procVal = tipoInfo.process || 'Lavado';
+        if ([...procSel.options].some((o) => o.value === procVal)) {
+          procSel.value = procVal;
+        } else {
+          procSel.value = 'Lavado';
+        }
+      }
       document.getElementById('bfRoastDate').value = b.roastDate || '';
-      document.getElementById('bfInitG').value = b.initGrams || 250;
-      document.getElementById('bfRemG').value = b.remGrams ?? 250;
+      document.getElementById('bfInitG').value = Math.max(10, Number(b.initGrams || 250));
+      document.getElementById('bfRemG').value = Math.max(0, Number(b.remGrams ?? 250));
       if (document.getElementById('bfOrigin')) document.getElementById('bfOrigin').value = extInfo.origin || '';
       if (document.getElementById('bfVariety')) document.getElementById('bfVariety').value = extInfo.variety || '';
       if (document.getElementById('bfAltitude')) document.getElementById('bfAltitude').value = extInfo.altitude || '';
@@ -9006,26 +9016,32 @@
       if (document.getElementById('bfScaScore')) document.getElementById('bfScaScore').value = extInfo.scaScore !== null ? extInfo.scaScore : '';
       if (document.getElementById('bfBagPrice')) document.getElementById('bfBagPrice').value = extInfo.bagPrice !== null ? extInfo.bagPrice : '';
       if (document.getElementById('bfNotes')) document.getElementById('bfNotes').value = extInfo.notes || '';
-      document.getElementById('bfDose').value = b.doseGrams || 19.0;
-      document.getElementById('bfRatio').value = b.targetRatio || 2.0;
-      document.getElementById('bfTemp').value = Math.round(b.targetTemp || 93);
-      document.getElementById('bfGrind').value = b.grindDf54 ?? 2.0;
-      document.getElementById('bfPre').value = b.preSec ?? 3;
-      document.getElementById('bfPausa').value = b.pauseSec ?? 3;
-      document.getElementById('bfExp').value = b.expSec ?? 30;
+      document.getElementById('bfDose').value = Math.max(7, Math.min(30, Number(b.doseGrams || 19.0)));
+      document.getElementById('bfRatio').value = Math.max(1.0, Math.min(4.0, Number(b.targetRatio || 2.0)));
+      document.getElementById('bfTemp').value = Math.max(80, Math.min(105, Math.round(b.targetTemp || 93)));
+      document.getElementById('bfGrind').value = Math.max(0, Math.min(9.0, Number(b.grindDf54 ?? 2.0)));
+      document.getElementById('bfPre').value = Math.max(0, Math.min(15, Math.round(b.preSec ?? 3)));
+      document.getElementById('bfPausa').value = Math.max(0, Math.min(15, Math.round(b.pauseSec ?? 3)));
+      document.getElementById('bfExp').value = Math.max(15, Math.min(60, Math.round(b.expSec ?? 30)));
       actualizarTipoGranoFormulario();
       actualizarHintValorBolsa();
+      const statusEl = document.getElementById('beanFormStatusBanner');
+      if (statusEl) statusEl.style.display = 'none';
       document.getElementById('beanFormLegend').innerText = `✏️ EDITANDO BOLSA: ${b.name}`;
       document.getElementById('bfName').focus();
     }
 
-    function limpiarFormularioBolsa() {
+    function limpiarFormularioBolsa(keepStatusBanner = true) {
       document.getElementById('bfId').value = '-1';
       document.getElementById('beanVaultForm').reset();
       const btEl = document.getElementById('bfBrewType');
       if (btEl) btEl.value = 'espresso';
       actualizarTipoGranoFormulario();
       actualizarHintValorBolsa();
+      if (!keepStatusBanner) {
+        const statusEl = document.getElementById('beanFormStatusBanner');
+        if (statusEl) statusEl.style.display = 'none';
+      }
       document.getElementById('beanFormLegend').innerText = '➕ AGREGAR / EDITAR BOLSA DE CAFÉ';
     }
 
@@ -9040,21 +9056,80 @@
         .catch(() => mostrarToastIkape('Debe quedar al menos 1 bolsa activa (o revisa red .190)', '#e67e22'));
     }
 
+    function mostrarEstadoFormBoveda(msg, tone = 'ok') {
+      const banner = document.getElementById('beanFormStatusBanner');
+      if (!banner) return;
+      const styles = {
+        ok: { bg: 'rgba(16,185,129,0.14)', bd: 'rgba(16,185,129,0.50)', fg: '#a7f3d0' },
+        warn: { bg: 'rgba(245,158,11,0.14)', bd: 'rgba(245,158,11,0.50)', fg: '#fde68a' },
+        err: { bg: 'rgba(239,68,68,0.16)', bd: 'rgba(239,68,68,0.55)', fg: '#fecaca' }
+      }[tone] || { bg: 'rgba(16,185,129,0.14)', bd: 'rgba(16,185,129,0.50)', fg: '#a7f3d0' };
+      banner.style.display = 'block';
+      banner.style.background = styles.bg;
+      banner.style.border = `1px solid ${styles.bd}`;
+      banner.style.color = styles.fg;
+      banner.textContent = msg;
+    }
+
+    function guardarBolsaEnCacheLocal(beanData, rawId, isFilter, extPayload) {
+      if (!Array.isArray(vaultBeansCache)) vaultBeansCache = [];
+      let slot = Number(rawId);
+      if (!Number.isFinite(slot) || slot < 0) {
+        const idxByName = vaultBeansCache.findIndex((b) => String(b.name || '').trim().toLowerCase() === String(beanData.name || '').trim().toLowerCase());
+        if (idxByName >= 0) {
+          slot = Number(vaultBeansCache[idxByName].id);
+        } else {
+          const usedIds = new Set(vaultBeansCache.map((b) => Number(b.id)));
+          slot = 0;
+          while (usedIds.has(slot)) slot++;
+        }
+      }
+      const existingIdx = vaultBeansCache.findIndex((b) => Number(b.id) === slot);
+      const entry = { ...(existingIdx >= 0 ? vaultBeansCache[existingIdx] : {}), ...beanData, id: slot };
+      if (existingIdx >= 0) vaultBeansCache[existingIdx] = entry;
+      else vaultBeansCache.push(entry);
+
+      guardarTipoGranoLocal(entry, isFilter);
+      guardarMetaExtendidaGrano(entry, extPayload);
+      localStorage.setItem('ikape_beans_vault_cache', JSON.stringify(vaultBeansCache));
+      renderizarTarjetasBoveda();
+      actualizarResumenGranoActivoDashboard();
+      if (typeof poblarSelectorGranosPourover === 'function') poblarSelectorGranosPourover();
+      return entry;
+    }
+
     document.getElementById('bfDose')?.addEventListener('input', actualizarHintValorBolsa);
 
     document.getElementById('beanVaultForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const form = e.currentTarget;
       if (!form.checkValidity()) {
-        form.querySelector(':invalid')?.focus();
+        const inv = form.querySelector(':invalid');
+        const lbl = inv && inv.id ? form.querySelector(`label[for="${inv.id}"]`)?.textContent : '';
+        form.reportValidity();
+        mostrarEstadoFormBoveda(`⚠️ Revisa el campo ${lbl || 'marcado'} antes de guardar.`, 'err');
+        inv?.focus();
         return;
       }
+
       const brewType = document.getElementById('bfBrewType')?.value || 'espresso';
       const isFilter = (brewType === 'filter');
       const rawName = String(document.getElementById('bfName')?.value || '').trim();
+      const rawRoaster = String(document.getElementById('bfRoaster')?.value || '').trim();
+      const rawRoastDate = String(document.getElementById('bfRoastDate')?.value || '').trim();
       const rawId = String(document.getElementById('bfId')?.value || '-1').trim();
+      const parsedId = Number(rawId);
       const rawProcess = String(document.getElementById('bfProcess')?.value || 'Lavado').trim().replace(/^F\|/, '');
       const initGramsVal = parseFloat(String(document.getElementById('bfInitG')?.value || '250').replace(',', '.')) || 250;
+      const remGramsVal = parseFloat(String(document.getElementById('bfRemG')?.value ?? initGramsVal).replace(',', '.'));
+      const doseVal = parseFloat(String(document.getElementById('bfDose')?.value || '19.0').replace(',', '.')) || 19.0;
+      const ratioVal = parseFloat(String(document.getElementById('bfRatio')?.value || '2.0').replace(',', '.')) || 2.0;
+      const tempVal = parseFloat(String(document.getElementById('bfTemp')?.value || '93').replace(',', '.')) || 93;
+      const grindVal = parseFloat(String(document.getElementById('bfGrind')?.value || '2.0').replace(',', '.')) || 2.0;
+      const preVal = Math.round(parseFloat(document.getElementById('bfPre')?.value || '3') || 3);
+      const pauseVal = Math.round(parseFloat(document.getElementById('bfPausa')?.value || '3') || 3);
+      const expVal = Math.round(parseFloat(document.getElementById('bfExp')?.value || '30') || 30);
+
       const extPayload = {
         origin: document.getElementById('bfOrigin')?.value || '',
         variety: document.getElementById('bfVariety')?.value || '',
@@ -9064,6 +9139,30 @@
         bagPrice: document.getElementById('bfBagPrice')?.value || '',
         notes: document.getElementById('bfNotes')?.value || ''
       };
+
+      const encodedProc = isFilter ? ('F|' + rawProcess).slice(0, 15) : rawProcess.slice(0, 15);
+      const localBeanSnapshot = {
+        id: Number.isFinite(parsedId) && parsedId >= 0 ? parsedId : undefined,
+        name: rawName,
+        roaster: rawRoaster,
+        roastDate: rawRoastDate,
+        process: encodedProc,
+        brewType,
+        initGrams: initGramsVal,
+        remGrams: Number.isFinite(remGramsVal) ? remGramsVal : initGramsVal,
+        doseGrams: doseVal,
+        targetRatio: ratioVal,
+        targetTemp: tempVal,
+        grindDf54: grindVal,
+        preSec: preVal,
+        pauseSec: pauseVal,
+        expSec: expVal,
+        ...normalizarMetaExtendidaGrano(extPayload)
+      };
+
+      // Guarda siempre primero los metadatos locales para no perder datos aunque la ESP32 esté desconectada
+      guardarTipoGranoLocal({ id: Number.isFinite(parsedId) && parsedId >= 0 ? parsedId : null, name: rawName }, isFilter);
+      guardarMetaExtendidaGrano({ id: Number.isFinite(parsedId) && parsedId >= 0 ? parsedId : null, name: rawName, initGrams: initGramsVal }, extPayload);
 
       const extFormOnlyKeys = new Set(['brewType', 'process', 'origin', 'variety', 'altitude', 'roastLevel', 'scaScore', 'bagPrice', 'notes']);
       const params = new URLSearchParams();
@@ -9075,25 +9174,50 @@
           ? cleanVal.replace(',', '.')
           : cleanVal);
       });
-      const encodedProc = isFilter ? ('F|' + rawProcess).slice(0, 15) : rawProcess.slice(0, 15);
       params.set('process', encodedProc);
 
-      fetch('http://192.168.1.190/saveBean?' + params.toString())
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+      fetch('http://192.168.1.190/saveBean?' + params.toString(), { signal: controller.signal })
         .then(r => {
+          clearTimeout(timeoutId);
           if (r.status === 409) throw new Error('FULL');
+          if (!r.ok) throw new Error('HTTP_' + r.status);
           return r.json();
         })
         .then((res) => {
-          const savedId = (res && res.id !== undefined) ? res.id : (rawId !== '-1' ? Number(rawId) : null);
+          const savedId = (res && res.id !== undefined) ? Number(res.id) : (Number.isFinite(parsedId) && parsedId >= 0 ? parsedId : null);
           const beanRef = { id: savedId, name: rawName, initGrams: initGramsVal };
           guardarTipoGranoLocal(beanRef, isFilter);
           guardarMetaExtendidaGrano(beanRef, extPayload);
           limpiarFormularioBolsa();
-          cargarBovedaDesdeIkape(false);
-          mostrarToastIkape(`Bolsa (${isFilter ? 'Filtrados' : 'Espresso'}) guardada en ESP32 IKAPE ✔`, '#10b981');
+          return cargarBovedaDesdeIkape(false).then(() => {
+            const espBean = Array.isArray(vaultBeansCache) && savedId !== null
+              ? vaultBeansCache.find((b) => Number(b.id) === savedId)
+              : null;
+            if (espBean) {
+              guardarTipoGranoLocal(espBean, isFilter);
+              guardarMetaExtendidaGrano(espBean, extPayload);
+              renderizarTarjetasBoveda();
+            }
+            const okMsg = `✔ Bolsa «${rawName}» (${isFilter ? 'Filtrados' : 'Espresso'}) guardada en ESP32 IKAPE + datos locales`;
+            mostrarEstadoFormBoveda(okMsg, 'ok');
+            mostrarToastIkape(okMsg, '#10b981');
+          });
         })
         .catch((err) => {
-          mostrarToastIkape(err.message === 'FULL' ? 'Bóveda llena (máx. 8 bolsas)' : 'Sin conexión con ESP32 IKAPE (.190)', '#e74c3c');
+          clearTimeout(timeoutId);
+          if (err && err.message === 'FULL') {
+            mostrarEstadoFormBoveda('⚠️ Bóveda llena en ESP32 (máx. 8 bolsas). Archiva o elimina una bolsa agotada.', 'err');
+            mostrarToastIkape('Bóveda llena (máx. 8 bolsas)', '#e74c3c');
+            return;
+          }
+          guardarBolsaEnCacheLocal(localBeanSnapshot, rawId, isFilter, extPayload);
+          limpiarFormularioBolsa();
+          const warnMsg = `⚠️ ESP32 IKAPE (.190) sin respuesta: «${rawName}» y todos sus datos se guardaron en la caché local ✔`;
+          mostrarEstadoFormBoveda(warnMsg, 'warn');
+          mostrarToastIkape(warnMsg, '#f59e0b');
         });
     });
 
