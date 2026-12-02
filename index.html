@@ -1641,18 +1641,93 @@
       border-color: var(--danger);
     }
 
+    .po-main-view {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .po-main-view[hidden],
+    #espressoMainView[hidden] {
+      display: none;
+    }
+
+    .po-header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: rgba(28, 23, 20, 0.90);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+    }
+
+    .po-field-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+    }
+
+    .po-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .po-field label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .po-field input,
+    .po-field select {
+      background: #120e0c;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      min-block-size: 38px;
+      inline-size: 100%;
+    }
+
+    .po-field input:focus-visible,
+    .po-field select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .po-bean-box {
+      background: #15110e;
+      border: 1px solid rgba(230, 126, 34, 0.35);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
     .po-stage-list {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 8px;
     }
 
     .po-stage-chip {
-      background: #1a1a1a;
-      border: 1px solid #333;
-      border-radius: 6px;
-      padding: 8px;
-      font-size: 11px;
+      background: #171210;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      transition: border-color 0.15s, background 0.15s;
     }
 
     .po-stage-chip.is-current {
@@ -1662,7 +1737,8 @@
     }
 
     .po-stage-chip.is-done {
-      border-color: rgba(16, 185, 129, 0.45);
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.08);
       color: #6ee7b7;
     }
 
@@ -2497,10 +2573,10 @@
     </div>
 
     <nav class="atelier-nav" aria-label="Navegación principal">
-      <button type="button" class="atelier-nav-btn is-active" onclick="window.scrollTo({top:0, behavior:'smooth'})">Extracción</button>
+      <button type="button" id="navBtnEspresso" class="atelier-nav-btn is-active" onclick="setMainView('espresso')">Extracción</button>
+      <button type="button" id="navBtnPourover" class="atelier-nav-btn" onclick="setMainView('pourover')">Pour-Over</button>
       <button type="button" class="atelier-nav-btn" onclick="abrirBovedaCafes()">Bóveda de Cafés</button>
-      <button type="button" class="atelier-nav-btn" onclick="if(Array.isArray(globalHistory)&&globalHistory.length>0){verGraficoHistorial(0);}else{document.getElementById('atelierHistoryPanel')?.scrollIntoView({behavior:'smooth'});}">Historial (10)</button>
-      <button type="button" class="atelier-nav-btn" onclick="abrirEstacionFiltrados()">Pour-Over</button>
+      <button type="button" class="atelier-nav-btn" onclick="if(Array.isArray(globalHistory)&&globalHistory.length>0){verGraficoHistorial(0);}else{setMainView('espresso');document.getElementById('atelierHistoryPanel')?.scrollIntoView({behavior:'smooth'});}">Historial (10)</button>
       <button type="button" class="atelier-nav-btn" onclick="abrirAjustesMaquina('t-maq')">PID &amp; Ajustes</button>
     </nav>
 
@@ -2513,6 +2589,7 @@
   </header>
 
   <div class="dashboard">
+    <section id="espressoMainView" style="display:flex; flex-direction:column; gap:16px; width:100%;">
     <!-- FILA HERO: 4 TARJETAS KPI (WARM SPECIALTY ATELIER) -->
     <section class="atelier-kpi-row" aria-label="Telemetría principal">
       <!-- 1. Temperatura Caldera con Arc Gauge -->
@@ -2775,6 +2852,158 @@
         </div>
       </div>
     </div>
+    </section>
+
+    <!-- VISTA PRINCIPAL DEDICADA: ESTACIÓN DE CAFÉS FILTRADOS / POUR-OVER -->
+    <section id="pouroverMainView" class="po-main-view" aria-labelledby="pouroverTitle" hidden>
+      <div class="po-header-bar">
+        <div class="report-header-info">
+          <div class="report-title-row">
+            <h1 id="pouroverTitle" class="report-title-heading">🫖 ESTACIÓN DE FILTRADOS / POUR-OVER</h1>
+            <span id="poPhaseBadge" class="phase-badge">LISTO</span>
+          </div>
+          <div style="font-size:12px; color:var(--muted); margin-top:3px;">
+            Motor autónomo a 1 Hz en ESP32 IKAPE (.190) · Auto-Dosis de espresso en pausa mientras filtras
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="header-pill-btn" onclick="abrirBovedaCafes()">🫘 Abrir Bóveda</button>
+          <button type="button" class="header-pill-btn" style="border-color:rgba(230,126,34,0.55); color:var(--gold);"
+            onclick="setMainView('espresso')">← Volver a Espresso</button>
+        </div>
+      </div>
+
+      <!-- 4 KPI POUR-OVER (ESTILO ATELIER) -->
+      <div class="atelier-kpi-row">
+        <article class="atelier-kpi-card" style="min-block-size:120px; align-items:stretch; border-color:rgba(16,185,129,0.45);">
+          <div class="atelier-kpi-head">
+            <span>AGUA VERTIDA</span>
+            <span id="poValPctBadge" style="color:var(--success);">0%</span>
+          </div>
+          <div class="monitor-val" id="poValWeight" style="font-size:32px; color:#34d399;">0.0 g</div>
+          <div style="display:flex; flex-direction:column; gap:6px; margin-top:auto;">
+            <div class="report-stat-sub" id="poValWeightSub">Meta: 240 g</div>
+            <div class="atelier-stock-track"><div id="poWaterProgressFill" class="atelier-stock-fill" style="background:linear-gradient(90deg,#10b981,#34d399);"></div></div>
+          </div>
+        </article>
+
+        <article class="atelier-kpi-card" style="min-block-size:120px; align-items:stretch;">
+          <div class="atelier-kpi-head"><span>CRONÓMETRO</span></div>
+          <div class="monitor-val" id="poValTime" style="font-size:32px; color:var(--text);">0:00.0</div>
+          <div class="report-stat-sub" id="poValTimeSub" style="margin-top:auto;">Auto-inicio disponible</div>
+        </article>
+
+        <article class="atelier-kpi-card" style="min-block-size:120px; align-items:stretch; border-color:rgba(56,189,248,0.45);">
+          <div class="atelier-kpi-head"><span>CAUDAL TETERA</span></div>
+          <div class="monitor-val" id="poValFlow" style="font-size:32px; color:#38bdf8;">0.0 g/s</div>
+          <div class="report-stat-sub" id="poValFlowSub" style="margin-top:auto;">Ideal V60: 3.5–6.0 g/s</div>
+        </article>
+
+        <article class="atelier-kpi-card" style="min-block-size:120px; align-items:stretch; border-color:rgba(245,158,11,0.45);">
+          <div class="atelier-kpi-head">
+            <span>RATIO &amp; GRANO</span>
+            <span id="poBeanKpiBadge" style="color:var(--gold); font-size:10px; max-inline-size:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Sin bolsa</span>
+          </div>
+          <div class="monitor-val" id="poValRatio" style="font-size:32px; color:var(--gold);">1:0.0</div>
+          <div class="report-stat-sub" id="poValRatioSub" style="margin-top:auto;">15.0g café</div>
+        </article>
+      </div>
+
+      <!-- WORKSPACE POUR-OVER: 65% GUÍA + ETAPAS + GRÁFICO | 35% GRANO + RECETA + CONTROLES -->
+      <div class="atelier-workspace">
+        <div class="atelier-main-col">
+          <div id="poActiveGuide"
+            style="background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.40); border-radius:12px; padding:12px 14px; font-size:13px; color:#e0f2fe; font-weight:600;">
+            Enjuaga el filtro, agrega el café molido, pulsa «ARMAR AUTO-INICIO + TARE» y comienza el Bloom.
+          </div>
+
+          <div id="poStagesGrid" class="po-stage-list"></div>
+
+          <div class="panel">
+            <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <span>CURVA DE VERTIDO &amp; CAUDAL EN VIVO</span>
+              <div style="display:flex; gap:12px; font-size:11px; text-transform:none; letter-spacing:0;">
+                <span style="color:#10b981; font-weight:600;">● Agua (g)</span>
+                <span style="color:#38bdf8; font-weight:600;">● Caudal (g/s)</span>
+                <span style="color:#fbbf24; font-weight:600;">┄ Guía receta</span>
+              </div>
+            </div>
+            <div style="block-size:290px; position:relative;">
+              <canvas id="pouroverCanvas"
+                style="display:block; inline-size:100%; block-size:100%; margin-top:0; background:#120e0c; border:1px solid var(--border); border-radius:10px;"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="atelier-side-col">
+          <!-- SELECCIÓN DE GRANO DE LA BÓVEDA Y DESCUENTO DE STOCK -->
+          <div class="panel" style="display:flex; flex-direction:column; gap:12px;">
+            <div class="panel-title" style="margin-bottom:0;">GRANO DE BÓVEDA &amp; RECETA</div>
+
+            <div class="po-bean-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <label for="poBeanSel" style="font-size:11px; font-weight:700; color:var(--gold); text-transform:uppercase; letter-spacing:0.05em;">🫘 Bolsa a Utilizar</label>
+                <button type="button" class="ikape-mini-btn" style="padding:2px 8px; min-block-size:24px; font-size:10px;"
+                  onclick="cargarBovedaDesdeIkape(false)" title="Actualizar bolsas desde ESP32 IKAPE">🔄 Sincronizar</button>
+              </div>
+              <select id="poBeanSel" name="poBeanId" class="report-select" style="max-inline-size:none; inline-size:100%; min-block-size:38px;"
+                onchange="seleccionarGranoPourover()">
+                <option value="">Cargando bóveda de cafés...</option>
+              </select>
+              <div id="poBeanStockInfo" style="font-size:11px; color:var(--muted); line-height:1.4; font-variant-numeric:tabular-nums;">
+                Selecciona un grano para descontar automáticamente los gramos de su bolsa.
+              </div>
+              <div class="atelier-stock-track" title="Stock restante en la bolsa seleccionada">
+                <div id="poBeanStockFill" class="atelier-stock-fill"></div>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border);">
+                <label class="ikape-switch-item" for="poAutoDeductSwitch" style="min-block-size:32px; font-size:11px;">
+                  <input id="poAutoDeductSwitch" type="checkbox" switch checked>
+                  <span>Descontar al iniciar filtrado</span>
+                </label>
+                <button type="button" id="btnPoDeductNow" class="ikape-mini-btn"
+                  style="border-color:rgba(245,158,11,0.55); color:var(--gold); font-size:11px;"
+                  onclick="descontarGramosBovedaPourover(true)">➖ Descontar 15.0g ahora</button>
+              </div>
+            </div>
+
+            <div class="po-field-grid">
+              <div class="po-field" style="grid-column: 1 / -1;">
+                <label for="poMethodSel">Método / Receta</label>
+                <select id="poMethodSel" name="poMethod" onchange="cambiarRecetaFiltrado(true)">
+                  <option value="v60">V60 Clásico 4 Etapas (1:16)</option>
+                  <option value="origami">Origami Pulsos Dulces (1:15.5)</option>
+                  <option value="aeropress">AeroPress Inmersión (1:13)</option>
+                  <option value="custom">Libre / Personalizado</option>
+                </select>
+              </div>
+              <div class="po-field">
+                <label for="poDoseInp">Café Molido (g)</label>
+                <input type="number" id="poDoseInp" name="poDose" step="0.5" min="8" max="60" value="15.0"
+                  oninput="actualizarPreviewDescuentoPourover()" onchange="cambiarRecetaFiltrado(false)">
+              </div>
+              <div class="po-field">
+                <label for="poWaterInp">Agua Meta (g)</label>
+                <input type="number" id="poWaterInp" name="poWater" step="5" min="80" max="1000" value="240"
+                  onchange="enviarConfigPourover()">
+              </div>
+            </div>
+
+            <div class="ctrl-section-label" style="margin-top:4px;">OPERACIÓN POUR-OVER</div>
+            <button type="button" class="btn btn-hero-pump" style="margin-bottom:4px;"
+              onclick="comandoPourover('arm', true)">🎯 ARMAR AUTO-INICIO + TARE</button>
+            <button type="button" id="btnPoStartStop" class="btn" style="border-color:rgba(56,189,248,0.55); color:#7dd3fc; margin-bottom:4px;"
+              onclick="alternarStartStopPourover()">▶ INICIAR MANUAL</button>
+            <div class="dual-btn-grid">
+              <button type="button" class="btn" style="font-size:12px;" onclick="tararBalanzaGranos()">⚖️ TARE 0.0g</button>
+              <button type="button" class="btn" style="font-size:12px;" onclick="comandoPourover('reset', false)">↺ REINICIAR</button>
+            </div>
+            <button type="button" class="btn" style="margin-top:4px; margin-bottom:0; font-size:12px; color:#fde68a; border-color:rgba(245,158,11,0.45);"
+              onclick="descargarCsvPourover()">📥 DESCARGAR CSV POUR-OVER</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- MODAL BREW BY WEIGHT -->
     <div id="modalBbw" class="modal">
@@ -3401,94 +3630,6 @@
             0.50 V fábrica</button>
         </div>
       </details>
-    </div>
-  </dialog>
-
-  <!-- MODAL NATIVO: ESTACIÓN DE CAFÉS FILTRADOS / POUR-OVER (V60, ORIGAMI, AEROPRESS) -->
-  <dialog id="pouroverDialog" class="app-dialog" closedby="any" aria-labelledby="pouroverTitle">
-    <div class="app-dialog-shell">
-      <div class="report-header">
-        <div class="report-header-info">
-          <div class="report-title-row">
-            <h1 id="pouroverTitle" class="report-title-heading">🫖 ESTACIÓN DE FILTRADOS / POUR-OVER</h1>
-            <span id="poPhaseBadge" class="phase-badge">LISTO</span>
-          </div>
-          <div style="font-size:11px; color:#94a3b8; margin-top:2px;">
-            Motor autónomo a 1 Hz en la ESP32 IKAPE (.190) · Auto-Dosis de espresso en pausa mientras filtras
-          </div>
-        </div>
-        <button type="button" class="chart-close-btn" aria-label="Salir de estación de filtrados"
-          onclick="cerrarEstacionFiltrados()">✖</button>
-      </div>
-
-      <div class="vault-form-grid" style="background:#191919; border:1px solid #333; border-radius:8px; padding:10px;">
-        <div class="vault-field">
-          <label for="poMethodSel">Método / Receta</label>
-          <select id="poMethodSel" name="poMethod" onchange="cambiarRecetaFiltrado(true)">
-            <option value="v60">V60 Clásico 4 Etapas (1:16)</option>
-            <option value="origami">Origami Pulsos Dulces (1:15.5)</option>
-            <option value="aeropress">AeroPress Inmersión (1:13)</option>
-            <option value="custom">Libre / Personalizado</option>
-          </select>
-        </div>
-        <div class="vault-field">
-          <label for="poDoseInp">Café Molido (g)</label>
-          <input type="number" id="poDoseInp" name="poDose" step="0.5" min="8" max="60" value="15.0"
-            onchange="cambiarRecetaFiltrado(false)">
-        </div>
-        <div class="vault-field">
-          <label for="poWaterInp">Agua Total Meta (g)</label>
-          <input type="number" id="poWaterInp" name="poWater" step="5" min="80" max="1000" value="240"
-            onchange="enviarConfigPourover()">
-        </div>
-      </div>
-
-      <div class="report-stats-grid">
-        <div class="report-stat-card" style="border-color:rgba(16,185,129,0.45);">
-          <div class="report-stat-label">AGUA VERTIDA</div>
-          <div class="report-stat-val" id="poValWeight" style="color:#10b981;">0.0 g</div>
-          <div class="report-stat-sub" id="poValWeightSub">Meta: 240 g</div>
-        </div>
-        <div class="report-stat-card">
-          <div class="report-stat-label">CRONÓMETRO</div>
-          <div class="report-stat-val" id="poValTime" style="color:#fff;">0:00.0</div>
-          <div class="report-stat-sub" id="poValTimeSub">Auto-inicio disponible</div>
-        </div>
-        <div class="report-stat-card" style="border-color:rgba(56,189,248,0.45);">
-          <div class="report-stat-label">CAUDAL TETERA</div>
-          <div class="report-stat-val" id="poValFlow" style="color:#38bdf8;">0.0 g/s</div>
-          <div class="report-stat-sub" id="poValFlowSub">Ideal V60: 3.5–6.0 g/s</div>
-        </div>
-        <div class="report-stat-card" style="border-color:rgba(245,158,11,0.45);">
-          <div class="report-stat-label">RATIO EN VIVO</div>
-          <div class="report-stat-val" id="poValRatio" style="color:#f59e0b;">1:0.0</div>
-          <div class="report-stat-sub" id="poValRatioSub">15.0g café</div>
-        </div>
-      </div>
-
-      <div id="poActiveGuide"
-        style="background:rgba(56,189,248,0.11); border:1px solid rgba(56,189,248,0.45); border-radius:8px; padding:10px 12px; font-size:13px; color:#e0f2fe; font-weight:bold;">
-        Enjuaga el filtro, agrega el café molido, pulsa «ARMAR AUTO-INICIO + TARE» y comienza el Bloom.
-      </div>
-
-      <div id="poStagesGrid" class="po-stage-list"></div>
-
-      <div style="block-size:210px; position:relative;">
-        <canvas id="pouroverCanvas"
-          style="display:block; inline-size:100%; block-size:100%; margin-top:0; background:#0a0a0a; border:1px solid #333; border-radius:6px;"></canvas>
-      </div>
-
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" class="ikape-mini-btn" style="border-color:#10b981; color:#6ee7b7; flex:1 1 170px;"
-          onclick="comandoPourover('arm', true)">🎯 ARMAR AUTO-INICIO + TARE</button>
-        <button type="button" id="btnPoStartStop" class="ikape-mini-btn"
-          style="border-color:#38bdf8; color:#7dd3fc; flex:1 1 130px;" onclick="alternarStartStopPourover()">▶ INICIAR
-          MANUAL</button>
-        <button type="button" class="ikape-mini-btn" onclick="tararBalanzaGranos()">⚖️ TARE 0.0g</button>
-        <button type="button" class="ikape-mini-btn" onclick="comandoPourover('reset', false)">↺ REINICIAR</button>
-        <button type="button" class="ikape-mini-btn" style="border-color:#f59e0b; color:#fde68a;"
-          onclick="descargarCsvPourover()">📥 CSV V60</button>
-      </div>
     </div>
   </dialog>
 
@@ -8117,10 +8258,12 @@
             localStorage.setItem('ikape_active_bean_id', String(vaultActiveBeanId));
             renderizarTarjetasBoveda();
             actualizarResumenGranoActivoDashboard();
+            if (typeof poblarSelectorGranosPourover === 'function') poblarSelectorGranosPourover();
           }
         })
         .catch(() => {
           if (!silencioso) renderizarTarjetasBoveda();
+          if (typeof poblarSelectorGranosPourover === 'function') poblarSelectorGranosPourover();
         });
     }
 
@@ -8469,30 +8612,208 @@
       if (lastPoCurveData) renderizarVistaPourover(lastPoCurveData);
     }
 
+    let currentMainView = 'espresso'; // 'espresso' | 'pourover'
+    let poSelectedBeanId = localStorage.getItem('po_selected_bean_id') !== null
+      ? Number(localStorage.getItem('po_selected_bean_id'))
+      : null;
+    let poDeductedForRun = false;
+    let poPrevState = 0;
+
+    function poblarSelectorGranosPourover() {
+      const sel = document.getElementById('poBeanSel');
+      if (!sel) return;
+      const allBeans = Array.isArray(vaultBeansCache) ? vaultBeansCache : [];
+      const availableBeans = allBeans.filter((b) => Number(b.remGrams || 0) > 0.05);
+
+      sel.innerHTML = '';
+      const noneOpt = document.createElement('option');
+      noneOpt.value = '';
+      noneOpt.textContent = allBeans.length === 0
+        ? 'Sin bolsas en caché (conecta .190)'
+        : '-- Sin descontar de la bóveda --';
+      sel.appendChild(noneOpt);
+
+      allBeans.forEach((b) => {
+        const rem = Math.max(0, Number(b.remGrams || 0));
+        const isAct = Number(b.id) === Number(vaultActiveBeanId);
+        const opt = document.createElement('option');
+        opt.value = String(b.id);
+        opt.textContent = `${isAct ? '★ ' : ''}${b.name} (${rem.toFixed(1)}g disp.)${rem <= 0.05 ? ' · Agotado' : ''}`;
+        if (rem <= 0.05 && Number(b.id) !== poSelectedBeanId) {
+          opt.disabled = true;
+        }
+        sel.appendChild(opt);
+      });
+
+      const hasChosen = poSelectedBeanId !== null && allBeans.some((b) => Number(b.id) === Number(poSelectedBeanId));
+      if (!hasChosen) {
+        const actOk = availableBeans.find((b) => Number(b.id) === Number(vaultActiveBeanId));
+        if (actOk) poSelectedBeanId = Number(actOk.id);
+        else if (availableBeans.length > 0) poSelectedBeanId = Number(availableBeans[0].id);
+        else poSelectedBeanId = null;
+      }
+
+      sel.value = (poSelectedBeanId !== null) ? String(poSelectedBeanId) : '';
+      actualizarPreviewDescuentoPourover();
+    }
+
+    function seleccionarGranoPourover() {
+      const sel = document.getElementById('poBeanSel');
+      if (!sel) return;
+      poSelectedBeanId = (sel.value === '') ? null : Number(sel.value);
+      if (poSelectedBeanId !== null) {
+        localStorage.setItem('po_selected_bean_id', String(poSelectedBeanId));
+      } else {
+        localStorage.removeItem('po_selected_bean_id');
+      }
+      actualizarPreviewDescuentoPourover();
+    }
+
+    function actualizarPreviewDescuentoPourover() {
+      const infoEl = document.getElementById('poBeanStockInfo');
+      const fillEl = document.getElementById('poBeanStockFill');
+      const badgeEl = document.getElementById('poBeanKpiBadge');
+      const btnDeduct = document.getElementById('btnPoDeductNow');
+      const dose = Math.max(1, parseFloat(document.getElementById('poDoseInp')?.value || '15') || 15);
+      const allBeans = Array.isArray(vaultBeansCache) ? vaultBeansCache : [];
+      const bean = (poSelectedBeanId !== null)
+        ? allBeans.find((b) => Number(b.id) === Number(poSelectedBeanId))
+        : null;
+
+      if (!bean) {
+        if (badgeEl) badgeEl.textContent = 'Sin bolsa';
+        if (infoEl) infoEl.innerHTML = 'Selecciona una bolsa de tu bóveda para llevar el control real de gramos.';
+        if (fillEl) fillEl.style.inlineSize = '0%';
+        if (btnDeduct) {
+          btnDeduct.disabled = true;
+          btnDeduct.textContent = `➖ Descontar ${dose.toFixed(1)}g`;
+        }
+        return;
+      }
+
+      const initG = Math.max(1, Number(bean.initGrams || 250));
+      const remG = Math.max(0, Number(bean.remGrams || 0));
+      const afterG = Math.max(0, Number((remG - dose).toFixed(1)));
+      const pct = Math.max(0, Math.min(100, (remG / initG) * 100));
+      const prepsLeft = Math.floor(remG / dose);
+
+      if (badgeEl) badgeEl.textContent = bean.name;
+      if (fillEl) {
+        fillEl.style.inlineSize = `${pct.toFixed(1)}%`;
+        fillEl.style.background = pct < 20
+          ? '#ef4444'
+          : 'linear-gradient(90deg, var(--accent), var(--gold))';
+      }
+      if (infoEl) {
+        const fresh = calcularFrescuraPostTueste(bean.roastDate);
+        const freshTxt = fresh.days !== null ? ` · ${escapeHtmlSafe(fresh.label)}` : '';
+        const statusTxt = poDeductedForRun
+          ? `<span style="color:var(--success); font-weight:700;">✔ Dosis de esta extracción descontada</span>`
+          : `Tras descontar <b>${dose.toFixed(1)}g</b> → quedarán <b style="color:${afterG <= 0.05 ? '#f87171' : '#fbbf24'};">${afterG.toFixed(1)}g</b>`;
+        infoEl.innerHTML = `Stock: <b>${remG.toFixed(1)}g</b> / ${initG.toFixed(0)}g (~${prepsLeft} prep.)${freshTxt}<br>${statusTxt}`;
+      }
+      if (btnDeduct) {
+        btnDeduct.disabled = (remG <= 0.01);
+        btnDeduct.textContent = poDeductedForRun
+          ? `✔ ${dose.toFixed(1)}g descontados`
+          : `➖ Descontar ${dose.toFixed(1)}g ahora`;
+      }
+    }
+
+    function descontarGramosBovedaPourover(manual = false) {
+      if (!manual && poDeductedForRun) return Promise.resolve(false);
+      const allBeans = Array.isArray(vaultBeansCache) ? vaultBeansCache : [];
+      const bean = (poSelectedBeanId !== null)
+        ? allBeans.find((b) => Number(b.id) === Number(poSelectedBeanId))
+        : null;
+      if (!bean) {
+        if (manual) mostrarToastIkape('Elige primero una bolsa de la Bóveda de Cafés', '#f59e0b');
+        return Promise.resolve(false);
+      }
+
+      const dose = Math.max(0.5, parseFloat(document.getElementById('poDoseInp')?.value || '15') || 15);
+      const curRem = Math.max(0, Number(bean.remGrams || 0));
+      if (curRem <= 0.01) {
+        if (manual) mostrarToastIkape(`La bolsa «${bean.name}» ya está agotada (0.0g)`, '#ef4444');
+        return Promise.resolve(false);
+      }
+
+      const usedG = Math.min(curRem, dose);
+      const newRem = Math.max(0, Number((curRem - usedG).toFixed(1)));
+      const newCups = Math.max(0, Number(bean.cups || 0)) + 1;
+
+      bean.remGrams = newRem;
+      bean.cups = newCups;
+      poDeductedForRun = true;
+      localStorage.setItem('ikape_beans_vault_cache', JSON.stringify(vaultBeansCache));
+      poblarSelectorGranosPourover();
+      renderizarTarjetasBoveda();
+      actualizarResumenGranoActivoDashboard();
+
+      const params = new URLSearchParams({
+        id: String(bean.id),
+        remGrams: newRem.toFixed(1),
+        cups: String(newCups)
+      });
+      return fetch(`http://192.168.1.190/saveBean?${params.toString()}`)
+        .then((r) => {
+          if (!r.ok) throw new Error('HTTP_' + r.status);
+          return r.json();
+        })
+        .then(() => {
+          mostrarToastIkape(`Descontados ${usedG.toFixed(1)}g de «${bean.name}» (quedan ${newRem.toFixed(1)}g) ✔`, '#10b981');
+          cargarBovedaDesdeIkape(true);
+          return true;
+        })
+        .catch(() => {
+          mostrarToastIkape(`Descontados ${usedG.toFixed(1)}g en caché local (ESP32 .190 sin red)`, '#f59e0b');
+          return true;
+        });
+    }
+
+    function setMainView(view) {
+      const target = (view === 'pourover') ? 'pourover' : 'espresso';
+      currentMainView = target;
+
+      const espSec = document.getElementById('espressoMainView');
+      const poSec = document.getElementById('pouroverMainView');
+      const navEsp = document.getElementById('navBtnEspresso');
+      const navPo = document.getElementById('navBtnPourover');
+
+      if (espSec) espSec.hidden = (target !== 'espresso');
+      if (poSec) poSec.hidden = (target !== 'pourover');
+      if (navEsp) navEsp.classList.toggle('is-active', target === 'espresso');
+      if (navPo) navPo.classList.toggle('is-active', target === 'pourover');
+
+      if (target === 'pourover') {
+        poblarSelectorGranosPourover();
+        cargarBovedaDesdeIkape(true);
+        fetch('http://192.168.1.190/pouroverCmd?action=enter').catch(() => { });
+        renderizarVistaPourover(lastPoCurveData || { state: 0, elapsed: 0, currentWeight: 0, currentFlow: 0, weight: [], flow: [] });
+        consultarDatosPourover();
+      } else {
+        if (poPollTimer) { clearTimeout(poPollTimer); poPollTimer = null; }
+        fetch('http://192.168.1.190/pouroverCmd?action=exit').catch(() => { });
+      }
+      if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     function abrirEstacionFiltrados() {
-      const dlg = document.getElementById('pouroverDialog');
-      if (!dlg) return;
-      if (!dlg.open) dlg.showModal();
-      fetch('http://192.168.1.190/pouroverCmd?action=enter').catch(() => { });
-      consultarDatosPourover();
+      setMainView('pourover');
     }
 
     function cerrarEstacionFiltrados() {
-      if (poPollTimer) { clearTimeout(poPollTimer); poPollTimer = null; }
-      fetch('http://192.168.1.190/pouroverCmd?action=exit').catch(() => { });
-      const dlg = document.getElementById('pouroverDialog');
-      if (dlg && dlg.open) dlg.close();
+      setMainView('espresso');
     }
-
-    document.getElementById('pouroverDialog')?.addEventListener('close', () => {
-      if (poPollTimer) { clearTimeout(poPollTimer); poPollTimer = null; }
-      fetch('http://192.168.1.190/pouroverCmd?action=exit').catch(() => { });
-    });
 
     function comandoPourover(action, withTare) {
       const method = document.getElementById('poMethodSel').value;
       const dose = parseFloat(document.getElementById('poDoseInp').value) || 15.0;
       const water = parseFloat(document.getElementById('poWaterInp').value) || 240;
+      if (action === 'reset') {
+        poDeductedForRun = false;
+        actualizarPreviewDescuentoPourover();
+      }
       fetch(`http://192.168.1.190/pouroverCmd?action=${action}&tare=${withTare ? 1 : 0}&method=${encodeURIComponent(method)}&dose=${dose}&water=${water}`)
         .then(() => {
           if (action === 'arm') mostrarToastIkape('🎯 Auto-inicio armado y balanza tarada: empieza a verter', '#10b981');
@@ -8507,8 +8828,7 @@
     }
 
     function consultarDatosPourover() {
-      const dlg = document.getElementById('pouroverDialog');
-      if (!dlg || !dlg.open) return;
+      if (currentMainView !== 'pourover') return;
       if (poPollTimer) clearTimeout(poPollTimer);
 
       fetch('http://192.168.1.190/pouroverData')
@@ -8516,10 +8836,14 @@
         .then(d => {
           lastPoCurveData = d;
           renderizarVistaPourover(d);
-          poPollTimer = setTimeout(consultarDatosPourover, 300);
+          if (currentMainView === 'pourover') {
+            poPollTimer = setTimeout(consultarDatosPourover, 300);
+          }
         })
         .catch(() => {
-          poPollTimer = setTimeout(consultarDatosPourover, 1200);
+          if (currentMainView === 'pourover') {
+            poPollTimer = setTimeout(consultarDatosPourover, 1200);
+          }
         });
     }
 
@@ -8532,8 +8856,27 @@
       const elapsed = Number(d.elapsed || 0);
       const st = Number(d.state || 0);
 
+      // Auto-descuento seguro (una sola vez por sesión al iniciar el vertido)
+      if (st === 0 && poPrevState !== 0 && elapsed < 0.5) {
+        poDeductedForRun = false;
+        actualizarPreviewDescuentoPourover();
+      }
+      if (st === 2 && !poDeductedForRun) {
+        const autoSw = document.getElementById('poAutoDeductSwitch');
+        if (autoSw && autoSw.checked && poSelectedBeanId !== null) {
+          descontarGramosBovedaPourover(false);
+        }
+      }
+      poPrevState = st;
+
+      const pctW = Math.min(100, Math.round((curW / Math.max(1, targetW)) * 100));
       document.getElementById('poValWeight').innerText = `${curW.toFixed(1)} g`;
-      document.getElementById('poValWeightSub').innerText = `Meta: ${targetW.toFixed(0)} g (${Math.min(100, Math.round((curW / Math.max(1, targetW)) * 100))}%)`;
+      document.getElementById('poValWeightSub').innerText = `Meta: ${targetW.toFixed(0)} g`;
+      const pctBadge = document.getElementById('poValPctBadge');
+      if (pctBadge) pctBadge.innerText = `${pctW}%`;
+      const wProg = document.getElementById('poWaterProgressFill');
+      if (wProg) wProg.style.inlineSize = `${pctW}%`;
+
       document.getElementById('poValTime').innerText = formatearMinSeg(elapsed);
       document.getElementById('poValTimeSub').innerText = st === 1 ? '🎯 Esperando 1er chorro...' : (st === 2 ? '● En extracción' : (st === 3 ? '✔ Finalizado' : 'En espera'));
       document.getElementById('poValFlow').innerText = `${curF.toFixed(1)} g/s`;
@@ -8571,7 +8914,7 @@
         if (isCurrent) activeStage = s;
         const chip = document.createElement('div');
         chip.className = 'po-stage-chip' + (isCurrent ? ' is-current' : (isDone ? ' is-done' : ''));
-        chip.innerHTML = `<div style="font-weight:bold;">${escapeHtmlSafe(s.name)}</div><div style="color:#94a3b8;">${formatearMinSeg(s.startSec).slice(0, -2)}–${formatearMinSeg(s.endSec).slice(0, -2)} · <b>${s.targetW}g</b></div>`;
+        chip.innerHTML = `<div style="font-weight:bold;">${escapeHtmlSafe(s.name)}</div><div style="color:var(--muted); margin-top:2px;">${formatearMinSeg(s.startSec).slice(0, -2)}–${formatearMinSeg(s.endSec).slice(0, -2)} · <b style="color:var(--text);">${s.targetW}g</b></div>`;
         stagesEl.appendChild(chip);
       });
 
@@ -8583,6 +8926,8 @@
         guideEl.innerText = `${activeStage.name}: ${activeStage.tip}${remG > 1 ? ` (faltan ${remG.toFixed(0)}g para meta de etapa)` : ' ✔ Meta de peso alcanzada'}`;
       } else if (st === 3) {
         guideEl.innerText = `✔ Extracción finalizada en ${formatearMinSeg(elapsed)} · Peso final ${Number(d.maxWeight || curW).toFixed(1)}g (Pico ${Number(d.peakFlow || 0).toFixed(1)} g/s).`;
+      } else {
+        guideEl.innerText = `Enjuaga el filtro, agrega ${dose.toFixed(1)}g de café molido, pulsa «ARMAR AUTO-INICIO + TARE» y comienza el ${stages[0].name}.`;
       }
 
       dibujarCanvasPourover(d, stages, targetW);
@@ -8593,14 +8938,14 @@
       if (!c) return;
       const pCtx = c.getContext('2d');
       const dpr = window.devicePixelRatio || 1;
-      const w = c.clientWidth || 300;
-      const h = c.clientHeight || 200;
+      const w = c.clientWidth || 600;
+      const h = c.clientHeight || 290;
       c.width = Math.floor(w * dpr);
       c.height = Math.floor(h * dpr);
       pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       pCtx.clearRect(0, 0, w, h);
 
-      const pad = { top: 16, right: 12, bottom: 20, left: 12 };
+      const pad = { top: 18, right: 44, bottom: 24, left: 42 };
       const plotW = Math.max(20, w - pad.left - pad.right);
       const plotH = Math.max(20, h - pad.top - pad.bottom);
       const lastStageSec = stages.length ? stages[stages.length - 1].endSec : 180;
@@ -8612,26 +8957,45 @@
       const yW = (val) => pad.top + plotH - (Math.min(maxYWeight, Math.max(0, val)) / maxYWeight) * plotH;
       const yF = (val) => pad.top + plotH - (Math.min(maxYFlow, Math.max(0, val)) / maxYFlow) * plotH;
 
+      // Cuadrícula cálida
+      pCtx.save();
+      pCtx.strokeStyle = 'rgba(243, 237, 230, 0.06)';
+      pCtx.setLineDash([3, 4]);
+      pCtx.beginPath();
+      for (let g = 0; g <= 4; g++) {
+        const gy = pad.top + (plotH * g) / 4;
+        pCtx.moveTo(pad.left, gy);
+        pCtx.lineTo(pad.left + plotW, gy);
+      }
+      for (let k = 1; k < 4; k++) {
+        const gx = pad.left + (plotW * k) / 4;
+        pCtx.moveTo(gx, pad.top);
+        pCtx.lineTo(gx, pad.top + plotH);
+      }
+      pCtx.stroke();
+      pCtx.restore();
+
       // Escalones ideales de la receta (línea punteada ámbar)
       pCtx.save();
-      pCtx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+      pCtx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
       pCtx.setLineDash([4, 4]);
-      pCtx.lineWidth = 1.5;
+      pCtx.lineWidth = 1.6;
       pCtx.beginPath();
-      let prevW = 0;
       pCtx.moveTo(xSec(0), yW(0));
       stages.forEach((s) => {
         pCtx.lineTo(xSec(s.startSec + Math.min(18, (s.endSec - s.startSec) * 0.6)), yW(s.targetW));
         pCtx.lineTo(xSec(s.endSec), yW(s.targetW));
-        prevW = s.targetW;
       });
       pCtx.stroke();
       pCtx.restore();
 
-      // Curva real de agua vertida (g)
+      // Curva real de agua vertida (g) + relleno suave + caudal (g/s)
       const wArr = Array.isArray(d.weight) ? d.weight : [];
       const fArr = Array.isArray(d.flow) ? d.flow : [];
       if (wArr.length > 0) {
+        pCtx.save();
+        pCtx.lineJoin = 'round';
+        pCtx.lineCap = 'round';
         pCtx.beginPath();
         wArr.forEach((v, idx) => {
           const x = xSec(idx);
@@ -8639,8 +9003,16 @@
           if (idx === 0) pCtx.moveTo(x, y); else pCtx.lineTo(x, y);
         });
         pCtx.strokeStyle = '#10b981';
-        pCtx.lineWidth = 2.5;
+        pCtx.lineWidth = 2.6;
         pCtx.stroke();
+
+        if (wArr.length > 1) {
+          pCtx.lineTo(xSec(wArr.length - 1), pad.top + plotH);
+          pCtx.lineTo(xSec(0), pad.top + plotH);
+          pCtx.closePath();
+          pCtx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+          pCtx.fill();
+        }
 
         pCtx.beginPath();
         fArr.forEach((v, idx) => {
@@ -8649,24 +9021,34 @@
           if (idx === 0) pCtx.moveTo(x, y); else pCtx.lineTo(x, y);
         });
         pCtx.strokeStyle = '#38bdf8';
-        pCtx.lineWidth = 1.8;
+        pCtx.lineWidth = 2.0;
         pCtx.stroke();
+        pCtx.restore();
       }
 
-      pCtx.font = 'bold 10px monospace';
-      pCtx.fillStyle = '#f59e0b';
-      pCtx.fillText(`Guía receta (${targetW}g)`, pad.left + 4, 12);
-      pCtx.fillStyle = '#10b981';
-      pCtx.fillText('Agua (g)', pad.left + 135, 12);
+      // Ejes exteriores limpios (Peso izq, Caudal der, Tiempo abajo)
+      pCtx.font = '600 10px ui-monospace, monospace';
+      pCtx.textAlign = 'right';
+      pCtx.fillStyle = '#34d399';
+      for (let g = 0; g <= 4; g++) {
+        const wLbl = Math.round(maxYWeight * (1 - g / 4));
+        const gy = pad.top + (plotH * g) / 4 + (g === 0 ? 7 : (g === 4 ? 0 : 3));
+        pCtx.fillText(`${wLbl}g`, pad.left - 6, gy);
+      }
+      pCtx.textAlign = 'left';
       pCtx.fillStyle = '#38bdf8';
-      pCtx.fillText('Caudal (0–12 g/s)', pad.left + 205, 12);
+      for (let g = 0; g <= 2; g++) {
+        const fLbl = (maxYFlow * (1 - g / 2)).toFixed(0);
+        const gy = pad.top + (plotH * g) / 2 + (g === 0 ? 7 : (g === 2 ? 0 : 3));
+        pCtx.fillText(`${fLbl}g/s`, pad.left + plotW + 6, gy);
+      }
 
-      pCtx.fillStyle = '#64748b';
+      pCtx.fillStyle = '#a6998d';
       for (let k = 0; k <= 4; k++) {
         const sLbl = Math.round((maxSec * k) / 4);
         const xl = pad.left + (plotW * k) / 4;
         pCtx.textAlign = k === 0 ? 'left' : (k === 4 ? 'right' : 'center');
-        pCtx.fillText(formatearMinSeg(sLbl).slice(0, -2), xl, h - 5);
+        pCtx.fillText(formatearMinSeg(sLbl).slice(0, -2), xl, h - 6);
       }
     }
 
