@@ -207,7 +207,7 @@ function abrirAjustesMaquina(tabId = 't-maq') {
 }
 
 function abrirConfigModoActivo() {
-  const isBbw = (lastStatusData && lastStatusData.extMode == 1);
+  const isBbw = isModoBbwActivo();
   if (isBbw) {
     if (lastStatusData && typeof sincronizarPerfilBbwDesdeEsp === 'function' && !perfilesBbw[perfilActivo]?._saved) {
       sincronizarPerfilBbwDesdeEsp(lastStatusData, perfilActivo, false);
@@ -281,12 +281,16 @@ const buildQuery = (pairs) => {
 
 let lockExtModeUntil = 0;
 let pendingExtModeVal = null;
+let fallbackExtModeVal = 0;
 
 function isModoBbwActivo() {
   if (Date.now() < lockExtModeUntil && pendingExtModeVal !== null) {
     return pendingExtModeVal == 1;
   }
-  return Boolean(lastStatusData && lastStatusData.extMode == 1);
+  if (lastStatusData && lastStatusData.extMode !== undefined) {
+    return lastStatusData.extMode == 1;
+  }
+  return fallbackExtModeVal == 1;
 }
 
 function aplicarEstadoModoVisual(isBbwMode) {
@@ -326,6 +330,7 @@ function aplicarEstadoModoVisual(isBbwMode) {
 function setModoExtrac(m) {
   const mVal = Number(m) ? 1 : 0;
   pendingExtModeVal = mVal;
+  fallbackExtModeVal = mVal;
   lockExtModeUntil = Date.now() + 4500;
   if (lastStatusData) lastStatusData.extMode = mVal;
   aplicarEstadoModoVisual(mVal === 1);

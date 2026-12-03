@@ -141,6 +141,9 @@ function pedirDatos() {
       }
     }
     const effExtMode = (Date.now() < lockExtModeUntil && pendingExtModeVal !== null) ? pendingExtModeVal : d.extMode;
+    if (typeof fallbackExtModeVal !== 'undefined' && Date.now() >= lockExtModeUntil && d.extMode !== undefined) {
+      fallbackExtModeVal = Number(d.extMode) ? 1 : 0;
+    }
     const isBbwMode = (effExtMode == 1);
     const stageLabels = {
       1: 'E1 PRE-INF',
