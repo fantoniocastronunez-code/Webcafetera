@@ -694,7 +694,11 @@ function setMainView(view) {
     if (typeof reconectarHardwareEsp === 'function') reconectarHardwareEsp(true);
     if (typeof ikapeOnline !== 'undefined' && ikapeOnline) cargarBovedaDesdeIkape(true);
     if (typeof ikapeOnline !== 'undefined' && ikapeOnline) {
-      fetch('http://192.168.1.190/pouroverCmd?action=enter').catch(() => { });
+      const enterMethod = methEl ? methEl.value : 'v60';
+      const enterDose = parseFloat(String(doseEl?.value || '15').replace(',', '.')) || 15.0;
+      const enterWater = parseFloat(String(waterEl?.value || '240').replace(',', '.')) || 240;
+      const enterSplit = obtenerBalanceHieloPourover(enterMethod, enterDose, enterWater);
+      fetch(`http://192.168.1.190/pouroverCmd?action=enter&method=${encodeURIComponent(enterMethod)}&dose=${enterDose}&water=${enterSplit.pourWater}`).catch(() => { });
     }
     actualizarBtnWebBlePourover();
     renderizarVistaPourover(lastPoCurveData || construirPayloadPouroverLocal());
