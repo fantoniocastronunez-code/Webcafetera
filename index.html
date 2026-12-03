@@ -3116,25 +3116,26 @@
               onclick="descargarCsvPourover()">📥 DESCARGAR CSV POUR-OVER</button>
           </div>
 
-          <!-- CALCULADORA DE MINERALIZACIÓN DE AGUA (GOTARIO A KH + GOTARIO B GH) -->
+          <!-- CALCULADORA DE MINERALIZACIÓN DE AGUA RO (GOTARIO A KH + GOTARIO B GH) -->
           <div class="panel" style="display:flex; flex-direction:column; gap:10px;">
             <div class="panel-title" style="margin-bottom:0; display:flex; justify-content:space-between; align-items:center;">
-              <span>💧 AGUA &amp; GOTARIOS (KH / GH)</span>
+              <span>💧 AGUA RO &amp; GOTARIOS (KH / GH)</span>
               <span id="poWaterTdsBadge" style="font-size:10px; color:#7dd3fc; font-weight:700;">~108 ppm</span>
             </div>
 
             <div class="po-field-grid">
               <div class="po-field" style="grid-column: 1 / -1;">
-                <label for="poWaterProfileSel">Perfil Objetivo</label>
+                <label for="poWaterProfileSel">Perfil Objetivo (Agua base: Ósmosis Inversa)</label>
                 <select id="poWaterProfileSel" onchange="seleccionarPerfilAguaPourover()">
-                  <option value="clarity" selected>Alta Claridad (39 KH / 69 GH · ~108 TDS)</option>
-                  <option value="floral">Ligera / Floral (30 KH / 55 GH · ~85 TDS)</option>
-                  <option value="balanced">Balance / Dulzor (40 KH / 80 GH · ~120 TDS)</option>
+                  <option value="clarity" selected>Filtrados Alta Claridad (39 KH / 69 GH · ~108 TDS)</option>
+                  <option value="floral">Filtrados Ligera / Floral (30 KH / 55 GH · ~85 TDS)</option>
+                  <option value="balanced">Filtrados Balance / Dulzor (40 KH / 80 GH · ~120 TDS)</option>
+                  <option value="espresso">Espresso RO Cero Sarro (45 KH / 65 GH · ~110 TDS)</option>
                   <option value="custom">Personalizado (editar KH / GH)</option>
                 </select>
               </div>
               <div class="po-field" style="grid-column: 1 / -1;">
-                <label for="poKettleVolInp">Volumen Hervidor (ml)</label>
+                <label for="poKettleVolInp">Volumen Hervidor / Tanque (ml)</label>
                 <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                   <input type="number" id="poKettleVolInp" step="any" min="100" max="5000" value="800"
                     style="flex:1 1 90px;" oninput="actualizarCalculadoraAguaPourover()">
@@ -3156,6 +3157,18 @@
                 <label for="poTargetGhInp">Meta GH (ppm)</label>
                 <input type="number" id="poTargetGhInp" step="any" min="0" max="250" value="69"
                   oninput="marcarAguaPersonalizadaPourover()">
+              </div>
+              <div class="po-field">
+                <label for="poBaseKhInp">Base RO KH (ppm)</label>
+                <input type="number" id="poBaseKhInp" step="any" min="0" max="60" value="0"
+                  title="Dureza de carbonatos residual de tu ósmosis inversa (0 si RO pura)"
+                  oninput="actualizarCalculadoraAguaPourover()">
+              </div>
+              <div class="po-field">
+                <label for="poBaseGhInp">Base RO GH (ppm)</label>
+                <input type="number" id="poBaseGhInp" step="any" min="0" max="60" value="0"
+                  title="Dureza general residual de tu ósmosis inversa (0 si RO pura)"
+                  oninput="actualizarCalculadoraAguaPourover()">
               </div>
               <div class="po-field" style="grid-column: 1 / -1;">
                 <label for="poDropWeightInp">Calibración Gotario (g/gota)</label>
@@ -3184,7 +3197,7 @@
               </div>
             </div>
             <div id="poWaterFormulaHint" style="font-size:10.5px; color:var(--muted); line-height:1.35;">
-              Stock A: 2,5 g / 50 g (50 mg/ml) · Stock B: 5 g / 50 g (100 mg/ml) · Tip: pesa 20 gotas y divide ÷ 20.
+              Agua base Ósmosis Inversa (0% calcio = 0 sarro en termobloque) · Stock A: 2,5 g/50 g · Stock B: 5 g/50 g.
             </div>
           </div>
         </div>
@@ -6300,12 +6313,14 @@
       const beanNameHint = (meta && meta.bean) || (log && log.bean) || '';
       const beanCtx = resolverContextoGranoCsv({ beanName: beanNameHint, meta, dose: dosis });
       const beanVals = construirValoresGranoCsv(beanCtx);
+      const waterChem = typeof calcularGotasAguaHervidor === 'function' ? calcularGotasAguaHervidor() : null;
 
       const headerCols = [
         'Tiempo(s)', 'Temperatura(C)', 'Presion(Bar)', 'Presion_Meta(Bar)', 'Peso(g)', 'Caudal(g/s)', 'Ratio(1:X)', 'Dosis(g)', 'Freno',
         'Fecha_Hora', 'Modo', 'Molienda_DF54', 'Temp_Meta_C', 'Temp_Prom_C', 'Temp_Min_C', 'Temp_Max_C',
         'Presion_Pico_Bar', 'Caudal_Prom_g_s', 'Peso_Final_g', 'Ratio_Final', 'Duracion_s', 'Primera_Gota_s',
         'Freno_Detalle', 'Nota_Temp_Pct', 'Nota_Pres_Pct', 'Diagnostico',
+        'Agua_Base', 'Agua_Perfil', 'Agua_KH_ppm', 'Agua_GH_ppm', 'Gotas_Bicarbonato_A', 'Gotas_Epsom_B',
         ...CSV_BEAN_HEADERS
       ];
       const staticTailCols = [
@@ -6326,6 +6341,12 @@
         noteTempStr,
         notePresStr,
         (diag && diag.shortBadge) ? diag.shortBadge : '',
+        waterChem ? `Osmosis Inversa (${waterChem.baseKh}/${waterChem.baseGh} ppm)` : 'Osmosis Inversa',
+        waterChem ? waterChem.profileLabel : '',
+        waterChem ? String(waterChem.actualKh) : '',
+        waterChem ? String(waterChem.actualGh) : '',
+        waterChem ? String(waterChem.dropsA) : '',
+        waterChem ? String(waterChem.dropsB) : '',
         ...beanVals
       ];
 
@@ -6399,6 +6420,7 @@
         ['Contexto', 'Nota Estabilidad Presion Ultimo Shot', 'sPres', getPidSettingVal('sPres'), '%', '0-100 (8-10 bar)', 'Porcentaje de muestras entre 8 y 10 bar tras superar 4 bar'],
         ['Contexto', 'Duracion Ultimo Shot', 'tiempo', getPidSettingVal('tiempo'), 's', '-', 'Tiempo de contacto del ultimo shot'],
         ['Contexto', 'Presion Pico Ultimo Shot', 'peakP', getPidSettingVal('peakP'), 'bar', '-', 'Presion maxima registrada en el ultimo shot'],
+        ['Contexto', 'Agua Base & Mineralizacion', 'waterChem', typeof calcularGotasAguaHervidor === 'function' ? (() => { const wc = calcularGotasAguaHervidor(); return `Osmosis Inversa (Base ${wc.baseKh}/${wc.baseGh}) -> ${wc.actualKh} KH / ${wc.actualGh} GH (${wc.dropsA} gotas A + ${wc.dropsB} gotas B en ${wc.volMl}ml)`; })() : 'Osmosis Inversa', 'ppm', 'Sin Ca / 0 sarro', 'Agua base RO remineralizada con NaHCO3 (A) + MgSO4 (B)'],
 
         ['PID_Reposo', 'PID Kp Reposo (Fuerza)', 'kpr', kpr, '-', '>= 0', 'Ganancia proporcional en reposo'],
         ['PID_Reposo', 'PID Ki Reposo (Inercia)', 'kir', getPidSettingVal('kir', 'kir'), '-', '>= 0', 'Ganancia integral en reposo'],
@@ -9824,14 +9846,16 @@
       renderizarVistaPourover(lastPoCurveData || { state: 0, elapsed: 0, currentWeight: 0, currentFlow: 0, weight: [], flow: [] });
     }
 
-    // --- CALCULADORA DE MINERALIZACIÓN DE AGUA PARA FILTRADOS (GOTARIO A KH + GOTARIO B GH) ---
+    // --- CALCULADORA DE MINERALIZACIÓN DE AGUA RO PARA CAFÉ (GOTARIO A KH + GOTARIO B GH) ---
+    // Base Ósmosis Inversa (RO) sin calcio = 0 sarro en termobloque + control exacto de KH/GH.
     // Stock A: 2.5g NaHCO3 / 50g (50 mg/g). Factor CaCO3 eq = 50.04 / 84.01 ≈ 0.5956
     // Stock B: 5.0g MgSO4·7H2O / 50g (100 mg/g). Factor CaCO3 eq = 100.09 / 246.47 ≈ 0.4061
     const PO_WATER_PROFILES = {
-      clarity: { label: 'Alta Claridad (39 KH / 69 GH)', kh: 39, gh: 69 },
-      floral: { label: 'Ligera / Floral (30 KH / 55 GH)', kh: 30, gh: 55 },
-      balanced: { label: 'Balance / Dulzor (40 KH / 80 GH)', kh: 40, gh: 80 },
-      custom: { label: 'Personalizado', kh: null, gh: null }
+      clarity: { label: 'Filtrados Alta Claridad RO (39 KH / 69 GH)', kh: 39, gh: 69 },
+      floral: { label: 'Filtrados Ligera / Floral RO (30 KH / 55 GH)', kh: 30, gh: 55 },
+      balanced: { label: 'Filtrados Balance / Dulzor RO (40 KH / 80 GH)', kh: 40, gh: 80 },
+      espresso: { label: 'Espresso RO Cero Sarro (45 KH / 65 GH)', kh: 45, gh: 65 },
+      custom: { label: 'Personalizado RO', kh: null, gh: null }
     };
 
     function calcularGotasAguaHervidor(opts = {}) {
@@ -9839,6 +9863,8 @@
       const dropG = Math.max(0.01, parseFloat(String(opts.dropG ?? document.getElementById('poDropWeightInp')?.value ?? '0.05').replace(',', '.')) || 0.05);
       const targetKh = Math.max(0, parseFloat(String(opts.targetKh ?? document.getElementById('poTargetKhInp')?.value ?? '39').replace(',', '.')) || 0);
       const targetGh = Math.max(0, parseFloat(String(opts.targetGh ?? document.getElementById('poTargetGhInp')?.value ?? '69').replace(',', '.')) || 0);
+      const baseKh = Math.max(0, parseFloat(String(opts.baseKh ?? document.getElementById('poBaseKhInp')?.value ?? '0').replace(',', '.')) || 0);
+      const baseGh = Math.max(0, parseFloat(String(opts.baseGh ?? document.getElementById('poBaseGhInp')?.value ?? '0').replace(',', '.')) || 0);
       const profileId = String(opts.profileId ?? document.getElementById('poWaterProfileSel')?.value ?? 'clarity');
 
       // ppm de CaCO3 por gota en volMl
@@ -9847,20 +9873,26 @@
       const khPerDrop = (mgPerDropA * 0.5956) * (1000.0 / volMl);
       const ghPerDrop = (mgPerDropB * 0.4061) * (1000.0 / volMl);
 
-      const dropsA = khPerDrop > 0 ? Math.round(targetKh / khPerDrop) : 0;
-      const dropsB = ghPerDrop > 0 ? Math.round(targetGh / ghPerDrop) : 0;
+      const needKh = Math.max(0, targetKh - baseKh);
+      const needGh = Math.max(0, targetGh - baseGh);
+      const dropsA = khPerDrop > 0 ? Math.round(needKh / khPerDrop) : 0;
+      const dropsB = ghPerDrop > 0 ? Math.round(needGh / ghPerDrop) : 0;
 
-      const actualKh = Math.round(dropsA * khPerDrop);
-      const actualGh = Math.round(dropsB * ghPerDrop);
+      const addedKh = Math.round(dropsA * khPerDrop);
+      const addedGh = Math.round(dropsB * ghPerDrop);
+      const actualKh = Math.round(baseKh + (dropsA * khPerDrop));
+      const actualGh = Math.round(baseGh + (dropsB * ghPerDrop));
       const totalMgA = dropsA * mgPerDropA;
       const totalMgB = dropsB * mgPerDropB;
       const approxTds = actualKh + actualGh;
 
       return {
         profileId,
-        profileLabel: (PO_WATER_PROFILES[profileId] && PO_WATER_PROFILES[profileId].label) || 'Personalizado',
+        profileLabel: (PO_WATER_PROFILES[profileId] && PO_WATER_PROFILES[profileId].label) || 'Personalizado RO',
         volMl: Math.round(volMl),
         dropG,
+        baseKh,
+        baseGh,
         targetKh,
         targetGh,
         dropsA,
@@ -9871,6 +9903,8 @@
         totalMgB,
         khPerDrop,
         ghPerDrop,
+        addedKh,
+        addedGh,
         actualKh,
         actualGh,
         approxTds
@@ -9915,15 +9949,18 @@
       if (aSub) aSub.textContent = `~${res.totalMgA.toFixed(1)} mg · ~${res.actualKh} ppm KH (${res.khPerDrop.toFixed(1)}/gota)`;
       if (bVal) bVal.textContent = `${res.dropsB} ${res.dropsB === 1 ? 'gota' : 'gotas'}`;
       if (bSub) bSub.textContent = `~${res.totalMgB.toFixed(1)} mg · ~${res.actualGh} ppm GH (${res.ghPerDrop.toFixed(1)}/gota)`;
-      if (tdsBadge) tdsBadge.textContent = `~${res.approxTds} ppm TDS`;
+      if (tdsBadge) tdsBadge.textContent = `RO + gotas ≈ ${res.approxTds} ppm TDS`;
       if (hintEl) {
-        hintEl.textContent = `Hervidor ${res.volMl} ml · Gotero ${res.dropG.toFixed(3).replace(/0$/, '')} g/gota (${res.mgPerDropA.toFixed(1)} mg A / ${res.mgPerDropB.toFixed(1)} mg B) · Pesa 20 gotas ÷ 20 para calibrar.`;
+        const baseTxt = (res.baseKh > 0 || res.baseGh > 0) ? `Base RO ${res.baseKh}/${res.baseGh} ppm` : 'Agua base RO (0 sarro CaCO3)';
+        hintEl.textContent = `${baseTxt} · ${res.volMl} ml · Gotero ${res.dropG.toFixed(3).replace(/0$/, '')} g/gota (${res.mgPerDropA.toFixed(1)} mg A / ${res.mgPerDropB.toFixed(1)} mg B)`;
       }
 
       localStorage.setItem('po_water_chem', JSON.stringify({
         profileId: res.profileId,
         volMl: res.volMl,
         dropG: res.dropG,
+        baseKh: res.baseKh,
+        baseGh: res.baseGh,
         targetKh: res.targetKh,
         targetGh: res.targetGh
       }));
@@ -9938,12 +9975,15 @@
           }
           if (saved.volMl && document.getElementById('poKettleVolInp')) document.getElementById('poKettleVolInp').value = String(saved.volMl);
           if (saved.dropG && document.getElementById('poDropWeightInp')) document.getElementById('poDropWeightInp').value = String(saved.dropG);
+          if (saved.baseKh !== undefined && document.getElementById('poBaseKhInp')) document.getElementById('poBaseKhInp').value = String(saved.baseKh);
+          if (saved.baseGh !== undefined && document.getElementById('poBaseGhInp')) document.getElementById('poBaseGhInp').value = String(saved.baseGh);
           if (saved.targetKh !== undefined && document.getElementById('poTargetKhInp')) document.getElementById('poTargetKhInp').value = String(saved.targetKh);
           if (saved.targetGh !== undefined && document.getElementById('poTargetGhInp')) document.getElementById('poTargetGhInp').value = String(saved.targetGh);
         }
       } catch { }
       actualizarCalculadoraAguaPourover();
     }
+    cargarConfigAguaPourover();
 
     let currentMainView = 'espresso'; // 'espresso' | 'pourover'
     let poSelectedBeanId = localStorage.getItem('po_selected_bean_id') !== null
