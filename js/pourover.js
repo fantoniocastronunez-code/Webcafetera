@@ -1,0 +1,1338 @@
+// --- ESTACIÓN DE CAFÉS FILTRADOS / POUR-OVER (V60, ORIGAMI, AEROPRESS) ---
+let poPollTimer = null;
+let lastPoCurveData = null;
+
+const POUROVER_RECIPES = {
+  v60: {
+    ratio: 16.0,
+    metaTip: '🌡️ 92–94°C · 🫘 Molienda media-fina · V60 clásico equilibrado (~2:55)',
+    buildStages: (d, w) => {
+      const bloomW = Math.min(w, Math.round(d * 2.5));
+      const firstW = Math.round(w * 0.60);
+      return [
+        { name: '1. Bloom', startSec: 0, endSec: 45, targetW: bloomW, tip: `Vierte hasta ${bloomW}g, swirl suave y deja desgasificar hasta 0:45` },
+        { name: '2. Primer Vertido', startSec: 45, endSec: 75, targetW: firstW, tip: `Vierte en espiral constante (4–5 g/s) hasta ${firstW}g` },
+        { name: '3. Segundo Vertido', startSec: 75, endSec: 105, targetW: w, tip: `Completa ${w}g antes de 1:45 y gira suavemente` },
+        { name: '4. Drawdown', startSec: 105, endSec: 175, targetW: w, tip: `Espera el drenado final (~2:55) con cama plana` }
+      ];
+    }
+  },
+  v60_hoff: {
+    ratio: 16.7,
+    metaTip: '🌡️ 94–97°C · 🫘 Molienda media-fina · 5 pulsos uniformes de Hoffmann (1 taza ~3:00)',
+    buildStages: (d, w) => {
+      const p = (frac) => Math.round(w * frac);
+      return [
+        { name: '1. Bloom (20%)', startSec: 0, endSec: 45, targetW: p(0.20), tip: `Vierte ${p(0.20)}g rápido, swirl suave y espera a 0:45` },
+        { name: '2. Pulso 40%', startSec: 45, endSec: 70, targetW: p(0.40), tip: `Vierte circular suave hasta ${p(0.40)}g entre 0:45 y 1:00` },
+        { name: '3. Pulso 60%', startSec: 70, endSec: 95, targetW: p(0.60), tip: `Sube hasta ${p(0.60)}g manteniendo nivel constante` },
+        { name: '4. Pulso 80%', startSec: 95, endSec: 120, targetW: p(0.80), tip: `Lleva el peso a ${p(0.80)}g sin agitar de más` },
+        { name: '5. Final + Swirl', startSec: 120, endSec: 180, targetW: w, tip: `Completa ${w}g, haz swirl final suave y drena hasta ~3:00` }
+      ];
+    }
+  },
+  v60_46: {
+    ratio: 15.0,
+    metaTip: '🌡️ 88–92°C · 🫘 Molienda media-gruesa · Tetsu Kasuya 4:6 (40% sabor + 60% fuerza)',
+    buildStages: (d, w) => {
+      const stepW = Math.round(w / 5);
+      return [
+        { name: '1. Dulzor/Acidez (20%)', startSec: 0, endSec: 45, targetW: stepW, tip: `Vierte ${stepW}g; menos agua inicial enfatiza dulzor, espera drenar` },
+        { name: '2. Balance 40%', startSec: 45, endSec: 90, targetW: stepW * 2, tip: `Sube a ${stepW * 2}g (completa el primer 40% de sabor)` },
+        { name: '3. Fuerza I (60%)', startSec: 90, endSec: 135, targetW: stepW * 3, tip: `Primer pulso del 60% hasta ${stepW * 3}g` },
+        { name: '4. Fuerza II (80%)', startSec: 135, endSec: 175, targetW: stepW * 4, tip: `Segundo pulso de fuerza hasta ${stepW * 4}g` },
+        { name: '5. Final (100%)', startSec: 175, endSec: 215, targetW: w, tip: `Completa ${w}g y deja drenar completo antes de retirar V60` }
+      ];
+    }
+  },
+  origami: {
+    ratio: 15.5,
+    metaTip: '🌡️ 92–94°C · 🫘 Molienda media · Origami 5 pulsos iguales (cono V60 o Wave)',
+    buildStages: (d, w) => {
+      const stepW = Math.round(w / 5);
+      return [
+        { name: '1. Bloom Dulce', startSec: 0, endSec: 45, targetW: stepW, tip: `Vierte ${stepW}g suave en espiral y deja desgasificar` },
+        { name: '2. Pulso Acidez', startSec: 45, endSec: 90, targetW: stepW * 2, tip: `Sube hasta ${stepW * 2}g con chorro central medio` },
+        { name: '3. Pulso Cuerpo', startSec: 90, endSec: 130, targetW: stepW * 3, tip: `Lleva el peso a ${stepW * 3}g manteniendo nivel parejo` },
+        { name: '4. Pulso Balance', startSec: 130, endSec: 165, targetW: stepW * 4, tip: `Lleva el peso a ${stepW * 4}g` },
+        { name: '5. Pulso Final', startSec: 165, endSec: 210, targetW: w, tip: `Completa ${w}g y deja drenar hasta cama plana` }
+      ];
+    }
+  },
+  ori_wave: {
+    ratio: 16.0,
+    metaTip: '🌡️ 92–94°C · 🫘 Molienda media · Origami con filtro Kalita Wave (3 vertidos dulces)',
+    buildStages: (d, w) => {
+      const bloomW = Math.min(w, Math.round(d * 3.0));
+      const midW = Math.round(w * 0.65);
+      return [
+        { name: '1. Bloom Wave', startSec: 0, endSec: 45, targetW: bloomW, tip: `Moja suavemente con ${bloomW}g (3x dosis) y espera hasta 0:45` },
+        { name: '2. Espiral Dulce', startSec: 45, endSec: 85, targetW: midW, tip: `Vierte en espiral constante sin tocar paredes hasta ${midW}g` },
+        { name: '3. Centro & Drenado', startSec: 85, endSec: 165, targetW: w, tip: `Completa ${w}g con chorro central suave y espera ~2:45` }
+      ];
+    }
+  },
+  ori_clar: {
+    ratio: 16.5,
+    metaTip: '🌡️ 93–95°C · 🫘 Molienda media-fina · Origami filtro cónico rápido (máxima claridad floral)',
+    buildStages: (d, w) => {
+      const bloomW = Math.min(w, Math.round(d * 2.5));
+      return [
+        { name: '1. Bloom Limpio', startSec: 0, endSec: 40, targetW: bloomW, tip: `Vierte ${bloomW}g suave con mínima agitación hasta 0:40` },
+        { name: '2. Vertido Continuo', startSec: 40, endSec: 95, targetW: w, tip: `Chorro continuo central-espiral (4 g/s) hasta ${w}g` },
+        { name: '3. Drawdown Rápido', startSec: 95, endSec: 145, targetW: w, tip: `Sin swirl extra: deja caer rápido (~2:25) para alta limpieza` }
+      ];
+    }
+  },
+  sw_god: {
+    ratio: 15.0,
+    metaTip: '🌡️ Paso 1: ~90°C · Paso 2: ~70°C · 🫘 Molienda media-fina · Switch Receta Dios (Kasuya)',
+    buildStages: (d, w) => {
+      const p1 = Math.round(w * 0.20);
+      const p2 = Math.round(w * 0.47);
+      return [
+        { name: '1. Abierta: Bloom', startSec: 0, endSec: 30, targetW: p1, tip: `VÁLVULA ABIERTA: vierte ${p1}g (~90°C) y deja drenar hasta 0:30` },
+        { name: '2. Abierta: Percolado', startSec: 30, endSec: 75, targetW: p2, tip: `VÁLVULA ABIERTA: sube a ${p2}g (~90°C) y deja escurrir a 1:15` },
+        { name: '3. Cerrada: Inmersión 70°C', startSec: 75, endSec: 105, targetW: w, tip: `CIERRA VÁLVULA: vierte agua más fría (~70°C) hasta ${w}g` },
+        { name: '4. Abre y Drena', startSec: 105, endSec: 180, targetW: w, tip: `ABRE VÁLVULA a 1:45 y deja drenar completo (~3:00)` }
+      ];
+    }
+  },
+  sw_imm: {
+    ratio: 15.0,
+    metaTip: '🌡️ 93–96°C · 🫘 Molienda media · Switch 100% inmersión (cuerpo sedoso y consistencia)',
+    buildStages: (d, w) => [
+      { name: '1. Cerrada: Llenado', startSec: 0, endSec: 25, targetW: w, tip: `VÁLVULA CERRADA: vierte rápido los ${w}g empapando todo el café` },
+      { name: '2. Inmersión', startSec: 25, endSec: 120, targetW: w, tip: `Mantén válvula cerrada; rompe costra/swirl suave a 1:30` },
+      { name: '3. Abre y Drena', startSec: 120, endSec: 195, targetW: w, tip: `ABRE VÁLVULA a 2:00 y deja filtrar limpio hasta ~3:15` }
+    ]
+  },
+  sw_hyb: {
+    ratio: 16.0,
+    metaTip: '🌡️ 93°C · 🫘 Molienda media-fina · Switch Híbrido 50/50 (bloom inmersión + percolación + inmersión)',
+    buildStages: (d, w) => {
+      const bloomW = Math.min(w, Math.round(d * 3.0));
+      const midW = Math.round(w * 0.60);
+      return [
+        { name: '1. Cerrada: Bloom', startSec: 0, endSec: 45, targetW: bloomW, tip: `VÁLVULA CERRADA: vierte ${bloomW}g, mezcla suave y espera a 0:45` },
+        { name: '2. Abierta: Percola 60%', startSec: 45, endSec: 90, targetW: midW, tip: `ABRE VÁLVULA y vierte en espiral lento hasta ${midW}g` },
+        { name: '3. Cerrada: Inmersión', startSec: 90, endSec: 135, targetW: w, tip: `CIERRA VÁLVULA al 1:30, completa ${w}g y reposa hasta 2:15` },
+        { name: '4. Abre y Finaliza', startSec: 135, endSec: 175, targetW: w, tip: `ABRE VÁLVULA a 2:15 y espera drenado completo (~2:55)` }
+      ];
+    }
+  },
+  sw_cc: {
+    ratio: 16.0,
+    metaTip: '🌡️ 93°C · 🫘 Molienda media · Switch Coffee Chronicler (mitad abierta + mitad inmersión)',
+    buildStages: (d, w) => {
+      const halfW = Math.round(w * 0.50);
+      return [
+        { name: '1. Abierta: Mitad (50%)', startSec: 0, endSec: 45, targetW: halfW, tip: `VÁLVULA ABIERTA: vierte rápido hasta ${halfW}g y deja bajar a 0:45` },
+        { name: '2. Cerrada: Completa 100%', startSec: 45, endSec: 120, targetW: w, tip: `CIERRA VÁLVULA a 0:45, llena hasta ${w}g y deja en inmersión a 2:00` },
+        { name: '3. Abre y Drawdown', startSec: 120, endSec: 170, targetW: w, tip: `ABRE VÁLVULA a 2:00 y drena hasta ~2:50 con cama pareja` }
+      ];
+    }
+  },
+  b75_fast: {
+    ratio: 15.5,
+    metaTip: '🌡️ 92–94°C · 🫘 Molienda media-fina · Timemore B75 cama plana ultra-rápida (~2:15)',
+    buildStages: (d, w) => {
+      const bloomW = Math.min(w, Math.round(d * 3.0));
+      const midW = Math.round(w * 0.65);
+      return [
+        { name: '1. Bloom Plano', startSec: 0, endSec: 35, targetW: bloomW, tip: `Vierte ${bloomW}g cubriendo toda la cama plana; espera a 0:35` },
+        { name: '2. Vertido Circular', startSec: 35, endSec: 65, targetW: midW, tip: `Vierte concéntrico suave hasta ${midW}g (B75 drena muy rápido)` },
+        { name: '3. Pulso Final', startSec: 65, endSec: 95, targetW: w, tip: `Completa ${w}g en espiral pareja antes de 1:35` },
+        { name: '4. Drawdown B75', startSec: 95, endSec: 135, targetW: w, tip: `Drenado veloz (~2:15): dulzor limpio y sin astringencia` }
+      ];
+    }
+  },
+  b75_4p: {
+    ratio: 16.0,
+    metaTip: '🌡️ 93°C · 🫘 Molienda fina-media · B75 4 pulsos (claridad + dulzor en tuestes claros)',
+    buildStages: (d, w) => {
+      const bloomW = Math.min(w, Math.round(d * 2.5));
+      const p2 = Math.round(w * 0.55);
+      const p3 = Math.round(w * 0.80);
+      return [
+        { name: '1. Bloom', startSec: 0, endSec: 40, targetW: bloomW, tip: `Vierte ${bloomW}g + swirl ligero y espera hasta 0:40` },
+        { name: '2. Pulso 55%', startSec: 40, endSec: 70, targetW: p2, tip: `Sube hasta ${p2}g en círculos del centro hacia afuera` },
+        { name: '3. Pulso 80%', startSec: 70, endSec: 100, targetW: p3, tip: `Vierte suave al centro hasta ${p3}g` },
+        { name: '4. Final 100%', startSec: 100, endSec: 155, targetW: w, tip: `Completa ${w}g y deja drenar parejo hasta ~2:35` }
+      ];
+    }
+  },
+  b75_mel: {
+    ratio: 15.0,
+    metaTip: '🌡️ 91–93°C · 🫘 Molienda fina-media · B75 2 vertidos concentrados (alta dulzura y cuerpo)',
+    buildStages: (d, w) => {
+      const bloomW = Math.min(w, Math.round(d * 3.0));
+      return [
+        { name: '1. Bloom Generoso', startSec: 0, endSec: 40, targetW: bloomW, tip: `Vierte ${bloomW}g (3x), swirl suave para nivelar cama` },
+        { name: '2. Vertido Único Lento', startSec: 40, endSec: 100, targetW: w, tip: `Vertido continuo central/pequeños círculos (3–4 g/s) hasta ${w}g` },
+        { name: '3. Drawdown', startSec: 100, endSec: 140, targetW: w, tip: `Swirl mínimo y deja drenar completo (~2:20)` }
+      ];
+    }
+  },
+  aeropress: {
+    ratio: 13.0,
+    metaTip: '🌡️ 90–93°C · 🫘 Molienda media-fina · AeroPress clásica estándar balanceada',
+    buildStages: (d, w) => [
+      { name: '1. Vertido Total', startSec: 0, endSec: 25, targetW: w, tip: `Vierte los ${w}g rápido mojando toda la molienda` },
+      { name: '2. Inmersión', startSec: 25, endSec: 90, targetW: w, tip: `Pon el émbolo para crear vacío, swirl suave a 1:00` },
+      { name: '3. Presión Suave', startSec: 90, endSec: 125, targetW: w, tip: `Presiona con peso constante durante 30–35s hasta el siseo` }
+    ]
+  },
+  ap_hoff: {
+    ratio: 18.0,
+    metaTip: '🌡️ 95–99°C · 🫘 Molienda fina-media · AeroPress James Hoffmann (taza limpia estilo filtro)',
+    buildStages: (d, w) => [
+      { name: '1. Llenado Rápido', startSec: 0, endSec: 25, targetW: w, tip: `Vierte ${w}g sin revolver y sella inmediatamente con el émbolo` },
+      { name: '2. Espera + Swirl 2:00', startSec: 25, endSec: 150, targetW: w, tip: `A los 2:00 gira suavemente la AeroPress y deja decantar hasta 2:30` },
+      { name: '3. Presión Lenta', startSec: 150, endSec: 185, targetW: w, tip: `Presiona muy suave en 30s (para antes del siseo si buscas más limpieza)` }
+    ]
+  },
+  ap_inv: {
+    ratio: 10.0,
+    metaTip: '🌡️ 92°C · 🫘 Molienda media-fina · AeroPress Invertida concentrada (cuerpo intenso / tipo espresso)',
+    buildStages: (d, w) => {
+      const bloomW = Math.min(w, Math.round(d * 3.0));
+      return [
+        { name: '1. Invertida: Bloom', startSec: 0, endSec: 30, targetW: bloomW, tip: `En invertida: vierte ${bloomW}g y revuelve enérgico 10–15s` },
+        { name: '2. Llenar + Tapar', startSec: 30, endSec: 85, targetW: w, tip: `Completa ${w}g, coloca tapa con filtro enjuagado y espera a 1:25` },
+        { name: '3. Voltear y Presionar', startSec: 85, endSec: 125, targetW: w, tip: `Voltea con cuidado sobre la taza y presiona constante 35s` }
+      ];
+    }
+  },
+  ap_ice: {
+    ratio: 14.0,
+    defaultIced: true,
+    metaTip: '🌡️ ~94°C · 🫘 Molienda fina-media · AeroPress Iced / Flash Brew sobre hielo en el vaso',
+    buildStages: (d, hotW) => [
+      { name: '1. Vertido Caliente', startSec: 0, endSec: 25, targetW: hotW, tip: `Vierte ${hotW}g de agua caliente en AeroPress` },
+      { name: '2. Agitar + Inmersión', startSec: 25, endSec: 90, targetW: hotW, tip: `Revuelve 10s, pon émbolo y deja infusionar hasta 1:30` },
+      { name: '3. Press sobre Hielo', startSec: 90, endSec: 125, targetW: hotW, tip: `Presiona 30s directo sobre el hielo del vaso y agita` }
+    ]
+  },
+  custom: {
+    ratio: 0,
+    metaTip: '⚙️ Modo libre: define manualmente tu dosis de café, agua objetivo y curva en vivo',
+    buildStages: (d, w) => [
+      { name: 'Vertido Libre', startSec: 0, endSec: 180, targetW: w, tip: `Objetivo libre hasta ${w}g (${(w / d).toFixed(1)}:1)` }
+    ]
+  }
+};
+
+function obtenerBalanceHieloPourover(method, dose, totalWater) {
+  const total = Math.max(50, Number(totalWater || 240));
+  const d = Math.max(5, Number(dose || 15));
+  const icedSw = document.getElementById('poIcedSwitch');
+  const iceSel = document.getElementById('poIcePctSel');
+  const iced = icedSw ? Boolean(icedSw.checked) : (localStorage.getItem('po_iced_enabled') === '1');
+  const rawPct = parseFloat(iceSel ? iceSel.value : (localStorage.getItem('po_ice_pct') || '40'));
+  const icePct = (Number.isFinite(rawPct) && rawPct >= 20 && rawPct <= 60) ? rawPct : 40;
+  const iceWater = iced ? Math.round(total * (icePct / 100)) : 0;
+  const pourWater = iced ? Math.max(40, Math.round(total - iceWater)) : Math.round(total);
+  return {
+    iced,
+    icePct,
+    dose: d,
+    totalWater: Math.round(total),
+    iceWater,
+    pourWater
+  };
+}
+
+function actualizarResumenHieloPourover(split) {
+  const s = split || obtenerBalanceHieloPourover();
+  const iceSel = document.getElementById('poIcePctSel');
+  const infoEl = document.getElementById('poIcedSplitInfo');
+  if (iceSel) iceSel.hidden = !s.iced;
+  if (infoEl) {
+    infoEl.hidden = !s.iced;
+    if (s.iced) {
+      infoEl.innerHTML =
+        `🧊 Hielo en jarra: <b style="color:#7dd3fc;">${s.iceWater}g</b> (${s.icePct}%) · 🔥 Agua caliente a verter: <b style="color:#fbbf24;">${s.pourWater}g</b> (${100 - s.icePct}%)<br>` +
+        `<span style="color:#94a3b8;">Ajuste barista: muele ~15–20% más fino · sube +1–2°C el agua · tara con el hielo ya puesto</span>`;
+    }
+  }
+}
+
+function alternarModoHieloPourover() {
+  const icedSw = document.getElementById('poIcedSwitch');
+  localStorage.setItem('po_iced_enabled', (icedSw && icedSw.checked) ? '1' : '0');
+  enviarConfigPourover(false);
+}
+
+function cambiarModoHieloPourover() {
+  const iceSel = document.getElementById('poIcePctSel');
+  if (iceSel) localStorage.setItem('po_ice_pct', String(iceSel.value));
+  enviarConfigPourover(false);
+}
+
+function obtenerEtapasFiltrado(method, dose, totalWater, icedOverride = null) {
+  const d = Math.max(5, Number(dose || 15));
+  const split = icedOverride || obtenerBalanceHieloPourover(method, d, totalWater);
+  const rec = POUROVER_RECIPES[method] || POUROVER_RECIPES.v60;
+  const stages = rec.buildStages(d, split.pourWater);
+  if (split.iced && stages.length > 0) {
+    stages[0] = {
+      ...stages[0],
+      tip: `🧊 Hielo ${split.iceWater}g en jarra (tara a 0.0g) · ${stages[0].tip}`
+    };
+  }
+  return stages;
+}
+
+function actualizarTipRecetaFiltrado(method, split = null) {
+  const tipEl = document.getElementById('poRecipeMetaTip');
+  if (!tipEl) return;
+  const rec = POUROVER_RECIPES[method] || POUROVER_RECIPES.v60;
+  const s = split || obtenerBalanceHieloPourover(method);
+  actualizarResumenHieloPourover(s);
+  tipEl.textContent = s.iced
+    ? `${rec.metaTip} · 🧊 Flash Brew (${s.pourWater}g cal. + ${s.iceWater}g hielo · muele -15–20% más fino)`
+    : rec.metaTip;
+}
+
+function formatearMinSeg(sec) {
+  const s = Math.max(0, Number(sec || 0));
+  const m = Math.floor(s / 60);
+  const rem = (s - m * 60).toFixed(1).padStart(4, '0');
+  return `${m}:${rem}`;
+}
+
+function cambiarRecetaFiltrado(recalcularRatioDefault, onlyPreview = false) {
+  const methodEl = document.getElementById('poMethodSel');
+  const method = methodEl ? methodEl.value : 'v60';
+  const dose = parseFloat(String(document.getElementById('poDoseInp')?.value || '15').replace(',', '.')) || 15.0;
+  const waterEl = document.getElementById('poWaterInp');
+  const icedSw = document.getElementById('poIcedSwitch');
+  const rec = POUROVER_RECIPES[method];
+  if (recalcularRatioDefault && rec && rec.ratio > 0 && waterEl) {
+    waterEl.value = Math.round(dose * rec.ratio);
+  }
+  if (recalcularRatioDefault && rec && rec.defaultIced && icedSw && !icedSw.checked) {
+    icedSw.checked = true;
+    localStorage.setItem('po_iced_enabled', '1');
+  }
+  localStorage.setItem('po_selected_method', method);
+  localStorage.setItem('po_dose_val', String(dose));
+  if (waterEl) localStorage.setItem('po_water_val', String(waterEl.value));
+  enviarConfigPourover(onlyPreview);
+}
+
+function enviarConfigPourover(onlyPreview = false) {
+  const method = document.getElementById('poMethodSel')?.value || 'v60';
+  const dose = parseFloat(String(document.getElementById('poDoseInp')?.value || '15').replace(',', '.')) || 15.0;
+  const totalWater = parseFloat(String(document.getElementById('poWaterInp')?.value || '240').replace(',', '.')) || 240;
+  const split = obtenerBalanceHieloPourover(method, dose, totalWater);
+  actualizarTipRecetaFiltrado(method, split);
+  localStorage.setItem('po_selected_method', method);
+  localStorage.setItem('po_dose_val', String(dose));
+  localStorage.setItem('po_water_val', String(totalWater));
+  if (!onlyPreview && typeof ikapeOnline !== 'undefined' && ikapeOnline) {
+    fetch(`http://192.168.1.190/pouroverCmd?action=config&method=${encodeURIComponent(method)}&dose=${dose}&water=${split.pourWater}`).catch(() => { });
+  }
+  renderizarVistaPourover(lastPoCurveData || { state: 0, elapsed: 0, currentWeight: 0, currentFlow: 0, weight: [], flow: [] });
+}
+
+// --- CALCULADORA DE MINERALIZACIÓN DE AGUA RO PARA CAFÉ (GOTARIO A KH + GOTARIO B GH) ---
+// Base Ósmosis Inversa (RO) sin calcio = 0 sarro en termobloque + control exacto de KH/GH.
+// Stock A: 2.5g NaHCO3 / 50g (50 mg/g). Factor CaCO3 eq = 50.04 / 84.01 ≈ 0.5956
+// Stock B: 5.0g MgSO4·7H2O / 50g (100 mg/g). Factor CaCO3 eq = 100.09 / 246.47 ≈ 0.4061
+const PO_WATER_PROFILES = {
+  clarity: { label: 'Filtrados Alta Claridad RO (39 KH / 69 GH)', kh: 39, gh: 69 },
+  floral: { label: 'Filtrados Ligera / Floral RO (30 KH / 55 GH)', kh: 30, gh: 55 },
+  balanced: { label: 'Filtrados Balance / Dulzor RO (40 KH / 80 GH)', kh: 40, gh: 80 },
+  espresso: { label: 'Espresso RO Cero Sarro (45 KH / 65 GH)', kh: 45, gh: 65 },
+  custom: { label: 'Personalizado RO', kh: null, gh: null }
+};
+
+function calcularGotasAguaHervidor(opts = {}) {
+  const volMl = Math.max(50, parseFloat(String(opts.volMl ?? document.getElementById('poKettleVolInp')?.value ?? '800').replace(',', '.')) || 800);
+  const dropG = Math.max(0.01, parseFloat(String(opts.dropG ?? document.getElementById('poDropWeightInp')?.value ?? '0.05').replace(',', '.')) || 0.05);
+  const targetKh = Math.max(0, parseFloat(String(opts.targetKh ?? document.getElementById('poTargetKhInp')?.value ?? '39').replace(',', '.')) || 0);
+  const targetGh = Math.max(0, parseFloat(String(opts.targetGh ?? document.getElementById('poTargetGhInp')?.value ?? '69').replace(',', '.')) || 0);
+  const baseKh = Math.max(0, parseFloat(String(opts.baseKh ?? document.getElementById('poBaseKhInp')?.value ?? '0').replace(',', '.')) || 0);
+  const baseGh = Math.max(0, parseFloat(String(opts.baseGh ?? document.getElementById('poBaseGhInp')?.value ?? '0').replace(',', '.')) || 0);
+  const profileId = String(opts.profileId ?? document.getElementById('poWaterProfileSel')?.value ?? 'clarity');
+
+  // ppm de CaCO3 por gota en volMl
+  const mgPerDropA = dropG * 50.0;
+  const mgPerDropB = dropG * 100.0;
+  const khPerDrop = (mgPerDropA * 0.5956) * (1000.0 / volMl);
+  const ghPerDrop = (mgPerDropB * 0.4061) * (1000.0 / volMl);
+
+  const needKh = Math.max(0, targetKh - baseKh);
+  const needGh = Math.max(0, targetGh - baseGh);
+  const dropsA = khPerDrop > 0 ? Math.round(needKh / khPerDrop) : 0;
+  const dropsB = ghPerDrop > 0 ? Math.round(needGh / ghPerDrop) : 0;
+
+  const addedKh = Math.round(dropsA * khPerDrop);
+  const addedGh = Math.round(dropsB * ghPerDrop);
+  const actualKh = Math.round(baseKh + (dropsA * khPerDrop));
+  const actualGh = Math.round(baseGh + (dropsB * ghPerDrop));
+  const totalMgA = dropsA * mgPerDropA;
+  const totalMgB = dropsB * mgPerDropB;
+  const approxTds = actualKh + actualGh;
+
+  return {
+    profileId,
+    profileLabel: (PO_WATER_PROFILES[profileId] && PO_WATER_PROFILES[profileId].label) || 'Personalizado RO',
+    volMl: Math.round(volMl),
+    dropG,
+    baseKh,
+    baseGh,
+    targetKh,
+    targetGh,
+    dropsA,
+    dropsB,
+    mgPerDropA,
+    mgPerDropB,
+    totalMgA,
+    totalMgB,
+    khPerDrop,
+    ghPerDrop,
+    addedKh,
+    addedGh,
+    actualKh,
+    actualGh,
+    approxTds
+  };
+}
+
+function seleccionarPerfilAguaPourover() {
+  const sel = document.getElementById('poWaterProfileSel');
+  const pid = sel ? sel.value : 'clarity';
+  const prof = PO_WATER_PROFILES[pid];
+  if (prof && prof.kh !== null && prof.gh !== null) {
+    const khEl = document.getElementById('poTargetKhInp');
+    const ghEl = document.getElementById('poTargetGhInp');
+    if (khEl) khEl.value = String(prof.kh);
+    if (ghEl) ghEl.value = String(prof.gh);
+  }
+  actualizarCalculadoraAguaPourover();
+}
+
+function marcarAguaPersonalizadaPourover() {
+  const sel = document.getElementById('poWaterProfileSel');
+  if (sel) sel.value = 'custom';
+  actualizarCalculadoraAguaPourover();
+}
+
+function fijarVolumenHervidor(ml) {
+  const volEl = document.getElementById('poKettleVolInp');
+  if (volEl) volEl.value = String(ml);
+  actualizarCalculadoraAguaPourover();
+}
+
+function actualizarCalculadoraAguaPourover() {
+  const res = calcularGotasAguaHervidor();
+  const aVal = document.getElementById('poDropsAVal');
+  const aSub = document.getElementById('poDropsASub');
+  const bVal = document.getElementById('poDropsBVal');
+  const bSub = document.getElementById('poDropsBSub');
+  const tdsBadge = document.getElementById('poWaterTdsBadge');
+  const hintEl = document.getElementById('poWaterFormulaHint');
+
+  if (aVal) aVal.textContent = `${res.dropsA} ${res.dropsA === 1 ? 'gota' : 'gotas'}`;
+  if (aSub) aSub.textContent = `~${res.totalMgA.toFixed(1)} mg · ~${res.actualKh} ppm KH (${res.khPerDrop.toFixed(1)}/gota)`;
+  if (bVal) bVal.textContent = `${res.dropsB} ${res.dropsB === 1 ? 'gota' : 'gotas'}`;
+  if (bSub) bSub.textContent = `~${res.totalMgB.toFixed(1)} mg · ~${res.actualGh} ppm GH (${res.ghPerDrop.toFixed(1)}/gota)`;
+  if (tdsBadge) tdsBadge.textContent = `RO + gotas ≈ ${res.approxTds} ppm TDS`;
+  if (hintEl) {
+    const baseTxt = (res.baseKh > 0 || res.baseGh > 0) ? `Base RO ${res.baseKh}/${res.baseGh} ppm` : 'Agua base RO (0 sarro CaCO3)';
+    hintEl.textContent = `${baseTxt} · ${res.volMl} ml · Gotero ${res.dropG.toFixed(3).replace(/0$/, '')} g/gota (${res.mgPerDropA.toFixed(1)} mg A / ${res.mgPerDropB.toFixed(1)} mg B)`;
+  }
+
+  localStorage.setItem('po_water_chem', JSON.stringify({
+    profileId: res.profileId,
+    volMl: res.volMl,
+    dropG: res.dropG,
+    baseKh: res.baseKh,
+    baseGh: res.baseGh,
+    targetKh: res.targetKh,
+    targetGh: res.targetGh
+  }));
+}
+
+function cargarConfigAguaPourover() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('po_water_chem') || 'null');
+    if (saved && typeof saved === 'object') {
+      if (saved.profileId && document.getElementById('poWaterProfileSel')) {
+        document.getElementById('poWaterProfileSel').value = PO_WATER_PROFILES[saved.profileId] ? saved.profileId : 'clarity';
+      }
+      if (saved.volMl && document.getElementById('poKettleVolInp')) document.getElementById('poKettleVolInp').value = String(saved.volMl);
+      if (saved.dropG && document.getElementById('poDropWeightInp')) document.getElementById('poDropWeightInp').value = String(saved.dropG);
+      if (saved.baseKh !== undefined && document.getElementById('poBaseKhInp')) document.getElementById('poBaseKhInp').value = String(saved.baseKh);
+      if (saved.baseGh !== undefined && document.getElementById('poBaseGhInp')) document.getElementById('poBaseGhInp').value = String(saved.baseGh);
+      if (saved.targetKh !== undefined && document.getElementById('poTargetKhInp')) document.getElementById('poTargetKhInp').value = String(saved.targetKh);
+      if (saved.targetGh !== undefined && document.getElementById('poTargetGhInp')) document.getElementById('poTargetGhInp').value = String(saved.targetGh);
+    }
+  } catch { }
+  actualizarCalculadoraAguaPourover();
+}
+
+let currentMainView = 'espresso'; // 'espresso' | 'pourover'
+let poSelectedBeanId = localStorage.getItem('po_selected_bean_id') !== null
+  ? Number(localStorage.getItem('po_selected_bean_id'))
+  : null;
+let poDeductedForRun = false;
+let poPrevState = 0;
+
+function poblarSelectorGranosPourover() {
+  const sel = document.getElementById('poBeanSel');
+  if (!sel) return;
+  const allBeans = Array.isArray(vaultBeansCache) ? vaultBeansCache : [];
+  const sortedBeans = [...allBeans].sort((a, b) => {
+    const af = parsearProcesoYTipoGrano(a).isFilter ? 0 : 1;
+    const bf = parsearProcesoYTipoGrano(b).isFilter ? 0 : 1;
+    return af - bf;
+  });
+  const availableBeans = sortedBeans.filter((b) => Number(b.remGrams || 0) > 0.05);
+
+  sel.innerHTML = '';
+  const noneOpt = document.createElement('option');
+  noneOpt.value = '';
+  noneOpt.textContent = allBeans.length === 0
+    ? 'Sin bolsas en caché (conecta .190)'
+    : '-- Sin descontar de la bóveda --';
+  sel.appendChild(noneOpt);
+
+  sortedBeans.forEach((b) => {
+    const rem = Math.max(0, Number(b.remGrams || 0));
+    const isFilter = parsearProcesoYTipoGrano(b).isFilter;
+    const isAct = !isFilter && Number(b.id) === Number(vaultActiveBeanId);
+    const opt = document.createElement('option');
+    opt.value = String(b.id);
+    const typePrefix = isFilter ? '🫖 ' : '☕ ';
+    opt.textContent = `${typePrefix}${isAct ? '★ ' : ''}${b.name} (${rem.toFixed(1)}g disp.)${rem <= 0.05 ? ' · Agotado' : ''}`;
+    if (rem <= 0.05 && Number(b.id) !== poSelectedBeanId) {
+      opt.disabled = true;
+    }
+    sel.appendChild(opt);
+  });
+
+  const hasChosen = poSelectedBeanId !== null && allBeans.some((b) => Number(b.id) === Number(poSelectedBeanId));
+  if (!hasChosen) {
+    const firstFilterAvail = availableBeans.find((b) => parsearProcesoYTipoGrano(b).isFilter);
+    const actOk = availableBeans.find((b) => Number(b.id) === Number(vaultActiveBeanId));
+    if (firstFilterAvail) poSelectedBeanId = Number(firstFilterAvail.id);
+    else if (actOk) poSelectedBeanId = Number(actOk.id);
+    else if (availableBeans.length > 0) poSelectedBeanId = Number(availableBeans[0].id);
+    else poSelectedBeanId = null;
+  }
+
+  sel.value = (poSelectedBeanId !== null) ? String(poSelectedBeanId) : '';
+  actualizarPreviewDescuentoPourover();
+}
+
+function seleccionarGranoPourover() {
+  const sel = document.getElementById('poBeanSel');
+  if (!sel) return;
+  poSelectedBeanId = (sel.value === '') ? null : Number(sel.value);
+  if (poSelectedBeanId !== null) {
+    localStorage.setItem('po_selected_bean_id', String(poSelectedBeanId));
+  } else {
+    localStorage.removeItem('po_selected_bean_id');
+  }
+  actualizarPreviewDescuentoPourover();
+}
+
+function actualizarPreviewDescuentoPourover() {
+  const infoEl = document.getElementById('poBeanStockInfo');
+  const fillEl = document.getElementById('poBeanStockFill');
+  const badgeEl = document.getElementById('poBeanKpiBadge');
+  const btnDeduct = document.getElementById('btnPoDeductNow');
+  const dose = Math.max(1, parseFloat(document.getElementById('poDoseInp')?.value || '15') || 15);
+  const allBeans = Array.isArray(vaultBeansCache) ? vaultBeansCache : [];
+  const bean = (poSelectedBeanId !== null)
+    ? allBeans.find((b) => Number(b.id) === Number(poSelectedBeanId))
+    : null;
+
+  if (!bean) {
+    if (badgeEl) badgeEl.textContent = 'Sin bolsa';
+    if (infoEl) infoEl.innerHTML = 'Selecciona una bolsa de tu bóveda para llevar el control real de gramos.';
+    if (fillEl) fillEl.style.inlineSize = '0%';
+    if (btnDeduct) {
+      btnDeduct.disabled = true;
+      btnDeduct.textContent = `➖ Descontar ${dose.toFixed(1)}g`;
+    }
+    return;
+  }
+
+  const initG = Math.max(1, Number(bean.initGrams || 250));
+  const remG = Math.max(0, Number(bean.remGrams || 0));
+  const afterG = Math.max(0, Number((remG - dose).toFixed(1)));
+  const pct = Math.max(0, Math.min(100, (remG / initG) * 100));
+  const prepsLeft = Math.floor(remG / dose);
+
+  if (badgeEl) badgeEl.textContent = bean.name;
+  if (fillEl) {
+    fillEl.style.inlineSize = `${pct.toFixed(1)}%`;
+    fillEl.style.background = pct < 20
+      ? '#ef4444'
+      : 'linear-gradient(90deg, var(--accent), var(--gold))';
+  }
+  if (infoEl) {
+    const fresh = calcularFrescuraPostTueste(bean.roastDate);
+    const freshTxt = fresh.days !== null ? ` · ${escapeHtmlSafe(fresh.label)}` : '';
+    const ext = obtenerMetaExtendidaGrano(bean, dose, initG);
+    const metaParts = [];
+    if (ext.origin) metaParts.push(`📍 ${escapeHtmlSafe(ext.origin)}`);
+    if (ext.altitude) metaParts.push(`⛰️ ${escapeHtmlSafe(/msnm/i.test(ext.altitude) ? ext.altitude : `${ext.altitude} msnm`)}`);
+    if (ext.scaScore !== null) metaParts.push(`★ ${escapeHtmlSafe(ext.scaScore)} SCA`);
+    if (ext.cupCost !== null) metaParts.push(`💰 ${formatearPrecioCoffee(ext.cupCost)}/taza`);
+    const metaLine = metaParts.length ? `<div style="color:#cbd5e1; margin-top:2px;">${metaParts.join(' · ')}</div>` : '';
+    const notesLine = ext.notes ? `<div style="color:#fde68a; margin-top:2px;">🫐 ${escapeHtmlSafe(ext.notes)}</div>` : '';
+    const statusTxt = poDeductedForRun
+      ? `<span style="color:var(--success); font-weight:700;">✔ Dosis de esta extracción descontada</span>`
+      : `Tras descontar <b>${dose.toFixed(1)}g</b> → quedarán <b style="color:${afterG <= 0.05 ? '#f87171' : '#fbbf24'};">${afterG.toFixed(1)}g</b>`;
+    infoEl.innerHTML = `Stock: <b>${remG.toFixed(1)}g</b> / ${initG.toFixed(0)}g (~${prepsLeft} prep.)${freshTxt}${metaLine}${notesLine}<br>${statusTxt}`;
+  }
+  if (btnDeduct) {
+    btnDeduct.disabled = (remG <= 0.01);
+    btnDeduct.textContent = poDeductedForRun
+      ? `✔ ${dose.toFixed(1)}g descontados`
+      : `➖ Descontar ${dose.toFixed(1)}g ahora`;
+  }
+}
+
+function descontarGramosBovedaPourover(manual = false) {
+  if (!manual && poDeductedForRun) return Promise.resolve(false);
+  const allBeans = Array.isArray(vaultBeansCache) ? vaultBeansCache : [];
+  const bean = (poSelectedBeanId !== null)
+    ? allBeans.find((b) => Number(b.id) === Number(poSelectedBeanId))
+    : null;
+  if (!bean) {
+    if (manual) mostrarToastIkape('Elige primero una bolsa de la Bóveda de Cafés', '#f59e0b');
+    return Promise.resolve(false);
+  }
+
+  const dose = Math.max(0.5, parseFloat(document.getElementById('poDoseInp')?.value || '15') || 15);
+  const curRem = Math.max(0, Number(bean.remGrams || 0));
+  if (curRem <= 0.01) {
+    if (manual) mostrarToastIkape(`La bolsa «${bean.name}» ya está agotada (0.0g)`, '#ef4444');
+    return Promise.resolve(false);
+  }
+
+  const usedG = Math.min(curRem, dose);
+  const newRem = Math.max(0, Number((curRem - usedG).toFixed(1)));
+  const newCups = Math.max(0, Number(bean.cups || 0)) + 1;
+
+  bean.remGrams = newRem;
+  bean.cups = newCups;
+  const cupKey = claveGranoTazas(bean);
+  if (cupKey) {
+    beanRealCupsMap[cupKey] = Math.max(Number(beanRealCupsMap[cupKey] || 0) + 1, newCups);
+    localStorage.setItem('ikape_bean_real_cups', JSON.stringify(beanRealCupsMap));
+  }
+  poDeductedForRun = true;
+  localStorage.setItem('ikape_beans_vault_cache', JSON.stringify(vaultBeansCache));
+  poblarSelectorGranosPourover();
+  renderizarTarjetasBoveda();
+  actualizarResumenGranoActivoDashboard();
+
+  const params = new URLSearchParams({
+    id: String(bean.id),
+    remGrams: newRem.toFixed(1),
+    cups: String(newCups)
+  });
+  return fetch(`http://192.168.1.190/saveBean?${params.toString()}`)
+    .then((r) => {
+      if (!r.ok) throw new Error('HTTP_' + r.status);
+      return r.json();
+    })
+    .then(() => {
+      mostrarToastIkape(`Descontados ${usedG.toFixed(1)}g de «${bean.name}» (quedan ${newRem.toFixed(1)}g) ✔`, '#10b981');
+      cargarBovedaDesdeIkape(true);
+      return true;
+    })
+    .catch(() => {
+      mostrarToastIkape(`Descontados ${usedG.toFixed(1)}g en caché local (ESP32 .190 sin red)`, '#f59e0b');
+      return true;
+    });
+}
+
+function setMainView(view) {
+  const target = (view === 'pourover') ? 'pourover' : 'espresso';
+  currentMainView = target;
+
+  const espSec = document.getElementById('espressoMainView');
+  const poSec = document.getElementById('pouroverMainView');
+  const navEsp = document.getElementById('navBtnEspresso');
+  const navPo = document.getElementById('navBtnPourover');
+
+  if (espSec) espSec.hidden = (target !== 'espresso');
+  if (poSec) poSec.hidden = (target !== 'pourover');
+  if (navEsp) navEsp.classList.toggle('is-active', target === 'espresso');
+  if (navPo) navPo.classList.toggle('is-active', target === 'pourover');
+
+  if (target === 'pourover') {
+    const savedMeth = localStorage.getItem('po_selected_method');
+    const methEl = document.getElementById('poMethodSel');
+    if (savedMeth && methEl && POUROVER_RECIPES[savedMeth]) methEl.value = savedMeth;
+    const savedDose = localStorage.getItem('po_dose_val');
+    const doseEl = document.getElementById('poDoseInp');
+    if (savedDose && doseEl && parseFloat(savedDose) >= 5) doseEl.value = savedDose;
+    const savedWater = localStorage.getItem('po_water_val');
+    const waterEl = document.getElementById('poWaterInp');
+    if (savedWater && waterEl && parseFloat(savedWater) >= 50) waterEl.value = savedWater;
+    const icedSw = document.getElementById('poIcedSwitch');
+    if (icedSw) icedSw.checked = (localStorage.getItem('po_iced_enabled') === '1');
+    const iceSel = document.getElementById('poIcePctSel');
+    const savedIcePct = localStorage.getItem('po_ice_pct');
+    if (iceSel && savedIcePct) iceSel.value = savedIcePct;
+    const scaleSel = document.getElementById('poScaleSourceSel');
+    const savedScale = localStorage.getItem('po_scale_source');
+    if (scaleSel && savedScale) scaleSel.value = savedScale;
+    actualizarTipRecetaFiltrado(methEl ? methEl.value : 'v60');
+    cargarConfigAguaPourover();
+    poblarSelectorGranosPourover();
+    if (typeof ikapeOnline !== 'undefined' && ikapeOnline) cargarBovedaDesdeIkape(true);
+    if (typeof ikapeOnline !== 'undefined' && ikapeOnline) {
+      fetch('http://192.168.1.190/pouroverCmd?action=enter').catch(() => { });
+    }
+    renderizarVistaPourover(lastPoCurveData || construirPayloadPouroverLocal());
+    consultarDatosPourover();
+  } else {
+    if (poPollTimer) { clearTimeout(poPollTimer); poPollTimer = null; }
+    if (typeof ikapeOnline !== 'undefined' && ikapeOnline) {
+      fetch('http://192.168.1.190/pouroverCmd?action=exit').catch(() => { });
+    }
+  }
+  if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function abrirEstacionFiltrados() {
+  setMainView('pourover');
+}
+
+function cerrarEstacionFiltrados() {
+  setMainView('espresso');
+}
+
+const poLocal = {
+  source: 'auto',
+  state: 0, // 0=listo, 1=armado, 2=en curso, 3=terminado
+  tareOffset: 0,
+  tareSettlingUntil: 0,
+  startMs: 0,
+  accumMs: 0,
+  lastSampleSec: -1,
+  prevW: 0,
+  prevAtMs: 0,
+  smoothFlow: 0,
+  currentWeight: 0,
+  maxWeight: 0,
+  peakFlow: 0,
+  weight: [],
+  flow: [],
+  hwSyncSentStart: false
+};
+
+function obtenerEstadoBalanzaPourover() {
+  const pref = document.getElementById('poScaleSourceSel')?.value || localStorage.getItem('po_scale_source') || 'auto';
+  const ikapeHasBle = Boolean(ikapeOnline && ikapeBleOnline);
+  const timemoreHasBle = Boolean(typeof lastStatusData !== 'undefined' && lastStatusData && Number(lastStatusData.ble) === 1 && !espAutoPaused);
+  const ikapeUp = Boolean(ikapeOnline);
+  const osterUp = Boolean(typeof lastStatusData !== 'undefined' && lastStatusData !== null && !espAutoPaused);
+
+  let chosen = 'none';
+  if (pref === 'ikape') chosen = 'ikape';
+  else if (pref === 'timemore') chosen = 'timemore';
+  else if (ikapeHasBle) chosen = 'ikape';
+  else if (timemoreHasBle) chosen = 'timemore';
+  else if (ikapeUp) chosen = 'ikape';
+  else if (osterUp) chosen = 'timemore';
+
+  if (chosen === 'ikape') {
+    return {
+      pref,
+      source: 'ikape',
+      label: 'IKAPE (.190)',
+      online: ikapeUp,
+      connected: ikapeHasBle,
+      rawWeight: Number(pesoGranosActual || 0),
+      flow: Number(ikapeFlowActual || 0)
+    };
+  }
+  if (chosen === 'timemore') {
+    return {
+      pref,
+      source: 'timemore',
+      label: 'Timemore (.68)',
+      online: osterUp,
+      connected: timemoreHasBle,
+      rawWeight: Number(lastStatusData?.peso || 0),
+      flow: null
+    };
+  }
+  return { pref, source: 'none', label: 'Sin balanza', online: false, connected: false, rawWeight: 0, flow: 0 };
+}
+
+function actualizarBadgeBalanzaPourover(src, netWeight) {
+  const el = document.getElementById('poScaleLiveBadge');
+  if (!el) return;
+  const s = src || obtenerEstadoBalanzaPourover();
+  if (s.connected) {
+    const w = (netWeight !== undefined && netWeight !== null) ? netWeight : s.rawWeight;
+    el.textContent = `🟢 ${s.label}: ${Number(w).toFixed(1)}g`;
+    el.style.color = '#6ee7b7';
+  } else if (s.online) {
+    el.textContent = `🟡 ${s.label} sin BLE`;
+    el.style.color = '#fbbf24';
+  } else {
+    el.textContent = '🔴 Sin balanza BLE';
+    el.style.color = '#f87171';
+  }
+}
+
+function cambiarBalanzaPourover() {
+  const val = document.getElementById('poScaleSourceSel')?.value || 'auto';
+  localStorage.setItem('po_scale_source', val);
+  const src = obtenerEstadoBalanzaPourover();
+  actualizarBadgeBalanzaPourover(src);
+  mostrarToastIkape(`Balanza Pour-Over: ${src.source === 'timemore' ? 'Timemore (.68)' : (src.source === 'ikape' ? 'IKAPE (.190)' : 'Auto')}`, '#38bdf8');
+}
+
+function tararBalanzaPourover() {
+  const src = obtenerEstadoBalanzaPourover();
+  poLocal.tareSettlingUntil = Date.now() + 900;
+  poLocal.tareOffset = src.rawWeight;
+  poLocal.prevW = 0;
+  poLocal.smoothFlow = 0;
+  if (src.source === 'timemore') {
+    fetch('http://192.168.1.68/tare')
+      .then(() => mostrarToastIkape('Balanza Timemore Tarada (0.0g) ✔', '#10b981'))
+      .catch(() => mostrarToastIkape('Tara local aplicada (Timemore sin red)', '#f59e0b'));
+  } else {
+    tararBalanzaGranos();
+  }
+}
+
+function construirPayloadPouroverLocal() {
+  const method = document.getElementById('poMethodSel')?.value || 'v60';
+  const dose = parseFloat(String(document.getElementById('poDoseInp')?.value || '15').replace(',', '.')) || 15.0;
+  const totalWater = parseFloat(String(document.getElementById('poWaterInp')?.value || '240').replace(',', '.')) || 240;
+  const split = obtenerBalanceHieloPourover(method, dose, totalWater);
+  let elapsedMs = poLocal.accumMs;
+  if (poLocal.state === 2 && poLocal.startMs > 0) {
+    elapsedMs += (Date.now() - poLocal.startMs);
+  }
+  const elapsed = Math.max(0, Number((elapsedMs / 1000).toFixed(1)));
+  const avgFlow = (elapsed > 0.5 && poLocal.maxWeight > 0.5) ? Number((poLocal.maxWeight / elapsed).toFixed(2)) : 0;
+  return {
+    source: poLocal.source,
+    state: poLocal.state,
+    method,
+    dose,
+    targetWater: split.pourWater,
+    elapsed,
+    currentWeight: Number(poLocal.currentWeight.toFixed(1)),
+    currentFlow: Number(poLocal.smoothFlow.toFixed(1)),
+    maxWeight: Number(poLocal.maxWeight.toFixed(1)),
+    peakFlow: Number(poLocal.peakFlow.toFixed(1)),
+    avgFlow,
+    weight: [...poLocal.weight],
+    flow: [...poLocal.flow]
+  };
+}
+
+function avanzarMotorPouroverLocal(method, dose, targetPourW) {
+  const now = Date.now();
+  const src = obtenerEstadoBalanzaPourover();
+  poLocal.source = src.source;
+
+  let netW = 0;
+  if (src.online) {
+    if (poLocal.tareSettlingUntil > now) {
+      if (Math.abs(src.rawWeight) <= 0.6) {
+        poLocal.tareOffset = 0;
+        poLocal.tareSettlingUntil = 0;
+      }
+      netW = 0;
+    } else {
+      if (poLocal.tareSettlingUntil > 0 && poLocal.tareSettlingUntil <= now) {
+        poLocal.tareSettlingUntil = 0;
+        poLocal.tareOffset = Math.abs(src.rawWeight) <= 1.2 ? 0 : src.rawWeight;
+      }
+      netW = Math.max(0, Number((src.rawWeight - poLocal.tareOffset).toFixed(1)));
+    }
+  }
+
+  const dtSec = poLocal.prevAtMs > 0 ? Math.max(0.1, (now - poLocal.prevAtMs) / 1000) : 0.25;
+  let rawFlow = (netW - poLocal.prevW) / dtSec;
+  if (Math.abs(rawFlow) < 0.08 || Math.abs(rawFlow) > 45) rawFlow = 0;
+  if (src.source === 'ikape' && Math.abs(src.flow) > 0.05 && poLocal.tareOffset === 0) {
+    poLocal.smoothFlow = Math.max(0, src.flow);
+  } else {
+    poLocal.smoothFlow = Math.max(0, Number(((poLocal.smoothFlow * 0.55) + (rawFlow * 0.45)).toFixed(1)));
+  }
+  poLocal.prevW = netW;
+  poLocal.prevAtMs = now;
+  poLocal.currentWeight = netW;
+
+  actualizarBadgeBalanzaPourover(src, poLocal.state >= 1 ? netW : src.rawWeight);
+
+  // Auto-inicio sensible (>= 1.0g vertidos tras armar y estabilizar tara)
+  if (poLocal.state === 1 && src.connected && poLocal.tareSettlingUntil === 0 && netW >= 1.0) {
+    poLocal.state = 2;
+    poLocal.startMs = now;
+    poLocal.accumMs = 0;
+    poLocal.lastSampleSec = -1;
+    poLocal.maxWeight = netW;
+    poLocal.peakFlow = Math.max(0, poLocal.smoothFlow);
+    poLocal.weight = [];
+    poLocal.flow = [];
+    if (src.source === 'ikape' && ikapeOnline && !poLocal.hwSyncSentStart) {
+      poLocal.hwSyncSentStart = true;
+      fetch(`http://192.168.1.190/pouroverCmd?action=start&method=${encodeURIComponent(method)}&dose=${dose}&water=${targetPourW}`).catch(() => { });
+    }
+  }
+
+  if (poLocal.state === 2) {
+    if (netW > poLocal.maxWeight) poLocal.maxWeight = netW;
+    if (poLocal.smoothFlow > poLocal.peakFlow) poLocal.peakFlow = poLocal.smoothFlow;
+    const secIdx = Math.floor((poLocal.accumMs + (now - poLocal.startMs)) / 1000);
+    if (secIdx > poLocal.lastSampleSec && poLocal.weight.length < 360) {
+      poLocal.lastSampleSec = secIdx;
+      poLocal.weight.push(Number(netW.toFixed(1)));
+      poLocal.flow.push(Number(Math.max(0, poLocal.smoothFlow).toFixed(1)));
+    }
+  }
+
+  return construirPayloadPouroverLocal();
+}
+
+function comandoPourover(action, withTare) {
+  const method = document.getElementById('poMethodSel').value;
+  const dose = parseFloat(String(document.getElementById('poDoseInp').value || '15').replace(',', '.')) || 15.0;
+  const totalWater = parseFloat(String(document.getElementById('poWaterInp').value || '240').replace(',', '.')) || 240;
+  const split = obtenerBalanceHieloPourover(method, dose, totalWater);
+
+  // Reactiva sondeo si estaba en pausa para asegurar lectura en vivo
+  if (typeof ikapeAutoPaused !== 'undefined') ikapeAutoPaused = false;
+  if (typeof espAutoPaused !== 'undefined') espAutoPaused = false;
+  if (typeof ikapeFailCount !== 'undefined') ikapeFailCount = 0;
+  if (typeof espPollFailCount !== 'undefined') espPollFailCount = 0;
+  if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
+
+  const src = obtenerEstadoBalanzaPourover();
+  const now = Date.now();
+
+  if (action === 'reset') {
+    poDeductedForRun = false;
+    actualizarPreviewDescuentoPourover();
+    Object.assign(poLocal, {
+      state: 0, tareOffset: 0, tareSettlingUntil: 0, startMs: 0, accumMs: 0,
+      lastSampleSec: -1, prevW: 0, prevAtMs: now, smoothFlow: 0,
+      currentWeight: 0, maxWeight: 0, peakFlow: 0, weight: [], flow: [], hwSyncSentStart: false
+    });
+  } else if (action === 'arm') {
+    Object.assign(poLocal, {
+      source: src.source, state: 1, tareOffset: withTare ? src.rawWeight : 0,
+      tareSettlingUntil: withTare ? (now + 900) : 0,
+      startMs: 0, accumMs: 0, lastSampleSec: -1, prevW: 0, prevAtMs: now,
+      smoothFlow: 0, currentWeight: 0, maxWeight: 0, peakFlow: 0, weight: [], flow: [], hwSyncSentStart: false
+    });
+  } else if (action === 'start') {
+    if (poLocal.state === 0 || poLocal.state === 1) {
+      poLocal.weight = [];
+      poLocal.flow = [];
+      poLocal.lastSampleSec = -1;
+      poLocal.accumMs = 0;
+      poLocal.maxWeight = poLocal.currentWeight;
+      poLocal.peakFlow = 0;
+    }
+    poLocal.state = 2;
+    poLocal.startMs = now;
+    poLocal.tareSettlingUntil = 0;
+    poLocal.hwSyncSentStart = true;
+  } else if (action === 'stop' || action === 'pause') {
+    if (poLocal.state === 2 && poLocal.startMs > 0) {
+      poLocal.accumMs += (now - poLocal.startMs);
+    }
+    poLocal.state = 3;
+    poLocal.startMs = 0;
+  }
+
+  if (src.source === 'timemore') {
+    if (withTare) {
+      fetch('http://192.168.1.68/tare').catch(() => { });
+    }
+    if (action === 'arm') {
+      mostrarToastIkape(src.connected
+        ? (split.iced
+          ? `🧊 Auto-inicio Timemore (.68) sobre ${split.iceWater}g hielo: vierte ${split.pourWater}g calientes`
+          : '🎯 Auto-inicio armado en Timemore (.68): empieza a verter')
+        : '⚠️ Sin balanza Timemore BLE conectada en .68', src.connected ? '#10b981' : '#f59e0b');
+    }
+  } else if (src.source === 'ikape') {
+    fetch(`http://192.168.1.190/pouroverCmd?action=${action}&tare=${withTare ? 1 : 0}&method=${encodeURIComponent(method)}&dose=${dose}&water=${split.pourWater}`)
+      .then(() => {
+        if (action === 'arm') {
+          mostrarToastIkape(src.connected
+            ? (split.iced
+              ? `🧊 Auto-inicio IKAPE (.190) sobre ${split.iceWater}g hielo: vierte ${split.pourWater}g calientes`
+              : '🎯 Auto-inicio armado en IKAPE (.190): empieza a verter')
+            : '⚠️ ESP32 .190 en línea pero balanza IKAPE BLE apagada', src.connected ? '#10b981' : '#f59e0b');
+        }
+      })
+      .catch(() => {
+        if (action === 'arm') mostrarToastIkape('⚠️ Sin conexión con .190 — esperando balanza disponible', '#f59e0b');
+      });
+  } else if (action === 'arm') {
+    mostrarToastIkape('🔴 No hay balanza BLE conectada (.190 ni .68)', '#ef4444');
+  }
+
+  const payload = construirPayloadPouroverLocal();
+  lastPoCurveData = payload;
+  renderizarVistaPourover(payload);
+  consultarDatosPourover();
+}
+
+function alternarStartStopPourover() {
+  const st = lastPoCurveData ? Number(lastPoCurveData.state || 0) : poLocal.state;
+  comandoPourover(st === 2 ? 'stop' : 'start', false);
+}
+
+function consultarDatosPourover() {
+  if (currentMainView !== 'pourover') return;
+  if (poPollTimer) clearTimeout(poPollTimer);
+
+  const method = document.getElementById('poMethodSel')?.value || 'v60';
+  const dose = parseFloat(String(document.getElementById('poDoseInp')?.value || '15').replace(',', '.')) || 15.0;
+  const totalWater = parseFloat(String(document.getElementById('poWaterInp')?.value || '240').replace(',', '.')) || 240;
+  const split = obtenerBalanceHieloPourover(method, dose, totalWater);
+  const src = obtenerEstadoBalanzaPourover();
+
+  if (src.source === 'ikape' && ikapeOnline && !(typeof ikapeAutoPaused !== 'undefined' && ikapeAutoPaused)) {
+    const localSnap = avanzarMotorPouroverLocal(method, dose, split.pourWater);
+    fetch('http://192.168.1.190/pouroverData')
+      .then(r => r.json())
+      .then(d => {
+        const hwActiveWithCurve = (Number(d.state || 0) >= 2 && Array.isArray(d.weight) && d.weight.length > 0);
+        if (hwActiveWithCurve) {
+          poLocal.state = Number(d.state);
+          poLocal.currentWeight = Number(d.currentWeight || 0);
+          poLocal.maxWeight = Math.max(poLocal.maxWeight, Number(d.maxWeight || 0));
+          poLocal.peakFlow = Math.max(poLocal.peakFlow, Number(d.peakFlow || 0));
+          poLocal.weight = [...d.weight];
+          poLocal.flow = Array.isArray(d.flow) ? [...d.flow] : [];
+          lastPoCurveData = d;
+          renderizarVistaPourover(d);
+        } else {
+          // Si el firmware no disparó el auto-inicio o está en modo local, usa poLocal
+          lastPoCurveData = localSnap;
+          renderizarVistaPourover(localSnap);
+        }
+        if (currentMainView === 'pourover') {
+          poPollTimer = setTimeout(consultarDatosPourover, 250);
+        }
+      })
+      .catch(() => {
+        lastPoCurveData = localSnap;
+        renderizarVistaPourover(localSnap);
+        if (currentMainView === 'pourover') {
+          poPollTimer = setTimeout(consultarDatosPourover, 400);
+        }
+      });
+    return;
+  }
+
+  // Modo Timemore (.68) o espera activa sin bloquear aunque .190 esté offline
+  const localPayload = avanzarMotorPouroverLocal(method, dose, split.pourWater);
+  lastPoCurveData = localPayload;
+  renderizarVistaPourover(localPayload);
+  if (currentMainView === 'pourover') {
+    poPollTimer = setTimeout(consultarDatosPourover, 250);
+  }
+}
+
+function renderizarVistaPourover(d) {
+  const method = document.getElementById('poMethodSel').value || d.method || 'v60';
+  const dose = parseFloat(String(document.getElementById('poDoseInp').value || '').replace(',', '.')) || Number(d.dose || 15);
+  const totalWater = parseFloat(String(document.getElementById('poWaterInp').value || '').replace(',', '.')) || Number(d.targetWater || 240);
+  const split = obtenerBalanceHieloPourover(method, dose, totalWater);
+  const targetW = split.pourWater;
+  actualizarTipRecetaFiltrado(method, split);
+  const curW = Math.max(0, Number(d.currentWeight || 0));
+  const curF = Math.max(0, Number(d.currentFlow || 0));
+  const elapsed = Number(d.elapsed || 0);
+  const st = Number(d.state || 0);
+
+  // Auto-descuento seguro (una sola vez por sesión al iniciar el vertido)
+  if (st === 0 && poPrevState !== 0 && elapsed < 0.5) {
+    poDeductedForRun = false;
+    actualizarPreviewDescuentoPourover();
+  }
+  if (st === 2 && !poDeductedForRun) {
+    const autoSw = document.getElementById('poAutoDeductSwitch');
+    if (autoSw && autoSw.checked && poSelectedBeanId !== null) {
+      descontarGramosBovedaPourover(false);
+    }
+  }
+  poPrevState = st;
+
+  const pctW = Math.min(100, Math.round((curW / Math.max(1, targetW)) * 100));
+  document.getElementById('poValWeight').innerText = `${curW.toFixed(1)} g`;
+  document.getElementById('poValWeightSub').innerText = split.iced
+    ? `Caliente: ${targetW}g (+${split.iceWater}g hielo = ${split.totalWater}g)`
+    : `Meta: ${targetW.toFixed(0)} g`;
+  const pctBadge = document.getElementById('poValPctBadge');
+  if (pctBadge) pctBadge.innerText = `${pctW}%`;
+  const wProg = document.getElementById('poWaterProgressFill');
+  if (wProg) wProg.style.inlineSize = `${pctW}%`;
+
+  document.getElementById('poValTime').innerText = formatearMinSeg(elapsed);
+  document.getElementById('poValTimeSub').innerText = st === 1 ? '🎯 Esperando 1er chorro...' : (st === 2 ? '● En extracción' : (st === 3 ? '✔ Finalizado' : 'En espera'));
+  document.getElementById('poValFlow').innerText = `${curF.toFixed(1)} g/s`;
+  document.getElementById('poValFlowSub').innerText = `Pico: ${Number(d.peakFlow || 0).toFixed(1)} g/s · Prom: ${Number(d.avgFlow || 0).toFixed(1)} g/s`;
+  document.getElementById('poValRatio').innerText = split.iced
+    ? `1:${((curW + split.iceWater) / Math.max(1, dose)).toFixed(1)}`
+    : `1:${(curW / Math.max(1, dose)).toFixed(1)}`;
+  document.getElementById('poValRatioSub').innerText = split.iced
+    ? `Vertido 1:${(targetW / Math.max(1, dose)).toFixed(1)} · Final c/hielo 1:${(split.totalWater / Math.max(1, dose)).toFixed(1)}`
+    : `Dosis ${dose.toFixed(1)}g → 1:${(targetW / Math.max(1, dose)).toFixed(1)}`;
+
+  const badge = document.getElementById('poPhaseBadge');
+  const btnSS = document.getElementById('btnPoStartStop');
+  if (st === 1) {
+    badge.className = 'phase-badge is-adjust';
+    badge.innerText = '🎯 ARMADO (AUTO)';
+    btnSS.innerText = '▶ INICIAR YA';
+  } else if (st === 2) {
+    badge.className = 'phase-badge is-live';
+    badge.innerText = '● FILTRANDO';
+    btnSS.innerText = '⏹ FINALIZAR';
+  } else if (st === 3) {
+    badge.className = 'phase-badge is-good';
+    badge.innerText = '✔ TERMINADO';
+    btnSS.innerText = '▶ REANUDAR';
+  } else {
+    badge.className = 'phase-badge';
+    badge.innerText = 'LISTO';
+    btnSS.innerText = '▶ INICIAR MANUAL';
+  }
+
+  const stages = obtenerEtapasFiltrado(method, dose, split.totalWater, split);
+  const stagesEl = document.getElementById('poStagesGrid');
+  stagesEl.innerHTML = '';
+  let activeStage = stages[stages.length - 1];
+  stages.forEach((s) => {
+    const isCurrent = st === 2 && elapsed >= s.startSec && elapsed < s.endSec;
+    const isDone = (st === 2 && elapsed >= s.endSec) || st === 3;
+    if (isCurrent) activeStage = s;
+    const chip = document.createElement('div');
+    chip.className = 'po-stage-chip' + (isCurrent ? ' is-current' : (isDone ? ' is-done' : ''));
+    chip.innerHTML = `<div style="font-weight:bold;">${escapeHtmlSafe(s.name)}</div><div style="color:var(--muted); margin-top:2px;">${formatearMinSeg(s.startSec).slice(0, -2)}–${formatearMinSeg(s.endSec).slice(0, -2)} · <b style="color:var(--text);">${s.targetW}g</b></div>`;
+    stagesEl.appendChild(chip);
+  });
+
+  const guideEl = document.getElementById('poActiveGuide');
+  const liveScale = obtenerEstadoBalanzaPourover();
+  if (st === 1) {
+    guideEl.innerText = liveScale.connected
+      ? `🎯 Auto-inicio armado en ${liveScale.label} (0.0g): vierte el agua del ${stages[0].name} hasta ${stages[0].targetW}g — el cronómetro arrancará solo.`
+      : `⚠️ Armado en espera, pero NO hay balanza BLE conectada (${liveScale.label}). Enciende tu IKAPE o Timemore para registrar peso y curva.`;
+  } else if (st === 2) {
+    const remG = Math.max(0, activeStage.targetW - curW);
+    guideEl.innerText = `${activeStage.name}: ${activeStage.tip}${remG > 1 ? ` (faltan ${remG.toFixed(0)}g para meta de etapa)` : ' ✔ Meta de peso alcanzada'}`;
+  } else if (st === 3) {
+    const iceEndTxt = split.iced ? ` + ${split.iceWater}g hielo = ${(Number(d.maxWeight || curW) + split.iceWater).toFixed(1)}g bebida` : '';
+    guideEl.innerText = `✔ Extracción finalizada en ${formatearMinSeg(elapsed)} · Vertido ${Number(d.maxWeight || curW).toFixed(1)}g${iceEndTxt} (Pico ${Number(d.peakFlow || 0).toFixed(1)} g/s).`;
+  } else {
+    guideEl.innerText = split.iced
+      ? `🧊 Pon ${split.iceWater}g de hielo en la jarra, agrega ${dose.toFixed(1)}g de café (~15–20% más fino), pulsa «ARMAR AUTO-INICIO + TARE» y vierte ${split.pourWater}g calientes.`
+      : `Enjuaga el filtro, agrega ${dose.toFixed(1)}g de café molido, pulsa «ARMAR AUTO-INICIO + TARE» y comienza el ${stages[0].name}.`;
+  }
+
+  dibujarCanvasPourover(d, stages, targetW);
+}
+
+function dibujarCanvasPourover(d, stages, targetW) {
+  const c = document.getElementById('pouroverCanvas');
+  if (!c) return;
+  const pCtx = c.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth || 600;
+  const h = c.clientHeight || 290;
+  c.width = Math.floor(w * dpr);
+  c.height = Math.floor(h * dpr);
+  pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  pCtx.clearRect(0, 0, w, h);
+
+  const pad = { top: 18, right: 44, bottom: 24, left: 42 };
+  const plotW = Math.max(20, w - pad.left - pad.right);
+  const plotH = Math.max(20, h - pad.top - pad.bottom);
+  const lastStageSec = stages.length ? stages[stages.length - 1].endSec : 180;
+  const maxSec = Math.max(lastStageSec, (d.weight ? d.weight.length : 0) + 10);
+  const maxYWeight = Math.max(targetW * 1.1, Number(d.maxWeight || 0) * 1.05, 100);
+  const maxYFlow = 12.0;
+
+  const xSec = (s) => pad.left + (Math.min(maxSec, s) / maxSec) * plotW;
+  const yW = (val) => pad.top + plotH - (Math.min(maxYWeight, Math.max(0, val)) / maxYWeight) * plotH;
+  const yF = (val) => pad.top + plotH - (Math.min(maxYFlow, Math.max(0, val)) / maxYFlow) * plotH;
+
+  // Cuadrícula cálida
+  pCtx.save();
+  pCtx.strokeStyle = 'rgba(243, 237, 230, 0.06)';
+  pCtx.setLineDash([3, 4]);
+  pCtx.beginPath();
+  for (let g = 0; g <= 4; g++) {
+    const gy = pad.top + (plotH * g) / 4;
+    pCtx.moveTo(pad.left, gy);
+    pCtx.lineTo(pad.left + plotW, gy);
+  }
+  for (let k = 1; k < 4; k++) {
+    const gx = pad.left + (plotW * k) / 4;
+    pCtx.moveTo(gx, pad.top);
+    pCtx.lineTo(gx, pad.top + plotH);
+  }
+  pCtx.stroke();
+  pCtx.restore();
+
+  // Escalones ideales de la receta (línea punteada ámbar)
+  pCtx.save();
+  pCtx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+  pCtx.setLineDash([4, 4]);
+  pCtx.lineWidth = 1.6;
+  pCtx.beginPath();
+  pCtx.moveTo(xSec(0), yW(0));
+  stages.forEach((s) => {
+    pCtx.lineTo(xSec(s.startSec + Math.min(18, (s.endSec - s.startSec) * 0.6)), yW(s.targetW));
+    pCtx.lineTo(xSec(s.endSec), yW(s.targetW));
+  });
+  pCtx.stroke();
+  pCtx.restore();
+
+  // Curva real de agua vertida (g) + relleno suave + caudal (g/s)
+  const wArr = Array.isArray(d.weight) ? d.weight : [];
+  const fArr = Array.isArray(d.flow) ? d.flow : [];
+  if (wArr.length > 0) {
+    pCtx.save();
+    pCtx.lineJoin = 'round';
+    pCtx.lineCap = 'round';
+    pCtx.beginPath();
+    wArr.forEach((v, idx) => {
+      const x = xSec(idx);
+      const y = yW(v);
+      if (idx === 0) pCtx.moveTo(x, y); else pCtx.lineTo(x, y);
+    });
+    pCtx.strokeStyle = '#10b981';
+    pCtx.lineWidth = 2.6;
+    pCtx.stroke();
+
+    if (wArr.length > 1) {
+      pCtx.lineTo(xSec(wArr.length - 1), pad.top + plotH);
+      pCtx.lineTo(xSec(0), pad.top + plotH);
+      pCtx.closePath();
+      pCtx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+      pCtx.fill();
+    }
+
+    pCtx.beginPath();
+    fArr.forEach((v, idx) => {
+      const x = xSec(idx);
+      const y = yF(v);
+      if (idx === 0) pCtx.moveTo(x, y); else pCtx.lineTo(x, y);
+    });
+    pCtx.strokeStyle = '#38bdf8';
+    pCtx.lineWidth = 2.0;
+    pCtx.stroke();
+    pCtx.restore();
+  }
+
+  // Ejes exteriores limpios (Peso izq, Caudal der, Tiempo abajo)
+  pCtx.font = '600 10px ui-monospace, monospace';
+  pCtx.textAlign = 'right';
+  pCtx.fillStyle = '#34d399';
+  for (let g = 0; g <= 4; g++) {
+    const wLbl = Math.round(maxYWeight * (1 - g / 4));
+    const gy = pad.top + (plotH * g) / 4 + (g === 0 ? 7 : (g === 4 ? 0 : 3));
+    pCtx.fillText(`${wLbl}g`, pad.left - 6, gy);
+  }
+  pCtx.textAlign = 'left';
+  pCtx.fillStyle = '#38bdf8';
+  for (let g = 0; g <= 2; g++) {
+    const fLbl = (maxYFlow * (1 - g / 2)).toFixed(0);
+    const gy = pad.top + (plotH * g) / 2 + (g === 0 ? 7 : (g === 2 ? 0 : 3));
+    pCtx.fillText(`${fLbl}g/s`, pad.left + plotW + 6, gy);
+  }
+
+  pCtx.fillStyle = '#a6998d';
+  for (let k = 0; k <= 4; k++) {
+    const sLbl = Math.round((maxSec * k) / 4);
+    const xl = pad.left + (plotW * k) / 4;
+    pCtx.textAlign = k === 0 ? 'left' : (k === 4 ? 'right' : 'center');
+    pCtx.fillText(formatearMinSeg(sLbl).slice(0, -2), xl, h - 6);
+  }
+}
+
+function descargarCsvPourover() {
+  if (!lastPoCurveData || !Array.isArray(lastPoCurveData.weight) || lastPoCurveData.weight.length === 0) {
+    mostrarToastIkape('Aún no hay curva de filtrado registrada', '#e67e22');
+    return;
+  }
+  const method = lastPoCurveData.method || document.getElementById('poMethodSel')?.value || 'v60';
+  const dose = Number(lastPoCurveData.dose || document.getElementById('poDoseInp')?.value || 15);
+  const uiTotalW = parseFloat(String(document.getElementById('poWaterInp')?.value || '').replace(',', '.')) || Number(lastPoCurveData.targetWater || 240);
+  const split = obtenerBalanceHieloPourover(method, dose, uiTotalW);
+  const targetW = split.pourWater;
+  const finalW = Number(lastPoCurveData.maxWeight || lastPoCurveData.weight[lastPoCurveData.weight.length - 1] || 0);
+  const finalTotalWithIce = finalW + split.iceWater;
+  const peakFlow = Number(lastPoCurveData.peakFlow || 0);
+  const avgFlow = Number(lastPoCurveData.avgFlow || 0);
+  const durationSec = Number(lastPoCurveData.elapsed || (lastPoCurveData.weight.length - 1) || 0);
+  const dtTxt = formatearFechaHoraShot(new Date().toISOString(), false);
+
+  const poBean = (typeof poSelectedBeanId !== 'undefined' && poSelectedBeanId !== null && Array.isArray(vaultBeansCache))
+    ? vaultBeansCache.find((b) => Number(b.id) === Number(poSelectedBeanId))
+    : null;
+  const beanCtx = resolverContextoGranoCsv({ beanObj: poBean, dose });
+  if (beanCtx.name && !beanCtx.brewTypeLabel) beanCtx.brewTypeLabel = 'Filtrados';
+  const beanVals = construirValoresGranoCsv(beanCtx);
+  const waterChem = calcularGotasAguaHervidor();
+
+  const headerCols = [
+    'Tiempo(s)', 'Agua_Vertida(g)', 'Caudal_Tetera(g/s)', 'Ratio(1:X)', 'Metodo', 'Cafe(g)',
+    'Fecha_Hora', 'Modo_Hielo', 'Agua_Caliente_Meta_g', 'Hielo_g', 'Agua_Final_Vertida_g', 'Agua_Total_Con_Hielo_g',
+    'Ratio_Final_Vertido', 'Ratio_Final_Con_Hielo', 'Duracion_s', 'Caudal_Pico_g_s', 'Caudal_Prom_g_s',
+    'Agua_Perfil', 'Hervidor_ml', 'Gotas_Bicarbonato_A', 'Gotas_Epsom_B', 'KH_Aprox_ppm', 'GH_Aprox_ppm', 'TDS_Anadido_ppm',
+    ...CSV_BEAN_HEADERS
+  ];
+  const staticTail = [
+    dtTxt,
+    split.iced ? `Si (${split.icePct}% hielo)` : 'No',
+    targetW.toFixed(0),
+    split.iceWater.toFixed(0),
+    finalW.toFixed(1),
+    finalTotalWithIce.toFixed(1),
+    (finalW / Math.max(1, dose)).toFixed(2),
+    (finalTotalWithIce / Math.max(1, dose)).toFixed(2),
+    durationSec.toFixed(1),
+    peakFlow.toFixed(1),
+    avgFlow.toFixed(1),
+    waterChem.profileLabel,
+    String(waterChem.volMl),
+    String(waterChem.dropsA),
+    String(waterChem.dropsB),
+    String(waterChem.actualKh),
+    String(waterChem.actualGh),
+    String(waterChem.approxTds),
+    ...beanVals
+  ];
+
+  const rows = [headerCols.map(csvCell).join(',')];
+  lastPoCurveData.weight.forEach((w, idx) => {
+    const f = Number((lastPoCurveData.flow && lastPoCurveData.flow[idx]) || 0).toFixed(1);
+    const r = (Number(w) / Math.max(1, dose)).toFixed(2);
+    rows.push([idx, Number(w).toFixed(1), f, r, method, dose.toFixed(1), ...staticTail].map(csvCell).join(','));
+  });
+  const beanTag = beanCtx.name ? `_${beanCtx.name.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 20)}` : '';
+  const iceTag = split.iced ? '_ICE' : '';
+  descargarArchivoCsv(rows.join('\n') + '\n', `Filtrado_${method}${iceTag}${beanTag}_${dose.toFixed(0)}g.csv`);
+}

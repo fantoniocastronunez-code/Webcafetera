@@ -1,0 +1,562 @@
+let state = { pwr: false, stm: false, pmp: false, target: 93 };
+let tempHistory = Array(60).fill(93);
+let presHistory = Array(60).fill(0);
+let weightHistory = Array(60).fill(0);
+
+let wasPumpOn = false;
+const MAX_CACHED_HISTORY = 10;
+let globalHistory = []; // <-- Memoria web persistente (últimas 10 extracciones en caché local)
+try {
+  const cachedHist = JSON.parse(localStorage.getItem('esp32_history_cache') || '[]');
+  if (Array.isArray(cachedHist)) globalHistory = cachedHist.slice(0, MAX_CACHED_HISTORY);
+} catch { globalHistory = []; }
+
+// Variables para animación web súper fluida
+let lastDataTime = performance.now();
+let currentMinT = 93, currentMaxT = 93;
+
+// Gráfico Canvas Dual Animado (Movimiento Fluido 60fps)
+const canvas = document.getElementById('graphCanvas');
+const ctx = canvas.getContext('2d');
+
+function animarGrafico() {
+  let now = performance.now();
+  let progress = Math.min((now - lastDataTime) / 500.0, 1.0);
+
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 500;
+  const h = canvas.clientHeight || 240;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Cuadrícula cálida sutil
+  ctx.save();
+  ctx.strokeStyle = 'rgba(243, 237, 230, 0.05)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 4]);
+  ctx.beginPath();
+  for (let g = 1; g <= 3; g++) {
+    const gy = (h * g) / 4;
+    ctx.moveTo(0, gy);
+    ctx.lineTo(w, gy);
+    const gx = (w * g) / 4;
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, h);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // 1. Suavizado Y (Lerp): Escala vertical sin saltos bruscos
+  let targetMinT = Math.min(...tempHistory) - 5;
+  let targetMaxT = Math.max(...tempHistory) + 5;
+  currentMinT += (targetMinT - currentMinT) * 0.1;
+  currentMaxT += (targetMaxT - currentMaxT) * 0.1;
+  let rangeT = currentMaxT - currentMinT; if (rangeT < 10) rangeT = 10;
+
+  // 2. Suavizado X (Slide): Empujamos el gráfico hacia la derecha en transición
+  let stepX = w / (tempHistory.length - 1);
+  let offsetX = (1.0 - progress) * stepX;
+
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Trazar Presión (azul cielo con relleno suave)
+  ctx.beginPath();
+  for (let i = 0; i < presHistory.length; i++) {
+    let x = (i * stepX) + offsetX;
+    let y = h - (presHistory[i] / 12) * h;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4; ctx.stroke();
+  if (presHistory.length > 1) {
+    const lastX = ((presHistory.length - 1) * stepX) + offsetX;
+    ctx.lineTo(lastX, h);
+    ctx.lineTo(offsetX, h);
+    ctx.closePath();
+    const pGrad = ctx.createLinearGradient(0, 0, 0, h);
+    pGrad.addColorStop(0, 'rgba(56, 189, 248, 0.18)');
+    pGrad.addColorStop(1, 'rgba(56, 189, 248, 0.01)');
+    ctx.fillStyle = pGrad;
+    ctx.fill();
+  }
+
+  // Trazar Temperatura (cobre cálido)
+  ctx.beginPath();
+  for (let i = 0; i < tempHistory.length; i++) {
+    let x = (i * stepX) + offsetX;
+    let y = h - ((tempHistory[i] - currentMinT) / rangeT) * h;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = '#e67e22'; ctx.lineWidth = 2.1; ctx.stroke();
+
+  // Trazar Peso (verde salvia)
+  ctx.beginPath();
+  for (let i = 0; i < weightHistory.length; i++) {
+    let x = (i * stepX) + offsetX;
+    let y = h - (weightHistory[i] / 80) * h;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.1; ctx.stroke();
+  ctx.restore();
+
+  // Unidades en vivo suavizadas
+  ctx.font = "600 10px ui-monospace, monospace";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#e67e22";
+  ctx.fillText(currentMaxT.toFixed(1) + "°C", 8, 14);
+  ctx.fillText(currentMinT.toFixed(1) + "°C", 8, h - 6);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillText("12 bar", w - 8, 14);
+  ctx.fillStyle = "#10b981";
+  ctx.fillText("80 g", w - 8, h - 6);
+
+  requestAnimationFrame(animarGrafico);
+}
+// Inicia el motor de animación apenas carga la web
+requestAnimationFrame(animarGrafico);
+
+function switchTab(id) {
+  document.querySelectorAll('#modalEng [role="tab"]').forEach(t => {
+    const selected = t.getAttribute('aria-controls') === id;
+    t.setAttribute('aria-selected', selected ? 'true' : 'false');
+    if (selected && typeof t.scrollIntoView === 'function') {
+      t.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+    }
+  });
+  document.querySelectorAll('#modalEng [role="tabpanel"]').forEach(p => {
+    p.hidden = (p.id !== id);
+  });
+}
+
+function actualizarHintVacMaquina() {
+  const inp = document.getElementById('maqDimMin');
+  const hint = document.getElementById('maqDimVacHint');
+  if (!inp || !hint) return;
+  const pct = Math.max(5, Math.min(90, Math.round(Number(inp.value || pressureCfg.dMin || 60))));
+  hint.innerText = `Calibrado: ${pct}% (~${calcularVoltajeAcFase(pct)} V AC)`;
+}
+
+function abrirAjustesMaquina(tabId = 't-maq') {
+  const m = document.getElementById('modalEng');
+  if (m) m.style.display = 'flex';
+  const dm = document.getElementById('maqDimMin');
+  if (dm) dm.value = Math.max(5, Math.min(90, Math.round(Number(pressureCfg.dMin || 60))));
+  const pl = document.getElementById('maqPresLim');
+  if (pl) pl.value = Number(pressureCfg.pLim || 10.0).toFixed(1);
+  const zs = document.getElementById('maqZeroSensVal');
+  if (zs) zs.innerText = `${Number(pressureCfg.pZeroV ?? 0.5).toFixed(3)} V = 0.0 bar`;
+  actualizarHintVacMaquina();
+  switchTab(tabId);
+}
+
+function abrirConfigModoActivo() {
+  const isBbw = (lastStatusData && lastStatusData.extMode == 1);
+  if (isBbw) {
+    if (lastStatusData && typeof sincronizarPerfilBbwDesdeEsp === 'function' && !perfilesBbw[perfilActivo]?._saved) {
+      sincronizarPerfilBbwDesdeEsp(lastStatusData, perfilActivo, false);
+    }
+    document.getElementById('modalBbw').style.display = 'flex';
+    if (typeof cargarPerfil === 'function') cargarPerfil(perfilActivo, false);
+  } else {
+    abrirModalPresion();
+  }
+}
+
+(function initEngTabKeyboard() {
+  const list = document.querySelector('#modalEng .eng-tablist');
+  if (!list) return;
+  list.addEventListener('keydown', (e) => {
+    const tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+    const cur = tabs.indexOf(document.activeElement);
+    if (cur < 0) return;
+    let next = -1;
+    if (e.key === 'ArrowRight') next = (cur + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') next = (cur - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    if (next >= 0) {
+      e.preventDefault();
+      const targetId = tabs[next].getAttribute('aria-controls');
+      switchTab(targetId);
+      tabs[next].focus();
+    }
+  });
+})();
+
+// Funciones reactivadas: La interfaz web vuelve a controlar la máquina
+function changeTemp(delta) {
+  if (state.stm) return; // Bloqueado en modo vapor
+  let nuevaMeta = state.target + delta;
+  if (nuevaMeta < 80) nuevaMeta = 80;
+  if (nuevaMeta > 105) nuevaMeta = 105;
+  state.target = nuevaMeta;
+  document.getElementById('valMeta').innerText = nuevaMeta;
+  fetch('http://192.168.1.68/setTemp?val=' + nuevaMeta);
+}
+function togglePower() { fetch('http://192.168.1.68/setPower?state=' + (state.pwr ? '0' : '1')); }
+function toggleSteam() { fetch('http://192.168.1.68/setSteam?state=' + (state.stm ? '0' : '1')); }
+function togglePump() {
+  fetch('http://192.168.1.68/setPump?state=' + (state.pmp ? '0' : '1'))
+    .then(r => r.text())
+    .then(txt => {
+      if (txt && txt.trim() === 'TANK_EMPTY') {
+        mostrarToast('⚠ Tanque bajo (<100 ml): pulsa «💧 Llenar 1L» tras recargar agua', '#e74c3c', 4500);
+      }
+    })
+    .catch(() => { });
+}
+function recargarTanqueWeb() {
+  fetch('http://192.168.1.68/setTank?val=1000')
+    .then(r => r.json())
+    .then(() => mostrarToast('💧 Tanque actualizado a 1000 ml ✔', '#10b981', 2600))
+    .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2600));
+}
+let lockInputsUntil = 0;
+const valNum = (id) => String(document.getElementById(id).value).replace(',', '.').trim();
+const buildQuery = (pairs) => {
+  let parts = [];
+  pairs.forEach(([key, id]) => {
+    let v = valNum(id);
+    if (v !== '') parts.push(`${key}=${encodeURIComponent(v)}`);
+  });
+  return parts.join('&');
+};
+
+let lockExtModeUntil = 0;
+let pendingExtModeVal = null;
+
+function isModoBbwActivo() {
+  if (Date.now() < lockExtModeUntil && pendingExtModeVal !== null) {
+    return pendingExtModeVal == 1;
+  }
+  return Boolean(lastStatusData && lastStatusData.extMode == 1);
+}
+
+function aplicarEstadoModoVisual(isBbwMode) {
+  const btn0 = document.getElementById('btnModo0');
+  const btn1 = document.getElementById('btnModo1');
+  if (btn1 && btn0) {
+    btn1.style.background = isBbwMode ? 'var(--accent)' : '#222';
+    btn1.style.color = isBbwMode ? '#000' : '#aaa';
+    btn0.style.background = isBbwMode ? '#222' : 'var(--accent)';
+    btn0.style.color = isBbwMode ? '#aaa' : '#000';
+  }
+  const pCardTitle = document.getElementById('presCardTitle');
+  if (pCardTitle) pCardTitle.innerText = isBbwMode ? '⚖️ BREW BY WEIGHT' : '🎚️ FLOW PROFILING';
+  const cfgBtn = document.getElementById('btnOpenModeConfig');
+  if (cfgBtn) cfgBtn.innerText = isBbwMode ? '⚖️ Configurar Brew By Weight' : '🎚️ Configurar Flow Profiling';
+  const qLbl = document.getElementById('quickPresLabel');
+  if (qLbl && !state.pmp) {
+    qLbl.innerText = isBbwMode ? 'Límite Extracción BBW' : 'Presión Principal (E2)';
+  }
+  if (!state.pmp) {
+    const activeBar = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pStg2 || 9.0);
+    const qs = document.getElementById('quickPresSlider');
+    if (qs) {
+      qs.min = isBbwMode ? '4.0' : '0';
+      qs.max = isBbwMode ? '12.0' : Number(pressureCfg.pLim || 10.0).toFixed(1);
+      qs.value = activeBar.toFixed(1);
+      syncPresSlider(qs);
+    }
+    const qv = document.getElementById('valQuickPresBar');
+    if (qv) qv.innerText = `${activeBar.toFixed(1)} bar`;
+    const dimBadge = document.getElementById('valDimmerBadge');
+    const activeCeil = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
+    if (dimBadge) dimBadge.innerText = `${pressureCfg.dimmer}% · Tope ${activeCeil.toFixed(1)}b`;
+  }
+}
+
+function setModoExtrac(m) {
+  const mVal = Number(m) ? 1 : 0;
+  pendingExtModeVal = mVal;
+  lockExtModeUntil = Date.now() + 4500;
+  if (lastStatusData) lastStatusData.extMode = mVal;
+  aplicarEstadoModoVisual(mVal === 1);
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 3000);
+  fetch('http://192.168.1.68/setSettings?extMode=' + mVal, { signal: ctrl.signal })
+    .then(r => {
+      clearTimeout(timer);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    })
+    .then(() => {
+      pedirDatos();
+    })
+    .catch(() => {
+      clearTimeout(timer);
+      lockExtModeUntil = 0;
+      pendingExtModeVal = null;
+      mostrarToast('⚠️ Sin respuesta de la cafetera (.68) al cambiar modo', '#e74c3c', 3200);
+      pedirDatos();
+    });
+}
+
+// --- GESTIÓN DE PERFILES BBW (Memoria Local del Navegador + ESP32) ---
+let perfilActivo = Number(localStorage.getItem('bbw_active_profile')) === 2 ? 2 : 1;
+let perfilesBbw = JSON.parse(localStorage.getItem('bbw_profiles')) || {
+  1: { bean: "", pre: 3, pausa: 3, expTime: 30, tWeight: 38.0, grind: 1.5 }, // Canasta Ikape 19g
+  2: { bean: "", pre: 3, pausa: 3, expTime: 30, tWeight: 36.0, grind: 2.5 }   // Canasta Alikiss
+};
+
+// Corregir valores antiguos fuera de escala DF54 (0.0 a 9.0), ej. typo 15.0 -> 1.5
+let bbwDirty = false;
+[1, 2].forEach((k) => {
+  if (!perfilesBbw[k]) return;
+  let g = parseFloat(perfilesBbw[k].grind);
+  if (Number.isNaN(g) || g === 15) {
+    perfilesBbw[k].grind = (k === 1) ? 1.5 : 2.5;
+    bbwDirty = true;
+  } else if (g > 9.0) {
+    perfilesBbw[k].grind = 9.0;
+    bbwDirty = true;
+  } else if (g < 0) {
+    perfilesBbw[k].grind = 0.0;
+    bbwDirty = true;
+  }
+});
+if (bbwDirty) localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
+
+function sincronizarPerfilBbwDesdeEsp(d, num = perfilActivo, persistir = true) {
+  if (!d || typeof perfilesBbw === 'undefined' || !perfilesBbw[num]) return false;
+  const p = perfilesBbw[num];
+  let changed = false;
+  const setIfChanged = (key, nextVal) => {
+    if (nextVal === undefined || nextVal === null) return;
+    if (String(p[key]) !== String(nextVal)) {
+      p[key] = nextVal;
+      changed = true;
+    }
+  };
+  if (d.bean !== undefined) setIfChanged('bean', String(d.bean || ''));
+  if (d.pre !== undefined) setIfChanged('pre', String(Math.round(Number(d.pre))));
+  if (d.pausa !== undefined) setIfChanged('pausa', String(Math.round(Number(d.pausa))));
+  if (d.expTime !== undefined) setIfChanged('expTime', String(Math.round(Number(d.expTime))));
+  if (d.tWeight !== undefined) setIfChanged('tWeight', Number(d.tWeight).toFixed(1));
+  if (d.tRatio !== undefined) setIfChanged('tRatio', Number(d.tRatio).toFixed(1));
+  if (d.useRatio !== undefined) {
+    const nextUr = (d.useRatio == 1);
+    if (p.useRatio !== nextUr) {
+      p.useRatio = nextUr;
+      changed = true;
+    }
+  }
+  if (d.grind !== undefined) setIfChanged('grind', Number(d.grind).toFixed(1));
+  if (d.bPreM !== undefined) {
+    const nextM = Number(d.bPreM) ? 1 : 0;
+    if (Number(p.bPreM) !== nextM) {
+      p.bPreM = nextM;
+      changed = true;
+    }
+  }
+  if (d.bPreP !== undefined) setIfChanged('bPreP', Number(d.bPreP).toFixed(1));
+  if (d.bMaxP !== undefined) setIfChanged('bMaxP', Number(d.bMaxP).toFixed(1));
+  if (changed && persistir) {
+    p._saved = true;
+    localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
+  }
+  return changed;
+}
+
+function cargarPerfil(num, aplicarEnEsp32 = true) {
+  perfilActivo = (num === 2) ? 2 : 1;
+  localStorage.setItem('bbw_active_profile', String(perfilActivo));
+  document.getElementById('tabProf1').classList.toggle('active', perfilActivo === 1);
+  document.getElementById('tabProf2').classList.toggle('active', perfilActivo === 2);
+
+  let p = perfilesBbw[perfilActivo] || { bean: "", pre: 3, pausa: 3, expTime: 30, tWeight: 36.0, grind: 2.5 };
+  if (!p._saved && lastStatusData) {
+    sincronizarPerfilBbwDesdeEsp(lastStatusData, perfilActivo, false);
+  }
+
+  document.getElementById('wBean').value = p.bean || "";
+  document.getElementById('wPre').value = p.pre ?? 3;
+  document.getElementById('wPausa').value = p.pausa ?? 3;
+  document.getElementById('wExp').value = p.expTime ?? 30;
+  document.getElementById('wWeight').value = p.tWeight ?? 36.0;
+  document.getElementById('wGrind').value = p.grind ?? 2.5;
+  const ratioInp = document.getElementById('wRatio');
+  const useRatioChk = document.getElementById('wUseRatio');
+  if (ratioInp) ratioInp.value = p.tRatio !== undefined ? p.tRatio : (lastStatusData?.tRatio !== undefined ? Number(lastStatusData.tRatio).toFixed(1) : '2.0');
+  if (useRatioChk) useRatioChk.checked = (p.useRatio !== undefined ? p.useRatio !== false : (lastStatusData?.useRatio !== undefined ? lastStatusData.useRatio == 1 : true));
+
+  const bPreM = Number(p.bPreM !== undefined ? p.bPreM : pressureCfg.bPreM ?? 0);
+  const bPreP = Number(p.bPreP !== undefined ? p.bPreP : pressureCfg.bPreP ?? 3.0);
+  const bMaxP = Number(p.bMaxP !== undefined ? p.bMaxP : pressureCfg.bMaxP ?? 9.0);
+  const radBar = document.getElementById('wBbwPreModeBar');
+  const radFull = document.getElementById('wBbwPreModeFull');
+  if (radBar) radBar.checked = (bPreM === 0);
+  if (radFull) radFull.checked = (bPreM === 1);
+  const prePEl = document.getElementById('wBbwPreP');
+  const maxPEl = document.getElementById('wBbwMaxP');
+  if (prePEl) prePEl.value = bPreP.toFixed(1);
+  if (maxPEl) maxPEl.value = bMaxP.toFixed(1);
+  actualizarResumenPresionBbw();
+  actualizarPreviewRatioBbw();
+
+  // Solo enviar a la ESP32 al cambiar a una pestaña ya personalizada, no al abrir ni con defaults sin guardar
+  if (aplicarEnEsp32 && p._saved) saveBbw(true, false);
+}
+
+function actualizarPreviewRatioBbw() {
+  const prevEl = document.getElementById('wEffectivePreview');
+  if (!prevEl) return;
+  const useR = document.getElementById('wUseRatio') ? document.getElementById('wUseRatio').checked : true;
+  const rVal = parseFloat(valNum('wRatio')) || 2.0;
+  const wVal = parseFloat(valNum('wWeight')) || 36.0;
+  if (useR && ultimaDosisPesada >= 5.0) {
+    const eff = (ultimaDosisPesada * rVal).toFixed(1);
+    prevEl.innerText = `Meta dinámica activa: ${eff} g (${ultimaDosisPesada.toFixed(1)}g × 1:${rVal.toFixed(1)})`;
+    prevEl.style.color = '#10b981';
+  } else if (useR) {
+    prevEl.innerText = `Modo Ratio 1:${rVal.toFixed(1)} activo · Sin dosis pesada aún (respaldo: ${wVal.toFixed(1)}g)`;
+    prevEl.style.color = '#fbbf24';
+  } else {
+    prevEl.innerText = `Modo Peso Fijo activo: cortará siempre en ${wVal.toFixed(1)} g`;
+    prevEl.style.color = '#94a3b8';
+  }
+}
+
+function saveBbw(silencioso = false, cerrarAlGuardar = false) {
+  lockInputsUntil = Date.now() + 4000;
+  lockPresSliderUntil = Date.now() + 4000;
+  const useRatioChecked = document.getElementById('wUseRatio') ? document.getElementById('wUseRatio').checked : true;
+  const bPreM = document.getElementById('wBbwPreModeFull')?.checked ? 1 : 0;
+  const preSec = Math.max(0, Math.min(15, Math.round(parseFloat(valNum('wPre')) || 0)));
+  const pausaSec = Math.max(0, Math.min(15, Math.round(parseFloat(valNum('wPausa')) || 0)));
+  const expSec = Math.max(10, Math.min(90, Math.round(parseFloat(valNum('wExp')) || 30)));
+  const tWeightNum = Math.max(5, Math.min(250, parseFloat(valNum('wWeight')) || 36.0));
+  const tRatioNum = Math.max(1.0, Math.min(4.0, parseFloat(valNum('wRatio')) || 2.0));
+  const grindNum = Math.max(0.0, Math.min(9.0, Math.round((parseFloat(valNum('wGrind')) || 0) * 10) / 10));
+  const bPreP = Math.max(1.0, Math.min(9.5, parseFloat(valNum('wBbwPreP')) || 3.0));
+  const bMaxP = Math.max(4.0, Math.min(12.0, parseFloat(valNum('wBbwMaxP')) || 9.0));
+  const beanVal = String(document.getElementById('wBean')?.value || '').trim();
+
+  document.getElementById('wPre').value = preSec;
+  document.getElementById('wPausa').value = pausaSec;
+  document.getElementById('wExp').value = expSec;
+  document.getElementById('wWeight').value = tWeightNum.toFixed(1);
+  document.getElementById('wRatio').value = tRatioNum.toFixed(1);
+  document.getElementById('wGrind').value = grindNum.toFixed(1);
+  document.getElementById('wBbwPreP').value = bPreP.toFixed(1);
+  document.getElementById('wBbwMaxP').value = bMaxP.toFixed(1);
+
+  pressureCfg.bPreM = bPreM;
+  pressureCfg.bPreP = bPreP;
+  pressureCfg.bMaxP = bMaxP;
+
+  // Guardar el perfil modificado en el navegador (sin mezclar parámetros de Flow Profiling)
+  perfilesBbw[perfilActivo] = {
+    bean: beanVal,
+    pre: String(preSec),
+    pausa: String(pausaSec),
+    expTime: String(expSec),
+    tWeight: tWeightNum.toFixed(1),
+    tRatio: tRatioNum.toFixed(1),
+    useRatio: useRatioChecked,
+    grind: grindNum.toFixed(1),
+    bPreM,
+    bPreP: bPreP.toFixed(1),
+    bMaxP: bMaxP.toFixed(1),
+    _saved: true
+  };
+  localStorage.setItem('bbw_active_profile', String(perfilActivo));
+  localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
+
+  if (lastStatusData) {
+    Object.assign(lastStatusData, {
+      bean: beanVal,
+      pre: preSec,
+      pausa: pausaSec,
+      expTime: expSec,
+      tWeight: tWeightNum,
+      tRatio: tRatioNum,
+      useRatio: useRatioChecked ? 1 : 0,
+      grind: grindNum,
+      bPreM,
+      bPreP,
+      bMaxP
+    });
+  }
+  if (typeof hmiState !== 'undefined' && !hmiDemoActive) {
+    Object.assign(hmiState, {
+      bean: beanVal,
+      pre: preSec,
+      pausa: pausaSec,
+      expTime: expSec,
+      tWeight: tWeightNum,
+      tRatio: tRatioNum,
+      useRatio: useRatioChecked ? 1 : 0,
+      grind: grindNum,
+      bPreM,
+      bPreP,
+      bMaxP
+    });
+  }
+
+  const q = `pre=${preSec}&pausa=${pausaSec}&expTime=${expSec}&tWeight=${tWeightNum.toFixed(1)}&tRatio=${tRatioNum.toFixed(1)}&grind=${grindNum.toFixed(1)}&useRatio=${useRatioChecked ? '1' : '0'}&bPreM=${bPreM}&bPreP=${bPreP.toFixed(1)}&bMaxP=${bMaxP.toFixed(1)}&bean=${encodeURIComponent(beanVal)}`;
+
+  const btnSave = document.getElementById('btnSaveBbw');
+  const prevBtnTxt = btnSave ? btnSave.textContent : '';
+  if (btnSave && !silencioso) {
+    btnSave.disabled = true;
+    btnSave.textContent = 'GUARDANDO...';
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 3500);
+  fetch('http://192.168.1.68/setSettings?' + q, { signal: controller.signal })
+    .then((r) => {
+      clearTimeout(timeoutId);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (cerrarAlGuardar) {
+        document.getElementById('modalBbw').style.display = 'none';
+      }
+      if (!silencioso) {
+        mostrarToast("Perfil " + (perfilActivo === 1 ? "IKAPE" : "ALIKISS") + " Guardado ✔", "#10b981", 3000);
+        const grindTitleEl = document.getElementById('valGrindCard')?.previousElementSibling;
+        if (grindTitleEl) {
+          grindTitleEl.innerText = beanVal !== "" ? "MOLIENDA (" + beanVal.substring(0, 8).toUpperCase() + ")" : "MOLIENDA DF54";
+        }
+      }
+    })
+    .catch(() => {
+      clearTimeout(timeoutId);
+      mostrarToast("⚠️ Guardado en navegador, pero sin respuesta de la cafetera (.68)", "#e74c3c", 3500);
+    })
+    .finally(() => {
+      if (btnSave && !silencioso) {
+        btnSave.disabled = false;
+        btnSave.textContent = prevBtnTxt || 'GUARDAR Y APLICAR PERFIL';
+      }
+    });
+}
+function saveSettings() {
+  lockInputsUntil = Date.now() + 2500;
+  lockPresSliderUntil = Date.now() + 2500;
+  const dMin = Math.max(5, Math.min(90, Math.round(parseFloat(valNum('maqDimMin')) || 60)));
+  const pLim = Math.max(3.0, Math.min(15.0, parseFloat(valNum('maqPresLim')) || 10.0));
+  pressureCfg.dMin = dMin;
+  pressureCfg.pLim = pLim;
+
+  let q = buildQuery([
+    ['von', 'von'], ['voff', 'voff'],
+    ['kpr', 'kpr'], ['kir', 'kir'], ['kdr', 'kdr'],
+    ['kpe', 'kpe'], ['kie', 'kie'], ['kde', 'kde'],
+    ['kpt', 'kpt'], ['kit', 'kit'], ['kdt', 'kdt'],
+    ['pmin', 'pmin'], ['pmax', 'pmax'],
+    ['kpv', 'kpv'], ['kiv', 'kiv'], ['kdv', 'kdv'],
+    ['pwrr', 'pwrr'], ['pwrb', 'pwrb'], ['pwrf', 'pwrf'], ['blow', 'blow'],
+    ['offset', 'offset']
+  ]);
+  q += `&dMin=${dMin}&pLim=${pLim.toFixed(1)}`;
+  fetch('http://192.168.1.68/setSettings?' + q).then(() => {
+    mostrarToast("Ajustes Guardados!", "#10b981", 3000);
+  });
+}

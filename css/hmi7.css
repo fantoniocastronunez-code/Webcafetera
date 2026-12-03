@@ -1,0 +1,435 @@
+/* --- PREVIEW HMI WAVESHARE 7" (1024x600) --- */
+dialog.hmi-preview-dialog {
+  inline-size: min(98vw, 1100px);
+  max-inline-size: 98vw;
+  max-block-size: 96dvh;
+  background: #0b0f17;
+  border-color: #1e293b;
+}
+
+dialog.hmi-preview-dialog.is-native-scale {
+  inline-size: fit-content;
+  max-inline-size: 99vw;
+}
+
+.hmi-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #1e293b;
+}
+
+.hmi-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hmi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid #334155;
+  background: #111827;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.hmi-pill.is-on {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.hmi-pill.is-sim {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+}
+
+.hmi-bezel {
+  background: linear-gradient(145deg, #1b2230, #0c1018);
+  border: 2px solid #2b364a;
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.hmi-viewport {
+  position: relative;
+  inline-size: 100%;
+  aspect-ratio: 1024 / 600;
+  margin-inline: auto;
+  background: #070a0f;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+dialog.hmi-preview-dialog.is-native-scale .hmi-viewport {
+  inline-size: 1024px;
+  block-size: 600px;
+}
+
+.hmi-stage {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1024px;
+  block-size: 600px;
+  transform-origin: top left;
+  background: radial-gradient(circle at 18% 12%, #131c2e 0%, #090d14 62%, #06080c 100%);
+  color: #f1f5f9;
+  display: grid;
+  grid-template-rows: 52px minmax(0, 1fr) 54px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  user-select: none;
+}
+
+.hmi-stage * {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.hmi-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  background: rgba(15, 23, 42, 0.92);
+  border-bottom: 1px solid #1e293b;
+  gap: 10px;
+}
+
+.hmi-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  font-size: 15px;
+  color: #f59e0b;
+}
+
+.hmi-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hmi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #111827;
+  border: 1px solid #293548;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.hmi-chip.ok {
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.hmi-chip.warn {
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.hmi-chip.info {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.hmi-chip.danger {
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.18);
+}
+
+.hmi-body {
+  padding: 12px 14px;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hmi-view {
+  display: none;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.hmi-view.active {
+  display: grid;
+}
+
+.hmi-home-grid {
+  grid-template-columns: 310px minmax(0, 1fr) 216px;
+  gap: 12px;
+  block-size: 100%;
+}
+
+.hmi-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-block-size: 0;
+}
+
+.hmi-card {
+  background: rgba(17, 24, 39, 0.88);
+  border: 1px solid #243044;
+  border-radius: 12px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hmi-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: #94a3b8;
+}
+
+.hmi-big-num {
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+}
+
+.hmi-sub-num {
+  font-size: 14px;
+  font-weight: 700;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.hmi-step-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.hmi-tbtn {
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #f8fafc;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 14px;
+  min-block-size: 40px;
+  padding: 0 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 0.08s, filter 0.12s;
+}
+
+.hmi-tbtn:active {
+  transform: scale(0.97);
+}
+
+.hmi-tbtn.primary {
+  background: linear-gradient(180deg, #10b981, #059669);
+  border-color: #34d399;
+  color: #052e16;
+}
+
+.hmi-tbtn.stop {
+  background: linear-gradient(180deg, #ef4444, #b91c1c);
+  border-color: #f87171;
+  color: #fff;
+}
+
+.hmi-tbtn.amber {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.hmi-tbtn.blue {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+
+.hmi-tbtn.purple {
+  background: rgba(168, 85, 247, 0.2);
+  border-color: #a855f7;
+  color: #e9d5ff;
+}
+
+.hmi-dimmer-track {
+  block-size: 9px;
+  border-radius: 999px;
+  background: #0f172a;
+  border: 1px solid #293548;
+  overflow: hidden;
+}
+
+.hmi-dimmer-fill {
+  block-size: 100%;
+  inline-size: 0%;
+  background: linear-gradient(90deg, #38bdf8, #10b981 65%, #f59e0b);
+  transition: inline-size 0.12s linear;
+}
+
+.hmi-chart-card {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  justify-content: space-between;
+}
+
+.hmi-chart-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  background: #06090f;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.hmi-chart-wrap canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  margin-top: 0;
+  background: transparent;
+  border: 0;
+}
+
+.hmi-action-hero {
+  flex: 1 1 auto;
+  min-block-size: 132px;
+  border-radius: 14px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.hmi-timer-box {
+  font-size: 32px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  padding: 6px 0;
+  background: #0b111c;
+  border: 1px solid #243044;
+  border-radius: 10px;
+}
+
+.hmi-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 6px 14px;
+  background: rgba(11, 16, 27, 0.96);
+  border-top: 1px solid #1e293b;
+}
+
+.hmi-nav-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.hmi-nav-btn.active {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.hmi-two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  block-size: 100%;
+}
+
+.hmi-param-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.hmi-param-tile {
+  background: #0e1522;
+  border: 1px solid #223047;
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hmi-param-tile span {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.hmi-param-ctrl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hmi-param-ctrl b {
+  font-size: 16px;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.hmi-param-ctrl button {
+  min-inline-size: 38px;
+  min-block-size: 36px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}

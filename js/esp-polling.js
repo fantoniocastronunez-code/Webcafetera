@@ -1,0 +1,682 @@
+let espPollFailCount = 0;
+let espAutoPaused = false;
+let espMixedBlocked = false;
+
+function actualizarPillRedHeader() {
+  const pill = document.getElementById('headerNetPill');
+  if (!pill) return;
+  const osterOk = (espPollFailCount === 0 && !espAutoPaused && lastStatusData !== null);
+  const ikapeOk = (typeof ikapeOnline !== 'undefined' && ikapeOnline);
+  if (osterOk || ikapeOk) {
+    pill.hidden = true;
+    return;
+  }
+  pill.hidden = false;
+  if (espMixedBlocked || (typeof ikapeMixedBlocked !== 'undefined' && ikapeMixedBlocked)) {
+    pill.textContent = '🔒 Permitir HTTP local · Reintentar';
+    pill.title = 'Chrome bloqueó HTTP local (192.168.1.x) desde HTTPS. Permite "Contenido no seguro / Acceso a red local" en el candado de la URL o abre http://192.168.1.68 y pulsa para reintentar.';
+    pill.style.borderColor = 'rgba(245,158,11,0.55)';
+    pill.style.color = '#fde68a';
+  } else if (espAutoPaused && (typeof ikapeAutoPaused === 'undefined' || ikapeAutoPaused)) {
+    pill.textContent = '🔌 Sin red ESP32 · Reintentar';
+    pill.title = 'Sondeo pausado tras varios timeouts para no saturar consola. Pulsa para reconectar (.68 / .190).';
+    pill.style.borderColor = 'rgba(148,163,184,0.35)';
+    pill.style.color = '#cbd5e1';
+  } else {
+    pill.textContent = '⏳ Conectando ESP32...';
+    pill.title = 'Buscando Oster (.68) e IKAPE (.190)...';
+  }
+}
+
+function reconectarHardwareEsp() {
+  espPollFailCount = 0;
+  espAutoPaused = false;
+  espMixedBlocked = false;
+  if (typeof ikapeFailCount !== 'undefined') ikapeFailCount = 0;
+  if (typeof ikapeAutoPaused !== 'undefined') ikapeAutoPaused = false;
+  if (typeof ikapeMixedBlocked !== 'undefined') ikapeMixedBlocked = false;
+  actualizarPillRedHeader();
+  pedirDatos();
+  if (typeof pedirDatosBalanzaGranos === 'function') pedirDatosBalanzaGranos();
+  if (typeof sincronizarPendientesIkape === 'function') sincronizarPendientesIkape();
+  mostrarToast('Reintentando conexión con ESP32 (.68 / .190)...', '#38bdf8', 2200);
+}
+
+function pedirDatos() {
+  if (espAutoPaused) return;
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 1500);
+  fetch('http://192.168.1.68/status', { signal: controller.signal }).then(r => {
+    clearTimeout(timeoutId);
+    return r.json();
+  }).then(d => {
+    espPollFailCount = 0;
+    espAutoPaused = false;
+    espMixedBlocked = false;
+    actualizarPillRedHeader();
+    lastStatusData = d;
+    if (typeof hmiOnLiveStatus === 'function') hmiOnLiveStatus(d, 'http');
+    const pidSnapshot = {
+      objetivo: d.objetivo, offset: d.offset, extMode: d.extMode,
+      sTemp: d.sTemp, sPres: d.sPres, tiempo: d.tiempo, peakP: d.peakP,
+      kpr: d.kpr, kir: d.kir, kdr: d.kdr, pwrr: d.pwrr,
+      kpe: d.kpe, kie: d.kie, kde: d.kde, blow: d.blow, pwrf: d.pwrf,
+      kpt: d.kpt, kit: d.kit, kdt: d.kdt, pmin: d.pmin, pmax: d.pmax, pwrb: d.pwrb,
+      kpv: d.kpv, kiv: d.kiv, kdv: d.kdv, von: d.von, voff: d.voff,
+      pre: d.pre, pausa: d.pausa, expTime: d.expTime, tWeight: d.tWeight, bbwOff: d.bbwOff, grind: d.grind,
+      dMin: d.dMin, pLim: d.pLim, pProf: d.pProf, pMan: d.pMan, pStg1: d.pStg1, tStg1: d.tStg1,
+      pStg2: d.pStg2, pStg3: d.pStg3, pTailG: d.pTailG
+    };
+    const pidSig = JSON.stringify(pidSnapshot);
+    if (pidSig !== lastPidCacheSig) {
+      lastPidCacheSig = pidSig;
+      cachedPidSettings = pidSnapshot;
+      localStorage.setItem('esp32_last_pid_settings', pidSig);
+    }
+    document.getElementById('valTemp').innerHTML = d.actual.toFixed(1) + '<span class="unit">°C</span>';
+    let currentPres = d.presion || 0;
+
+    if (d.pLim !== undefined) {
+      const sliderUnlocked = (Date.now() >= lockPresSliderUntil);
+      if (d.dMin !== undefined && sliderUnlocked) pressureCfg.dMin = Number(d.dMin);
+      pressureCfg.pLim = Number(d.pLim);
+      pressureCfg.pProf = (d.pProf == 1);
+      if (sliderUnlocked) pressureCfg.pMan = Number(d.pMan ?? pressureCfg.pMan);
+      pressureCfg.pStg1 = Number(d.pStg1 ?? pressureCfg.pStg1);
+      pressureCfg.tStg1 = Number(d.tStg1 ?? pressureCfg.tStg1);
+      if (sliderUnlocked) pressureCfg.pStg2 = Number(d.pStg2 ?? pressureCfg.pStg2);
+      pressureCfg.pStg3 = Number(d.pStg3 ?? pressureCfg.pStg3);
+      pressureCfg.pTailG = Number(d.pTailG ?? pressureCfg.pTailG);
+      if (sliderUnlocked) {
+        pressureCfg.pTarget = Number(d.pTarget ?? pressureCfg.pTarget);
+        pressureCfg.pOverride = (d.pOverride == 1);
+      }
+      pressureCfg.pStage = Number(d.pStage || 0);
+      pressureCfg.dimmer = Number(d.dimmer || 0);
+      if (d.bPreM !== undefined) pressureCfg.bPreM = Number(d.bPreM);
+      if (d.bPreP !== undefined) pressureCfg.bPreP = Number(d.bPreP);
+      if (d.bMaxP !== undefined && sliderUnlocked) pressureCfg.bMaxP = Number(d.bMaxP);
+      if (d.pZeroV !== undefined) pressureCfg.pZeroV = Number(d.pZeroV);
+      if (d.vSens !== undefined) pressureCfg.vSens = Number(d.vSens);
+      if (d.calAct !== undefined) pressureCfg.calAct = (d.calAct == 1);
+      if (d.calPct !== undefined && Date.now() >= lockCalSliderUntil) pressureCfg.calPct = Number(d.calPct);
+    }
+
+    const cDlgOpen = document.getElementById('calibDialog')?.open;
+    if (cDlgOpen) {
+      const calSld = document.getElementById('calDimmerSlider');
+      if (calSld && pressureCfg.calAct && Date.now() >= lockCalSliderUntil && document.activeElement !== calSld) {
+        calSld.value = Math.max(5, Math.min(90, Math.round(Number(pressureCfg.calPct || 25))));
+        syncPresSlider(calSld, '%');
+      }
+      actualizarUiCalibracionCeroBar();
+    }
+
+    if (Date.now() < lockExtModeUntil && pendingExtModeVal !== null) {
+      if (d.extMode == pendingExtModeVal) {
+        lockExtModeUntil = 0;
+        pendingExtModeVal = null;
+      }
+    }
+    const effExtMode = (Date.now() < lockExtModeUntil && pendingExtModeVal !== null) ? pendingExtModeVal : d.extMode;
+    const isBbwMode = (effExtMode == 1);
+    const stageLabels = {
+      1: 'E1 PRE-INF',
+      2: isBbwMode ? 'EXTRACCIÓN BBW' : 'E2 PRINCIPAL',
+      3: `E3 -${Number(pressureCfg.pTailG).toFixed(0)}g`,
+      4: (!isBbwMode && pressureCfg.pProf) ? 'MANUAL VIVO' : 'FIJA',
+      5: 'FRENO',
+      6: 'PAUSA BLOOM'
+    };
+    const stageTag = stageLabels[pressureCfg.pStage] || '';
+
+    // Telemetría digital de presión y medidores de arco (Warm Specialty Atelier)
+    const arcLen = 163.4;
+    const arcTempEl = document.getElementById('arcTempFill');
+    if (arcTempEl && d.actual !== undefined) {
+      const maxTSpan = d.vapor == 1 ? 155 : 110;
+      const pctT = Math.max(0.03, Math.min(1, (Number(d.actual) - 20) / (maxTSpan - 20)));
+      arcTempEl.setAttribute('stroke-dashoffset', (arcLen * (1 - pctT)).toFixed(1));
+    }
+    const arcPresEl = document.getElementById('arcPresFill');
+    if (arcPresEl) {
+      const pctP = Math.max(0, Math.min(1, currentPres / 12.0));
+      arcPresEl.setAttribute('stroke-dashoffset', (arcLen * (1 - pctP)).toFixed(1));
+    }
+
+    document.getElementById('valPres').innerHTML = currentPres.toFixed(1) + '<span class="unit">bar</span>';
+    const presDimSub = document.getElementById('atelierPresDimmerSub');
+    if (presDimSub) {
+      if (d.bomba == 1 && d.vapor != 1) {
+        const subColor = d.freno == 1 ? '#ef4444' : ((pressureCfg.pStage === 3 || pressureCfg.pStage === 6) ? '#fbbf24' : '#38bdf8');
+        presDimSub.innerHTML = `<span style="color:${subColor}; font-weight:700;">${escapeHtmlSafe(stageTag || 'EN VIVO')} → ${pressureCfg.pTarget.toFixed(1)}b (${pressureCfg.dimmer}%)</span>`;
+      } else {
+        const ceilShow = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
+        presDimSub.textContent = `Bomba ${pressureCfg.dimmer}% · Tope ${ceilShow.toFixed(1)}b`;
+      }
+    }
+
+    state.target = Math.round(d.objetivo);
+    document.getElementById('valMeta').innerText = state.target;
+    const valTimeEl = document.getElementById('valTime');
+    if (d.freno == 1) {
+      valTimeEl.innerHTML = `🛑 ` + d.tiempo.toFixed(1) + '<span class="unit">s</span>';
+      valTimeEl.classList.add('freno-activo');
+    } else {
+      valTimeEl.innerHTML = d.tiempo.toFixed(1) + '<span class="unit">s</span>';
+      valTimeEl.classList.remove('freno-activo');
+    }
+
+    // Actualizar tarjeta contextual de modo y barra de control en vivo
+    const pCardTitle = document.getElementById('presCardTitle');
+    if (pCardTitle) pCardTitle.innerText = isBbwMode ? '⚖️ BREW BY WEIGHT' : '🎚️ FLOW PROFILING';
+
+    const activeCeil = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
+    const dimBadge = document.getElementById('valDimmerBadge');
+    if (dimBadge) dimBadge.innerText = `${pressureCfg.dimmer}% · Tope ${activeCeil.toFixed(1)}b`;
+
+    const qSum = document.getElementById('quickPresSummary');
+    if (qSum) {
+      if (isBbwMode) {
+        const preSec = Number(d.pre ?? 3);
+        const pauSec = Number(d.pausa ?? 3);
+        const preStr = preSec > 0 ? `Pre ${preSec}s (${pressureCfg.bPreM ? '100%' : Number(pressureCfg.bPreP).toFixed(1) + 'b'})` : 'Sin Pre-inf';
+        const pauStr = pauSec > 0 ? ` → Pausa ${pauSec}s (0%)` : '';
+        qSum.innerText = `${preStr}${pauStr} → Límite ${Number(pressureCfg.bMaxP).toFixed(1)}b`;
+      } else if (pressureCfg.tStg1 <= 0.05 && pressureCfg.pTailG <= 0.1) {
+        qSum.innerText = `Perfil Plano: ${pressureCfg.pStg2.toFixed(1)} bar (Tope OPV ${pressureCfg.pLim.toFixed(1)}b)`;
+      } else {
+        qSum.innerText = `E1: ${pressureCfg.pStg1.toFixed(1)}b (${pressureCfg.tStg1.toFixed(1)}s) → E2: ${pressureCfg.pStg2.toFixed(1)}b → E3: ${pressureCfg.pStg3.toFixed(1)}b (-${pressureCfg.pTailG.toFixed(0)}g)`;
+      }
+    }
+    const cfgBtn = document.getElementById('btnOpenModeConfig');
+    if (cfgBtn) {
+      cfgBtn.innerText = isBbwMode ? '⚖️ Configurar Brew By Weight' : '🎚️ Configurar Flow Profiling';
+    }
+    const btnQAuto = document.getElementById('btnQuickPresAuto');
+    const btnLAuto = document.getElementById('btnLiveChartAuto');
+    const showAutoBtn = (d.bomba == 1 && d.vapor != 1 && pressureCfg.pOverride);
+    if (btnQAuto) btnQAuto.hidden = !showAutoBtn;
+    if (btnLAuto) btnLAuto.hidden = !showAutoBtn;
+
+    const qLbl = document.getElementById('quickPresLabel');
+    if (qLbl) qLbl.innerText = (d.bomba == 1 && d.vapor != 1)
+      ? (stageTag || 'Meta en Vivo')
+      : (isBbwMode ? 'Límite Extracción BBW' : 'Presión Principal (E2)');
+
+    const lInfo = document.getElementById('liveChartDimmerInfo');
+    if (lInfo) lInfo.innerText = `${stageTag || 'PERFIL'} · Dimmer: ${pressureCfg.dimmer}% · Tope: ${activeCeil.toFixed(1)}b`;
+
+    if (Date.now() >= lockPresSliderUntil) {
+      const activeBar = (d.bomba == 1 && d.vapor != 1)
+        ? pressureCfg.pTarget
+        : (isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pStg2 || 9.0));
+      const idleOrLiveMin = (isBbwMode && d.bomba != 1) ? '4.0' : '0';
+      const idleOrLiveMax = (isBbwMode ? (d.bomba == 1 ? activeCeil : 12.0) : pressureCfg.pLim).toFixed(1);
+      const qs = document.getElementById('quickPresSlider');
+      if (qs && document.activeElement !== qs) {
+        qs.min = idleOrLiveMin;
+        qs.max = idleOrLiveMax;
+        qs.value = activeBar.toFixed(1);
+        syncPresSlider(qs);
+      }
+      const qv = document.getElementById('valQuickPresBar');
+      if (qv) qv.innerText = `${activeBar.toFixed(1)} bar`;
+
+      const ls = document.getElementById('liveChartPresSlider');
+      if (ls && document.activeElement !== ls) {
+        ls.min = idleOrLiveMin;
+        ls.max = (d.bomba == 1 ? activeCeil : Number(idleOrLiveMax)).toFixed(1);
+        ls.value = pressureCfg.pTarget.toFixed(1);
+        syncPresSlider(ls);
+      }
+      const lv = document.getElementById('liveChartPresVal');
+      if (lv) lv.innerText = `${pressureCfg.pTarget.toFixed(1)} bar`;
+    }
+    if (document.getElementById('modalBbw').style.display !== 'flex' && Date.now() >= lockInputsUntil) {
+      const radBar = document.getElementById('wBbwPreModeBar');
+      const radFull = document.getElementById('wBbwPreModeFull');
+      if (radBar) radBar.checked = (pressureCfg.bPreM === 0);
+      if (radFull) radFull.checked = (pressureCfg.bPreM === 1);
+      actualizarResumenPresionBbw();
+    }
+
+    // Sincronizar dosis enviada directamente por M2M desde la IKAPE hacia la Oster (.68) si el navegador estaba cerrado
+    if (d.dose !== undefined && Number(d.dose) >= 5.0 && Math.abs(Number(d.dose) - ultimaDosisPesada) >= 0.09 && !ikapeOnline) {
+      ultimaDosisPesada = Number(d.dose);
+      dosisRegistrada = true;
+      localStorage.setItem('ikape_ultima_dosis', ultimaDosisPesada.toFixed(1));
+      localStorage.setItem('ikape_dosis_registrada', '1');
+      actualizarVistaDosis();
+    }
+
+    // Actualizar meta dinámica Brew-by-Ratio en vivo
+    const ratioHintEl = document.getElementById('ikapeTargetRatioHint');
+    const effW = Number(d.effWeight !== undefined ? d.effWeight : d.tWeight || 0);
+    const curDosePill = (ultimaDosisPesada >= 5.0) ? ultimaDosisPesada : Number(d.dose || 0);
+    const doseTargetPill = document.getElementById('atelierDoseTargetPill');
+    if (doseTargetPill) {
+      const dTxt = curDosePill >= 5.0 ? `${curDosePill.toFixed(1)}g` : '-- g';
+      const mTxt = (d.extMode == 1 && effW > 0) ? `${effW.toFixed(1)}g` : (d.extMode == 1 ? '-- g' : 'Flow');
+      doseTargetPill.textContent = `${dTxt} → ${mTxt}`;
+    }
+    if (ratioHintEl) {
+      if (d.extMode == 1 && d.useRatio == 1 && Number(d.dose || ultimaDosisPesada) >= 5.0) {
+        ratioHintEl.innerText = `Meta BBW: ${effW.toFixed(1)}g (1:${Number(d.tRatio || 2.0).toFixed(1)})`;
+        ratioHintEl.style.color = '#10b981';
+      } else if (d.extMode == 1) {
+        ratioHintEl.innerText = `Meta BBW: ${effW.toFixed(1)}g`;
+        ratioHintEl.style.color = '#94a3b8';
+      } else {
+        ratioHintEl.innerText = 'Modo: Flow Profiling';
+        ratioHintEl.style.color = '#94a3b8';
+      }
+    }
+
+    // Actualizar Peso, Ratio en vivo y Caudal (g/s)
+    if (d.peso !== undefined) {
+      document.getElementById('valWeight').innerHTML = d.peso.toFixed(1) + '<span class="unit">g</span>';
+      let ratioEl = document.getElementById('valRatio');
+      if (ratioEl) {
+        if (ultimaDosisPesada > 0) {
+          let ratioVal = Math.max(0, d.peso) / ultimaDosisPesada;
+          ratioEl.innerText = '1:' + ratioVal.toFixed(1);
+        } else {
+          ratioEl.innerText = '1:--';
+        }
+      }
+    }
+    if (d.flow !== undefined) {
+      document.getElementById('valFlow').innerHTML = d.flow.toFixed(1) + ' <span style="font-size:11px; color:#888;">g/s</span>';
+    }
+
+    let batEl = document.getElementById('valBat');
+    if (d.ble == 1 && d.bat !== undefined) {
+      batEl.style.display = 'inline';
+      batEl.innerText = '(🔋 ' + d.bat + '%)';
+      batEl.style.color = d.bat < 20 ? '#e74c3c' : '#2ecc71';
+    } else {
+      batEl.style.display = 'none';
+    }
+
+    // Aviso visual de Enfriamiento Post-Vapor
+    let coolBanner = document.getElementById('cooldownBanner');
+    if (coolBanner) {
+      coolBanner.style.display = (d.cooldown == 1) ? 'block' : 'none';
+    }
+
+    state.pwr = d.estado == 1; state.stm = d.vapor == 1; state.pmp = d.bomba == 1;
+    document.getElementById('btnPower').className = 'btn ' + (state.pwr ? 'active-power' : '');
+    document.getElementById('btnSteam').className = 'btn ' + (state.stm ? 'active-steam' : '');
+    const btnPumpEl = document.getElementById('btnPump');
+    btnPumpEl.className = 'btn btn-hero-pump' + (state.pmp ? ' active-pump' : '');
+    btnPumpEl.innerText = state.pmp ? '⏹ DETENER EXTRACCIÓN' : '▶ EXTRAER';
+    document.getElementById('relayLed').style.background = (d.rele == 1) ? '#ef4444' : '#3a2f28';
+    document.getElementById('relayLed').style.boxShadow = (d.rele == 1) ? '0 0 10px #ef4444' : 'none';
+
+    const nowMs = performance.now();
+    const chartModalEl = document.getElementById('chartModal');
+    const activeProf = (typeof perfilesBbw !== 'undefined' && perfilesBbw[perfilActivo]) ? perfilesBbw[perfilActivo] : null;
+    const currentPeso = Number(d.peso || 0);
+
+    // Inicio de extracción: abrir gráfico en vivo en pantalla completa (si no es vapor ni enfriamiento)
+    if (state.pmp && !state.stm) {
+      if (!wasPumpOn && d.cooldown != 1) {
+        cancelarAutoCierreChart();
+        liveAutoClosePinned = false;
+        liveDismissedByUser = false;
+        currentChartId = null;
+        liveExtraction = {
+          startedAt: nowMs,
+          lastSampleAt: nowMs,
+          sawSmartTimer: (d.tiempo > 0.05 || currentPres > 1.5),
+          maxP: currentPres,
+          maxW: currentPeso,
+          isSteam: false,
+          duration: 0,
+          expTime: Number(d.expTime || 30),
+          tWeight: Number(d.tWeight || 0),
+          brake: (d.freno == 1) ? {
+            graphSec: 0,
+            contactSec: d.tiempo > 0 ? Number(d.tiempo.toFixed(1)) : null,
+            temp: Number(d.actual.toFixed(1)),
+            pres: Number(currentPres.toFixed(1)),
+            weight: Number(currentPeso.toFixed(1))
+          } : null,
+          temp: [Number(d.actual)],
+          pres: [currentPres],
+          targetPres: [Number(d.pTarget !== undefined ? d.pTarget : pressureCfg.pTarget || 0)],
+          weight: [currentPeso]
+        };
+
+        const liveMeta = {
+          target: Math.round(d.objetivo || state.target || 0),
+          grind: d.grind,
+          extMode: d.extMode,
+          expTime: Number(d.expTime || 30),
+          tWeight: Number(d.tWeight || 0),
+          bean: activeProf ? (activeProf.bean || '') : '',
+          brake: liveExtraction.brake
+        };
+        const liveStats = calcularAnalisisShot(liveExtraction, ultimaDosisPesada > 0 ? ultimaDosisPesada : 0);
+        renderReportModalView({
+          mode: 'live',
+          title: 'EXTRACCIÓN EN VIVO',
+          log: liveExtraction,
+          stats: liveStats,
+          dosis: ultimaDosisPesada > 0 ? ultimaDosisPesada : 0,
+          meta: liveMeta,
+          diag: null,
+          liveStatus: d,
+          liveHint: obtenerLiveHint(d, liveExtraction)
+        });
+        const announcer = document.getElementById('chartLiveAnnouncer');
+        if (announcer) announcer.innerText = 'Extracción iniciada en pantalla completa.';
+      } else if (liveExtraction) {
+        if (d.tiempo > 0.05 || currentPres > 1.5) liveExtraction.sawSmartTimer = true;
+        if (currentPres > liveExtraction.maxP) liveExtraction.maxP = currentPres;
+        if (currentPeso > liveExtraction.maxW) liveExtraction.maxW = currentPeso;
+        liveExtraction.duration = Number((Math.max(0, liveExtraction.temp.length - 1) * 0.5).toFixed(1));
+        if (d.tiempo > 0) liveExtraction.contactTime = Number(d.tiempo.toFixed(1));
+        if (d.freno == 1 && !liveExtraction.brake) {
+          liveExtraction.brake = {
+            graphSec: Number(((nowMs - liveExtraction.startedAt) / 1000).toFixed(1)),
+            contactSec: d.tiempo > 0 ? Number(d.tiempo.toFixed(1)) : null,
+            temp: Number(d.actual.toFixed(1)),
+            pres: Number(currentPres.toFixed(1)),
+            weight: Number(currentPeso.toFixed(1))
+          };
+        }
+
+        if (nowMs - liveExtraction.lastSampleAt >= 500) {
+          liveExtraction.temp.push(Number(d.actual));
+          liveExtraction.pres.push(currentPres);
+          if (!Array.isArray(liveExtraction.targetPres)) liveExtraction.targetPres = [];
+          liveExtraction.targetPres.push(Number(d.pTarget !== undefined ? d.pTarget : pressureCfg.pTarget || 0));
+          liveExtraction.weight.push(currentPeso);
+          if (liveExtraction.temp.length > 128) {
+            liveExtraction.temp.shift();
+            liveExtraction.pres.shift();
+            liveExtraction.targetPres.shift();
+            liveExtraction.weight.shift();
+          }
+          liveExtraction.lastSampleAt = nowMs;
+        }
+
+        if (!liveDismissedByUser && chartModalEl && chartModalEl.open && chartModalMode === 'live') {
+          const liveMeta = {
+            target: Math.round(d.objetivo || state.target || 0),
+            grind: d.grind,
+            extMode: d.extMode,
+            expTime: Number(d.expTime || 30),
+            tWeight: Number(d.tWeight || 0),
+            bean: activeProf ? (activeProf.bean || '') : '',
+            brake: liveExtraction.brake
+          };
+          const liveStats = calcularAnalisisShot(liveExtraction, ultimaDosisPesada > 0 ? ultimaDosisPesada : 0);
+          renderReportModalView({
+            mode: 'live',
+            title: 'EXTRACCIÓN EN VIVO',
+            log: liveExtraction,
+            stats: liveStats,
+            dosis: ultimaDosisPesada > 0 ? ultimaDosisPesada : 0,
+            meta: liveMeta,
+            diag: null,
+            liveStatus: d,
+            liveHint: obtenerLiveHint(d, liveExtraction)
+          });
+        }
+      }
+    }
+
+    if (!state.pmp && wasPumpOn) {
+      if (wasSteamOn || state.stm) {
+        if (chartModalEl && chartModalEl.open && chartModalMode === 'live') {
+          cerrarChartModal();
+        }
+        liveExtraction = null;
+      } else {
+        if (liveExtraction) {
+          if (d.tiempo > 0.05 || currentPres > 1.5) liveExtraction.sawSmartTimer = true;
+          if (currentPres > liveExtraction.maxP) liveExtraction.maxP = currentPres;
+          if (currentPeso > liveExtraction.maxW) liveExtraction.maxW = currentPeso;
+          if (nowMs - liveExtraction.lastSampleAt >= 150) {
+            liveExtraction.temp.push(Number(d.actual));
+            liveExtraction.pres.push(currentPres);
+            if (!Array.isArray(liveExtraction.targetPres)) liveExtraction.targetPres = [];
+            liveExtraction.targetPres.push(Number(d.pTarget !== undefined ? d.pTarget : pressureCfg.pTarget || 0));
+            liveExtraction.weight.push(currentPeso);
+            if (liveExtraction.temp.length > 128) {
+              liveExtraction.temp.shift();
+              liveExtraction.pres.shift();
+              liveExtraction.targetPres.shift();
+              liveExtraction.weight.shift();
+            }
+          }
+          liveExtraction.duration = Number((Math.max(0, liveExtraction.temp.length - 1) * 0.5).toFixed(1));
+          liveExtraction.contactTime = d.tiempo > 0
+            ? Number(d.tiempo.toFixed(1))
+            : Number(((nowMs - liveExtraction.startedAt) / 1000).toFixed(1));
+          liveExtraction.maxT = Math.max(...liveExtraction.temp, Number(d.actual || 0));
+        }
+
+        const dosisActual = ultimaDosisPesada > 0 ? ultimaDosisPesada : 0;
+        const diag = construirDiagnosticoDesdeStatus(d, liveExtraction, dosisActual);
+
+        if (diag.status !== 'purge') {
+          if (dosisActual > 0) pendingLinkDose = true;
+          if (typeof registrarExtraccionRealGrano === 'function') {
+            registrarExtraccionRealGrano(d.bean || (activeProf ? activeProf.bean : ''));
+          }
+          if (ikapeOnline) {
+            fetch('http://192.168.1.190/commitDose')
+              .then(() => cargarBovedaDesdeIkape(true))
+              .catch(() => { });
+            if (d.extMode == 1 && d.hasAdvice == 1 && d.grind !== undefined) {
+              fetch('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(d.grind)).catch(() => { });
+            }
+          }
+          const activeBeanObj = (typeof vaultBeansCache !== 'undefined')
+            ? vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId))
+            : null;
+          const resolvedShotBeanName = d.bean || (activeBeanObj ? activeBeanObj.name : '') || (activeProf ? (activeProf.bean || '') : '');
+          const shotBeanCtx = (typeof resolverContextoGranoCsv === 'function')
+            ? resolverContextoGranoCsv({ beanName: resolvedShotBeanName, beanObj: activeBeanObj, dose: dosisActual })
+            : null;
+          pendingShotMeta = {
+            recordedAt: new Date().toISOString(),
+            target: Math.round(d.objetivo || state.target || 0),
+            grind: d.grind,
+            extMode: d.extMode,
+            expTime: Number(d.expTime || 30),
+            tWeight: Number(d.tWeight || 0),
+            sTemp: d.sTemp || 0,
+            sPres: d.sPres || 0,
+            bean: resolvedShotBeanName,
+            beanId: activeBeanObj ? Number(activeBeanObj.id) : null,
+            beanExt: shotBeanCtx,
+            brake: (liveExtraction && liveExtraction.brake) ? liveExtraction.brake : null,
+            diag
+          };
+          scheduleHistorySyncAfterShot(Boolean(liveExtraction && liveExtraction.sawSmartTimer));
+        } else {
+          pendingLinkDose = false;
+          pendingShotMeta = null;
+        }
+
+        if (liveExtraction && !liveDismissedByUser && chartModalEl && (chartModalEl.open || chartModalMode === 'live')) {
+          const postMeta = pendingShotMeta || {
+            target: Math.round(d.objetivo || state.target || 0),
+            grind: d.grind,
+            extMode: d.extMode,
+            expTime: Number(d.expTime || 30),
+            tWeight: Number(d.tWeight || 0),
+            sTemp: d.sTemp || 0,
+            sPres: d.sPres || 0,
+            bean: activeProf ? (activeProf.bean || '') : ''
+          };
+          const postStats = calcularAnalisisShot(liveExtraction, dosisActual);
+          renderReportModalView({
+            mode: 'post_shot',
+            title: diag.status === 'purge' ? 'PURGA FINALIZADA' : 'RESUMEN DE EXTRACCIÓN',
+            log: liveExtraction,
+            stats: postStats,
+            dosis: dosisActual,
+            meta: postMeta,
+            diag
+          });
+          iniciarAutoCierreChart(diag.status === 'purge' ? 2 : 10, diag.status);
+          const announcer = document.getElementById('chartLiveAnnouncer');
+          if (announcer) announcer.innerText = `${diag.badge}. ${diag.summary} ${diag.adjustment}`;
+        } else if (diag.toastText) {
+          mostrarToast(
+            diag.toastText,
+            diag.status === 'good' ? '#10b981' : (diag.status === 'bad' ? '#e74c3c' : '#e67e22'),
+            8000
+          );
+        }
+        liveExtraction = null;
+      }
+    }
+    wasPumpOn = state.pmp;
+    wasSteamOn = state.stm;
+
+    tempHistory.push(d.actual); tempHistory.shift();
+    presHistory.push(currentPres); presHistory.shift();
+    let currentWeightVal = d.peso !== undefined ? d.peso : 0;
+    weightHistory.push(currentWeightVal); weightHistory.shift();
+    // Reinicia el cronómetro de animación para disparar el deslizamiento del nuevo punto
+    lastDataTime = performance.now();
+
+    // Actualización segura en vivo: No sobrescribe mientras editas en un modal o acabas de guardar
+    const modalAbierto = document.getElementById('modalEng').style.display === 'flex' ||
+      document.getElementById('modalBbw').style.display === 'flex';
+    const safeUpdate = (id, val) => {
+      if (modalAbierto || Date.now() < lockInputsUntil) return;
+      let el = document.getElementById(id);
+      if (document.activeElement !== el) el.value = val;
+    };
+    safeUpdate('von', d.von); safeUpdate('voff', d.voff);
+    safeUpdate('kpr', d.kpr); safeUpdate('kir', d.kir); safeUpdate('kdr', d.kdr);
+    safeUpdate('kpe', d.kpe); safeUpdate('kie', d.kie); safeUpdate('kde', d.kde);
+    safeUpdate('kpt', d.kpt); safeUpdate('kit', d.kit); safeUpdate('kdt', d.kdt);
+    safeUpdate('pmin', d.pmin); safeUpdate('pmax', d.pmax);
+    safeUpdate('kpv', d.kpv); safeUpdate('kiv', d.kiv); safeUpdate('kdv', d.kdv);
+    safeUpdate('pwrr', d.pwrr); safeUpdate('pwrb', d.pwrb); safeUpdate('pwrf', d.pwrf); safeUpdate('blow', d.blow);
+    safeUpdate('offset', d.offset);
+    if (d.dMin !== undefined) safeUpdate('maqDimMin', d.dMin);
+    if (d.pLim !== undefined) safeUpdate('maqPresLim', Number(d.pLim).toFixed(1));
+    if (!modalAbierto && Date.now() >= lockInputsUntil) {
+      actualizarHintVacMaquina();
+      const zsEl = document.getElementById('maqZeroSensVal');
+      if (zsEl) zsEl.innerText = `${Number(pressureCfg.pZeroV ?? 0.5).toFixed(3)} V = 0.0 bar`;
+    }
+
+    if (d.bean !== undefined) safeUpdate('wBean', d.bean || '');
+    safeUpdate('wPre', d.pre); safeUpdate('wPausa', d.pausa);
+    safeUpdate('wExp', d.expTime); safeUpdate('wWeight', d.tWeight);
+    if (d.bPreP !== undefined) safeUpdate('wBbwPreP', Number(d.bPreP).toFixed(1));
+    if (d.bMaxP !== undefined) safeUpdate('wBbwMaxP', Number(d.bMaxP).toFixed(1));
+    if (d.tRatio !== undefined) safeUpdate('wRatio', Number(d.tRatio).toFixed(1));
+    if (!modalAbierto && Date.now() >= lockInputsUntil && d.useRatio !== undefined) {
+      const urEl = document.getElementById('wUseRatio');
+      if (urEl && document.activeElement !== urEl) urEl.checked = (d.useRatio == 1);
+    }
+    safeUpdate('wGrind', d.grind);
+
+    // Sincronizar cambios externos (HMI, OLED, slider o M2M) hacia el perfil local activo
+    if (!modalAbierto && Date.now() >= lockInputsUntil && typeof sincronizarPerfilBbwDesdeEsp === 'function') {
+      sincronizarPerfilBbwDesdeEsp(d, perfilActivo, true);
+    }
+    if (typeof actualizarResumenGranoActivoDashboard === 'function') {
+      actualizarResumenGranoActivoDashboard();
+    }
+
+    // Botones de Modo Visuales (Atelier)
+    if (isBbwMode) {
+      document.getElementById('btnModo1').style.background = 'var(--accent)';
+      document.getElementById('btnModo1').style.color = '#13100e';
+      document.getElementById('btnModo1').style.borderColor = 'var(--accent)';
+      document.getElementById('btnModo0').style.background = '#241d18';
+      document.getElementById('btnModo0').style.color = 'var(--muted)';
+      document.getElementById('btnModo0').style.borderColor = '#3b3028';
+    } else {
+      document.getElementById('btnModo0').style.background = 'var(--accent)';
+      document.getElementById('btnModo0').style.color = '#13100e';
+      document.getElementById('btnModo0').style.borderColor = 'var(--accent)';
+      document.getElementById('btnModo1').style.background = '#241d18';
+      document.getElementById('btnModo1').style.color = 'var(--muted)';
+      document.getElementById('btnModo1').style.borderColor = '#3b3028';
+    }
+
+    // --- ACTUALIZAR PANEL DE TANQUE, NOTA Y MOLIENDA DF54 ---
+    if (d.tank !== undefined) {
+      let tankEl = document.getElementById('valTank');
+      tankEl.innerText = d.tank + " ml";
+      tankEl.style.color = d.tEmpty ? "#e74c3c" : "#3498db"; // Rojo si pide agua
+
+      let scoreAvg = Math.round((d.sTemp + d.sPres) / 2);
+      document.getElementById('valScore').innerText = scoreAvg > 0 ? (scoreAvg + " pts") : "-- pts";
+    }
+    if (d.grind !== undefined) {
+      let grindEl = document.getElementById('valGrindCard');
+      let actualNum = Number(d.grind).toFixed(1).replace('.', ',');
+      let delta = Number(d.grindDelta || 0);
+      let um = Number(d.grindUm || 0);
+      let reason = d.grindReason || "OK";
+
+      if (d.extMode == 1 && d.hasAdvice == 1 && Math.abs(delta) >= 0.01) {
+        grindEl.innerText = `${actualNum} (${delta > 0 ? "+" : ""}${fmtComma(delta)} / ${um > 0 ? "+" : ""}${um}µm)`;
+        grindEl.style.color = "#e67e22";
+      } else if (d.extMode == 1 && d.hasAdvice == 1 && (reason === "REVISAR PREP" || reason === "FLUJO BAJO")) {
+        grindEl.innerText = `${actualNum} (${reason})`;
+        grindEl.style.color = "#f1c40f";
+      } else {
+        grindEl.innerText = actualNum;
+        grindEl.style.color = "#10b981";
+      }
+    }
+
+    if (d.oledSleep !== undefined) {
+      let wakeBtn = document.getElementById('btnWakeOled');
+      if (wakeBtn) {
+        if (d.oledSleep == 1) {
+          wakeBtn.innerText = '💤 Despertar OLED';
+          wakeBtn.style.background = 'rgba(245, 158, 11, 0.2)';
+        } else {
+          wakeBtn.innerText = '💡 Despertar OLED';
+          wakeBtn.style.background = '#222';
+        }
+      }
+    }
+
+    // --- MODO ESPEJO SEGURO (Solo Historial OLED -> WEB) ---
+    if (d.sysState === 3 && chartModalMode !== 'live') { // GRAPH_ANALYSIS: Al entrar a un gráfico en la cafetera
+      let targetLogIndex = d.gView;
+      if (chartModalEl && !chartModalEl.open && targetLogIndex >= 0 && targetLogIndex < globalHistory.length) {
+        verGraficoHistorial(targetLogIndex); // Se abre solo en la web
+      }
+      if (chartModalEl && chartModalEl.open && chartModalMode === 'history' && typeof window.updateGraphCursor === 'function') {
+        window.updateGraphCursor(d.gCursor); // Mueve el cursor táctil si existe
+      }
+    }
+
+    setTimeout(pedirDatos, 100); // Consulta ultra-rápida (100ms)
+  }).catch(() => {
+    clearTimeout(timeoutId);
+    const elapsedMs = Date.now() - startedAt;
+    espPollFailCount = espPollFailCount + 1;
+    if (location.protocol === 'https:' && elapsedMs < 120) {
+      espMixedBlocked = true;
+    }
+    const maxFails = espMixedBlocked ? 1 : 3;
+    if (espPollFailCount >= maxFails) {
+      espAutoPaused = true;
+      actualizarPillRedHeader();
+      return;
+    }
+    actualizarPillRedHeader();
+    setTimeout(pedirDatos, 2000);
+  });
+}
