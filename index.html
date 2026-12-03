@@ -3099,14 +3099,25 @@
               </div>
             </div>
 
-            <div class="ctrl-section-label" style="margin-top:4px;">OPERACIÓN POUR-OVER</div>
+            <div class="ctrl-section-label" style="margin-top:4px; display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <span>OPERACIÓN POUR-OVER</span>
+              <span id="poScaleLiveBadge" style="font-size:10px; color:#94a3b8; font-weight:700;">⚖️ Buscando balanza...</span>
+            </div>
+            <div class="po-field" style="margin-bottom:4px;">
+              <label for="poScaleSourceSel" style="font-size:10px;">Balanza para Vertido</label>
+              <select id="poScaleSourceSel" onchange="cambiarBalanzaPourover()">
+                <option value="auto" selected>Auto (IKAPE .190 o Timemore .68)</option>
+                <option value="ikape">Balanza IKAPE (.190)</option>
+                <option value="timemore">Balanza Timemore (.68)</option>
+              </select>
+            </div>
             <button type="button" class="btn btn-hero-pump" style="margin-bottom:4px;"
               onclick="comandoPourover('arm', true)">🎯 ARMAR AUTO-INICIO + TARE</button>
             <button type="button" id="btnPoStartStop" class="btn"
               style="border-color:rgba(56,189,248,0.55); color:#7dd3fc; margin-bottom:4px;"
               onclick="alternarStartStopPourover()">▶ INICIAR MANUAL</button>
             <div class="dual-btn-grid">
-              <button type="button" class="btn" style="font-size:12px;" onclick="tararBalanzaGranos()">⚖️ TARE
+              <button type="button" class="btn" style="font-size:12px;" onclick="tararBalanzaPourover()">⚖️ TARE
                 0.0g</button>
               <button type="button" class="btn" style="font-size:12px;" onclick="comandoPourover('reset', false)">↺
                 REINICIAR</button>
@@ -8356,6 +8367,8 @@
     }
 
     let pesoGranosActual = 0;
+    let ikapeFlowActual = 0;
+    let ikapeBleOnline = false;
     let ikapeOnline = false;
     let ikapePollSeq = 0;
     let lastIkapeDoseSeq = null;
@@ -10195,6 +10208,9 @@
         const iceSel = document.getElementById('poIcePctSel');
         const savedIcePct = localStorage.getItem('po_ice_pct');
         if (iceSel && savedIcePct) iceSel.value = savedIcePct;
+        const scaleSel = document.getElementById('poScaleSourceSel');
+        const savedScale = localStorage.getItem('po_scale_source');
+        if (scaleSel && savedScale) scaleSel.value = savedScale;
         actualizarTipRecetaFiltrado(methEl ? methEl.value : 'v60');
         cargarConfigAguaPourover();
         poblarSelectorGranosPourover();
@@ -10202,7 +10218,7 @@
         if (typeof ikapeOnline !== 'undefined' && ikapeOnline) {
           fetch('http://192.168.1.190/pouroverCmd?action=enter').catch(() => { });
         }
-        renderizarVistaPourover(lastPoCurveData || { state: 0, elapsed: 0, currentWeight: 0, currentFlow: 0, weight: [], flow: [] });
+        renderizarVistaPourover(lastPoCurveData || construirPayloadPouroverLocal());
         consultarDatosPourover();
       } else {
         if (poPollTimer) { clearTimeout(poPollTimer); poPollTimer = null; }
@@ -10221,51 +10237,342 @@
       setMainView('espresso');
     }
 
+    const poLocal = {
+      source: 'auto',
+      state: 0, // 0=listo, 1=armado, 2=en curso, 3=terminado
+      tareOffset: 0,
+      tareSettlingUntil: 0,
+      startMs: 0,
+      accumMs: 0,
+      lastSampleSec: -1,
+      prevW: 0,
+      prevAtMs: 0,
+      smoothFlow: 0,
+      currentWeight: 0,
+      maxWeight: 0,
+      peakFlow: 0,
+      weight: [],
+      flow: [],
+      hwSyncSentStart: false
+    };
+
+    function obtenerEstadoBalanzaPourover() {
+      const pref = document.getElementById('poScaleSourceSel')?.value || localStorage.getItem('po_scale_source') || 'auto';
+      const ikapeHasBle = Boolean(ikapeOnline && ikapeBleOnline);
+      const timemoreHasBle = Boolean(typeof lastStatusData !== 'undefined' && lastStatusData && Number(lastStatusData.ble) === 1 && !espAutoPaused);
+      const ikapeUp = Boolean(ikapeOnline);
+      const osterUp = Boolean(typeof lastStatusData !== 'undefined' && lastStatusData !== null && !espAutoPaused);
+
+      let chosen = 'none';
+      if (pref === 'ikape') chosen = 'ikape';
+      else if (pref === 'timemore') chosen = 'timemore';
+      else if (ikapeHasBle) chosen = 'ikape';
+      else if (timemoreHasBle) chosen = 'timemore';
+      else if (ikapeUp) chosen = 'ikape';
+      else if (osterUp) chosen = 'timemore';
+
+      if (chosen === 'ikape') {
+        return {
+          pref,
+          source: 'ikape',
+          label: 'IKAPE (.190)',
+          online: ikapeUp,
+          connected: ikapeHasBle,
+          rawWeight: Number(pesoGranosActual || 0),
+          flow: Number(ikapeFlowActual || 0)
+        };
+      }
+      if (chosen === 'timemore') {
+        return {
+          pref,
+          source: 'timemore',
+          label: 'Timemore (.68)',
+          online: osterUp,
+          connected: timemoreHasBle,
+          rawWeight: Number(lastStatusData?.peso || 0),
+          flow: null
+        };
+      }
+      return { pref, source: 'none', label: 'Sin balanza', online: false, connected: false, rawWeight: 0, flow: 0 };
+    }
+
+    function actualizarBadgeBalanzaPourover(src, netWeight) {
+      const el = document.getElementById('poScaleLiveBadge');
+      if (!el) return;
+      const s = src || obtenerEstadoBalanzaPourover();
+      if (s.connected) {
+        const w = (netWeight !== undefined && netWeight !== null) ? netWeight : s.rawWeight;
+        el.textContent = `🟢 ${s.label}: ${Number(w).toFixed(1)}g`;
+        el.style.color = '#6ee7b7';
+      } else if (s.online) {
+        el.textContent = `🟡 ${s.label} sin BLE`;
+        el.style.color = '#fbbf24';
+      } else {
+        el.textContent = '🔴 Sin balanza BLE';
+        el.style.color = '#f87171';
+      }
+    }
+
+    function cambiarBalanzaPourover() {
+      const val = document.getElementById('poScaleSourceSel')?.value || 'auto';
+      localStorage.setItem('po_scale_source', val);
+      const src = obtenerEstadoBalanzaPourover();
+      actualizarBadgeBalanzaPourover(src);
+      mostrarToastIkape(`Balanza Pour-Over: ${src.source === 'timemore' ? 'Timemore (.68)' : (src.source === 'ikape' ? 'IKAPE (.190)' : 'Auto')}`, '#38bdf8');
+    }
+
+    function tararBalanzaPourover() {
+      const src = obtenerEstadoBalanzaPourover();
+      poLocal.tareSettlingUntil = Date.now() + 900;
+      poLocal.tareOffset = src.rawWeight;
+      poLocal.prevW = 0;
+      poLocal.smoothFlow = 0;
+      if (src.source === 'timemore') {
+        fetch('http://192.168.1.68/tare')
+          .then(() => mostrarToastIkape('Balanza Timemore Tarada (0.0g) ✔', '#10b981'))
+          .catch(() => mostrarToastIkape('Tara local aplicada (Timemore sin red)', '#f59e0b'));
+      } else {
+        tararBalanzaGranos();
+      }
+    }
+
+    function construirPayloadPouroverLocal() {
+      const method = document.getElementById('poMethodSel')?.value || 'v60';
+      const dose = parseFloat(String(document.getElementById('poDoseInp')?.value || '15').replace(',', '.')) || 15.0;
+      const totalWater = parseFloat(String(document.getElementById('poWaterInp')?.value || '240').replace(',', '.')) || 240;
+      const split = obtenerBalanceHieloPourover(method, dose, totalWater);
+      let elapsedMs = poLocal.accumMs;
+      if (poLocal.state === 2 && poLocal.startMs > 0) {
+        elapsedMs += (Date.now() - poLocal.startMs);
+      }
+      const elapsed = Math.max(0, Number((elapsedMs / 1000).toFixed(1)));
+      const avgFlow = (elapsed > 0.5 && poLocal.maxWeight > 0.5) ? Number((poLocal.maxWeight / elapsed).toFixed(2)) : 0;
+      return {
+        source: poLocal.source,
+        state: poLocal.state,
+        method,
+        dose,
+        targetWater: split.pourWater,
+        elapsed,
+        currentWeight: Number(poLocal.currentWeight.toFixed(1)),
+        currentFlow: Number(poLocal.smoothFlow.toFixed(1)),
+        maxWeight: Number(poLocal.maxWeight.toFixed(1)),
+        peakFlow: Number(poLocal.peakFlow.toFixed(1)),
+        avgFlow,
+        weight: [...poLocal.weight],
+        flow: [...poLocal.flow]
+      };
+    }
+
+    function avanzarMotorPouroverLocal(method, dose, targetPourW) {
+      const now = Date.now();
+      const src = obtenerEstadoBalanzaPourover();
+      poLocal.source = src.source;
+
+      let netW = 0;
+      if (src.online) {
+        if (poLocal.tareSettlingUntil > now) {
+          if (Math.abs(src.rawWeight) <= 0.6) {
+            poLocal.tareOffset = 0;
+            poLocal.tareSettlingUntil = 0;
+          }
+          netW = 0;
+        } else {
+          if (poLocal.tareSettlingUntil > 0 && poLocal.tareSettlingUntil <= now) {
+            poLocal.tareSettlingUntil = 0;
+            poLocal.tareOffset = Math.abs(src.rawWeight) <= 1.2 ? 0 : src.rawWeight;
+          }
+          netW = Math.max(0, Number((src.rawWeight - poLocal.tareOffset).toFixed(1)));
+        }
+      }
+
+      const dtSec = poLocal.prevAtMs > 0 ? Math.max(0.1, (now - poLocal.prevAtMs) / 1000) : 0.25;
+      let rawFlow = (netW - poLocal.prevW) / dtSec;
+      if (Math.abs(rawFlow) < 0.08 || Math.abs(rawFlow) > 45) rawFlow = 0;
+      if (src.source === 'ikape' && Math.abs(src.flow) > 0.05 && poLocal.tareOffset === 0) {
+        poLocal.smoothFlow = Math.max(0, src.flow);
+      } else {
+        poLocal.smoothFlow = Math.max(0, Number(((poLocal.smoothFlow * 0.55) + (rawFlow * 0.45)).toFixed(1)));
+      }
+      poLocal.prevW = netW;
+      poLocal.prevAtMs = now;
+      poLocal.currentWeight = netW;
+
+      actualizarBadgeBalanzaPourover(src, poLocal.state >= 1 ? netW : src.rawWeight);
+
+      // Auto-inicio sensible (>= 1.0g vertidos tras armar y estabilizar tara)
+      if (poLocal.state === 1 && src.connected && poLocal.tareSettlingUntil === 0 && netW >= 1.0) {
+        poLocal.state = 2;
+        poLocal.startMs = now;
+        poLocal.accumMs = 0;
+        poLocal.lastSampleSec = -1;
+        poLocal.maxWeight = netW;
+        poLocal.peakFlow = Math.max(0, poLocal.smoothFlow);
+        poLocal.weight = [];
+        poLocal.flow = [];
+        if (src.source === 'ikape' && ikapeOnline && !poLocal.hwSyncSentStart) {
+          poLocal.hwSyncSentStart = true;
+          fetch(`http://192.168.1.190/pouroverCmd?action=start&method=${encodeURIComponent(method)}&dose=${dose}&water=${targetPourW}`).catch(() => { });
+        }
+      }
+
+      if (poLocal.state === 2) {
+        if (netW > poLocal.maxWeight) poLocal.maxWeight = netW;
+        if (poLocal.smoothFlow > poLocal.peakFlow) poLocal.peakFlow = poLocal.smoothFlow;
+        const secIdx = Math.floor((poLocal.accumMs + (now - poLocal.startMs)) / 1000);
+        if (secIdx > poLocal.lastSampleSec && poLocal.weight.length < 360) {
+          poLocal.lastSampleSec = secIdx;
+          poLocal.weight.push(Number(netW.toFixed(1)));
+          poLocal.flow.push(Number(Math.max(0, poLocal.smoothFlow).toFixed(1)));
+        }
+      }
+
+      return construirPayloadPouroverLocal();
+    }
+
     function comandoPourover(action, withTare) {
       const method = document.getElementById('poMethodSel').value;
       const dose = parseFloat(String(document.getElementById('poDoseInp').value || '15').replace(',', '.')) || 15.0;
       const totalWater = parseFloat(String(document.getElementById('poWaterInp').value || '240').replace(',', '.')) || 240;
       const split = obtenerBalanceHieloPourover(method, dose, totalWater);
+
+      // Reactiva sondeo si estaba en pausa para asegurar lectura en vivo
+      if (typeof ikapeAutoPaused !== 'undefined') ikapeAutoPaused = false;
+      if (typeof espAutoPaused !== 'undefined') espAutoPaused = false;
+      if (typeof ikapeFailCount !== 'undefined') ikapeFailCount = 0;
+      if (typeof espPollFailCount !== 'undefined') espPollFailCount = 0;
+      if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
+
+      const src = obtenerEstadoBalanzaPourover();
+      const now = Date.now();
+
       if (action === 'reset') {
         poDeductedForRun = false;
         actualizarPreviewDescuentoPourover();
+        Object.assign(poLocal, {
+          state: 0, tareOffset: 0, tareSettlingUntil: 0, startMs: 0, accumMs: 0,
+          lastSampleSec: -1, prevW: 0, prevAtMs: now, smoothFlow: 0,
+          currentWeight: 0, maxWeight: 0, peakFlow: 0, weight: [], flow: [], hwSyncSentStart: false
+        });
+      } else if (action === 'arm') {
+        Object.assign(poLocal, {
+          source: src.source, state: 1, tareOffset: withTare ? src.rawWeight : 0,
+          tareSettlingUntil: withTare ? (now + 900) : 0,
+          startMs: 0, accumMs: 0, lastSampleSec: -1, prevW: 0, prevAtMs: now,
+          smoothFlow: 0, currentWeight: 0, maxWeight: 0, peakFlow: 0, weight: [], flow: [], hwSyncSentStart: false
+        });
+      } else if (action === 'start') {
+        if (poLocal.state === 0 || poLocal.state === 1) {
+          poLocal.weight = [];
+          poLocal.flow = [];
+          poLocal.lastSampleSec = -1;
+          poLocal.accumMs = 0;
+          poLocal.maxWeight = poLocal.currentWeight;
+          poLocal.peakFlow = 0;
+        }
+        poLocal.state = 2;
+        poLocal.startMs = now;
+        poLocal.tareSettlingUntil = 0;
+        poLocal.hwSyncSentStart = true;
+      } else if (action === 'stop' || action === 'pause') {
+        if (poLocal.state === 2 && poLocal.startMs > 0) {
+          poLocal.accumMs += (now - poLocal.startMs);
+        }
+        poLocal.state = 3;
+        poLocal.startMs = 0;
       }
-      fetch(`http://192.168.1.190/pouroverCmd?action=${action}&tare=${withTare ? 1 : 0}&method=${encodeURIComponent(method)}&dose=${dose}&water=${split.pourWater}`)
-        .then(() => {
-          if (action === 'arm') {
-            mostrarToastIkape(split.iced
-              ? `🧊 Auto-inicio armado sobre ${split.iceWater}g de hielo (tarado 0.0g): vierte ${split.pourWater}g caliente`
-              : '🎯 Auto-inicio armado y balanza tarada: empieza a verter', '#10b981');
-          }
-          consultarDatosPourover();
-        })
-        .catch(() => mostrarToastIkape('Sin conexión con ESP32 IKAPE (.190)', '#e74c3c'));
+
+      if (src.source === 'timemore') {
+        if (withTare) {
+          fetch('http://192.168.1.68/tare').catch(() => { });
+        }
+        if (action === 'arm') {
+          mostrarToastIkape(src.connected
+            ? (split.iced
+              ? `🧊 Auto-inicio Timemore (.68) sobre ${split.iceWater}g hielo: vierte ${split.pourWater}g calientes`
+              : '🎯 Auto-inicio armado en Timemore (.68): empieza a verter')
+            : '⚠️ Sin balanza Timemore BLE conectada en .68', src.connected ? '#10b981' : '#f59e0b');
+        }
+      } else if (src.source === 'ikape') {
+        fetch(`http://192.168.1.190/pouroverCmd?action=${action}&tare=${withTare ? 1 : 0}&method=${encodeURIComponent(method)}&dose=${dose}&water=${split.pourWater}`)
+          .then(() => {
+            if (action === 'arm') {
+              mostrarToastIkape(src.connected
+                ? (split.iced
+                  ? `🧊 Auto-inicio IKAPE (.190) sobre ${split.iceWater}g hielo: vierte ${split.pourWater}g calientes`
+                  : '🎯 Auto-inicio armado en IKAPE (.190): empieza a verter')
+                : '⚠️ ESP32 .190 en línea pero balanza IKAPE BLE apagada', src.connected ? '#10b981' : '#f59e0b');
+            }
+          })
+          .catch(() => {
+            if (action === 'arm') mostrarToastIkape('⚠️ Sin conexión con .190 — esperando balanza disponible', '#f59e0b');
+          });
+      } else if (action === 'arm') {
+        mostrarToastIkape('🔴 No hay balanza BLE conectada (.190 ni .68)', '#ef4444');
+      }
+
+      const payload = construirPayloadPouroverLocal();
+      lastPoCurveData = payload;
+      renderizarVistaPourover(payload);
+      consultarDatosPourover();
     }
 
     function alternarStartStopPourover() {
-      const st = lastPoCurveData ? Number(lastPoCurveData.state || 0) : 0;
+      const st = lastPoCurveData ? Number(lastPoCurveData.state || 0) : poLocal.state;
       comandoPourover(st === 2 ? 'stop' : 'start', false);
     }
 
     function consultarDatosPourover() {
       if (currentMainView !== 'pourover') return;
-      if (typeof ikapeAutoPaused !== 'undefined' && ikapeAutoPaused) return;
       if (poPollTimer) clearTimeout(poPollTimer);
 
-      fetch('http://192.168.1.190/pouroverData')
-        .then(r => r.json())
-        .then(d => {
-          lastPoCurveData = d;
-          renderizarVistaPourover(d);
-          if (currentMainView === 'pourover') {
-            poPollTimer = setTimeout(consultarDatosPourover, 300);
-          }
-        })
-        .catch(() => {
-          if (currentMainView === 'pourover' && !(typeof ikapeAutoPaused !== 'undefined' && ikapeAutoPaused)) {
-            poPollTimer = setTimeout(consultarDatosPourover, 2500);
-          }
-        });
+      const method = document.getElementById('poMethodSel')?.value || 'v60';
+      const dose = parseFloat(String(document.getElementById('poDoseInp')?.value || '15').replace(',', '.')) || 15.0;
+      const totalWater = parseFloat(String(document.getElementById('poWaterInp')?.value || '240').replace(',', '.')) || 240;
+      const split = obtenerBalanceHieloPourover(method, dose, totalWater);
+      const src = obtenerEstadoBalanzaPourover();
+
+      if (src.source === 'ikape' && ikapeOnline && !(typeof ikapeAutoPaused !== 'undefined' && ikapeAutoPaused)) {
+        const localSnap = avanzarMotorPouroverLocal(method, dose, split.pourWater);
+        fetch('http://192.168.1.190/pouroverData')
+          .then(r => r.json())
+          .then(d => {
+            const hwActiveWithCurve = (Number(d.state || 0) >= 2 && Array.isArray(d.weight) && d.weight.length > 0);
+            if (hwActiveWithCurve) {
+              poLocal.state = Number(d.state);
+              poLocal.currentWeight = Number(d.currentWeight || 0);
+              poLocal.maxWeight = Math.max(poLocal.maxWeight, Number(d.maxWeight || 0));
+              poLocal.peakFlow = Math.max(poLocal.peakFlow, Number(d.peakFlow || 0));
+              poLocal.weight = [...d.weight];
+              poLocal.flow = Array.isArray(d.flow) ? [...d.flow] : [];
+              lastPoCurveData = d;
+              renderizarVistaPourover(d);
+            } else {
+              // Si el firmware no disparó el auto-inicio o está en modo local, usa poLocal
+              lastPoCurveData = localSnap;
+              renderizarVistaPourover(localSnap);
+            }
+            if (currentMainView === 'pourover') {
+              poPollTimer = setTimeout(consultarDatosPourover, 250);
+            }
+          })
+          .catch(() => {
+            lastPoCurveData = localSnap;
+            renderizarVistaPourover(localSnap);
+            if (currentMainView === 'pourover') {
+              poPollTimer = setTimeout(consultarDatosPourover, 400);
+            }
+          });
+        return;
+      }
+
+      // Modo Timemore (.68) o espera activa sin bloquear aunque .190 esté offline
+      const localPayload = avanzarMotorPouroverLocal(method, dose, split.pourWater);
+      lastPoCurveData = localPayload;
+      renderizarVistaPourover(localPayload);
+      if (currentMainView === 'pourover') {
+        poPollTimer = setTimeout(consultarDatosPourover, 250);
+      }
     }
 
     function renderizarVistaPourover(d) {
@@ -10349,8 +10656,11 @@
       });
 
       const guideEl = document.getElementById('poActiveGuide');
+      const liveScale = obtenerEstadoBalanzaPourover();
       if (st === 1) {
-        guideEl.innerText = `🎯 Auto-inicio armado (0.0g): vierte el agua del ${stages[0].name} hasta ${stages[0].targetW}g — el cronómetro arrancará solo.`;
+        guideEl.innerText = liveScale.connected
+          ? `🎯 Auto-inicio armado en ${liveScale.label} (0.0g): vierte el agua del ${stages[0].name} hasta ${stages[0].targetW}g — el cronómetro arrancará solo.`
+          : `⚠️ Armado en espera, pero NO hay balanza BLE conectada (${liveScale.label}). Enciende tu IKAPE o Timemore para registrar peso y curva.`;
       } else if (st === 2) {
         const remG = Math.max(0, activeStage.targetW - curW);
         guideEl.innerText = `${activeStage.name}: ${activeStage.tip}${remG > 1 ? ` (faltan ${remG.toFixed(0)}g para meta de etapa)` : ' ✔ Meta de peso alcanzada'}`;
@@ -10597,7 +10907,8 @@
           const hintEl = document.getElementById('ikapeAutoDoseHint');
           const barEl = document.getElementById('ikapeDoseBarFill');
 
-          if (dot) dot.style.color = (b.ble == 1) ? '#2ecc71' : '#e74c3c';
+          ikapeBleOnline = (b.ble == 1);
+          if (dot) dot.style.color = ikapeBleOnline ? '#2ecc71' : '#e74c3c';
           if (batEl) {
             if (b.ble == 1 && Number(b.bat) > 0) {
               batEl.style.display = 'inline';
@@ -10609,14 +10920,15 @@
           }
           if (m2mEl) m2mEl.style.display = (b.osterLinked == 1) ? 'inline-block' : 'none';
           if (stbEl) stbEl.style.display = (b.ble == 1 && b.stable == 1 && Number(b.pesoGranos) > 0.2) ? 'inline' : 'none';
-          if (flowEl && b.flow !== undefined) {
-            flowEl.innerHTML = `${Number(b.flow).toFixed(1)} <span style="color:#888; font-weight:normal;">g/s</span>`;
+          if (b.flow !== undefined) {
+            ikapeFlowActual = Number(b.flow || 0);
+            if (flowEl) flowEl.innerHTML = `${ikapeFlowActual.toFixed(1)} <span style="color:#888; font-weight:normal;">g/s</span>`;
           }
 
           const pesoVal = Number(b.pesoGranos);
-          if (!Number.isNaN(pesoVal) && valEl) {
+          if (!Number.isNaN(pesoVal)) {
             pesoGranosActual = pesoVal;
-            valEl.innerHTML = pesoVal.toFixed(1) + '<span class="unit">g</span>';
+            if (valEl) valEl.innerHTML = pesoVal.toFixed(1) + '<span class="unit">g</span>';
           }
 
           if (b.targetDose !== undefined && Number(b.targetDose) > 0) {
@@ -10697,6 +11009,7 @@
           clearTimeout(timeoutId);
           const elapsedMs = Date.now() - startedAt;
           ikapeOnline = false;
+          ikapeBleOnline = false;
           ikapeFailCount = ikapeFailCount + 1;
           if (location.protocol === 'https:' && elapsedMs < 120) {
             ikapeMixedBlocked = true;
