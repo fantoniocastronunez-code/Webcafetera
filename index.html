@@ -3031,21 +3031,52 @@
               <div class="po-field" style="grid-column: 1 / -1;">
                 <label for="poMethodSel">Método / Receta</label>
                 <select id="poMethodSel" name="poMethod" onchange="cambiarRecetaFiltrado(true)">
-                  <option value="v60">V60 Clásico 4 Etapas (1:16)</option>
-                  <option value="origami">Origami Pulsos Dulces (1:15.5)</option>
-                  <option value="aeropress">AeroPress Inmersión (1:13)</option>
-                  <option value="custom">Libre / Personalizado</option>
+                  <optgroup label="Hario V60">
+                    <option value="v60">V60 Clásico 4 Etapas (1:16)</option>
+                    <option value="v60_hoff">V60 Hoffmann 1 Taza (1:16.7)</option>
+                    <option value="v60_46">V60 Tetsu Kasuya 4:6 (1:15)</option>
+                  </optgroup>
+                  <optgroup label="Origami Dripper">
+                    <option value="origami">Origami Pulsos Dulces (1:15.5)</option>
+                    <option value="ori_wave">Origami Filtro Wave 3 Vertidos (1:16)</option>
+                    <option value="ori_clar">Origami Alta Claridad (1:16.5)</option>
+                  </optgroup>
+                  <optgroup label="Hario Switch (Híbrido)">
+                    <option value="sw_god">Switch Receta Dios / Kasuya (1:15)</option>
+                    <option value="sw_imm">Switch Inmersión Total (1:15)</option>
+                    <option value="sw_hyb">Switch Híbrido 50/50 (1:16)</option>
+                    <option value="sw_cc">Switch Coffee Chronicler (1:16)</option>
+                  </optgroup>
+                  <optgroup label="Timemore B75 (Cama Plana)">
+                    <option value="b75_fast">B75 Rápido Dulzor &amp; Balance (1:15.5)</option>
+                    <option value="b75_4p">B75 4 Pulsos Claridad (1:16)</option>
+                    <option value="b75_mel">B75 2 Vertidos Alta Dulzura (1:15)</option>
+                  </optgroup>
+                  <optgroup label="AeroPress">
+                    <option value="aeropress">AeroPress Inmersión Clásica (1:13)</option>
+                    <option value="ap_hoff">AeroPress Hoffmann Estándar (1:18)</option>
+                    <option value="ap_inv">AeroPress Invertido Concentrado (1:10)</option>
+                    <option value="ap_ice">AeroPress Iced / Flash Brew (1:14)</option>
+                  </optgroup>
+                  <optgroup label="Otro">
+                    <option value="custom">Libre / Personalizado</option>
+                  </optgroup>
                 </select>
+                <div id="poRecipeMetaTip"
+                  style="margin-top:6px; font-size:11px; color:#cbd5e1; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:8px; padding:6px 9px; line-height:1.35;">
+                  🌡️ 93°C · Molienda media-fina · Cónico limpio y balanceado
+                </div>
               </div>
               <div class="po-field">
                 <label for="poDoseInp">Café Molido (g)</label>
-                <input type="number" id="poDoseInp" name="poDose" step="0.5" min="8" max="60" value="15.0"
-                  oninput="actualizarPreviewDescuentoPourover()" onchange="cambiarRecetaFiltrado(false)">
+                <input type="number" id="poDoseInp" name="poDose" step="any" min="5" max="60" value="15.0"
+                  oninput="actualizarPreviewDescuentoPourover(); cambiarRecetaFiltrado(false, true);"
+                  onchange="cambiarRecetaFiltrado(false)">
               </div>
               <div class="po-field">
                 <label for="poWaterInp">Agua Meta (g)</label>
-                <input type="number" id="poWaterInp" name="poWater" step="5" min="80" max="1000" value="240"
-                  onchange="enviarConfigPourover()">
+                <input type="number" id="poWaterInp" name="poWater" step="any" min="50" max="1000" value="240"
+                  oninput="enviarConfigPourover(true)" onchange="enviarConfigPourover()">
               </div>
             </div>
 
@@ -9367,40 +9398,242 @@
     let poPollTimer = null;
     let lastPoCurveData = null;
 
+    const POUROVER_RECIPES = {
+      v60: {
+        ratio: 16.0,
+        metaTip: '🌡️ 92–94°C · 🫘 Molienda media-fina · V60 clásico equilibrado (~2:55)',
+        buildStages: (d, w) => {
+          const bloomW = Math.min(w, Math.round(d * 2.5));
+          const firstW = Math.round(w * 0.60);
+          return [
+            { name: '1. Bloom', startSec: 0, endSec: 45, targetW: bloomW, tip: `Vierte hasta ${bloomW}g, swirl suave y deja desgasificar hasta 0:45` },
+            { name: '2. Primer Vertido', startSec: 45, endSec: 75, targetW: firstW, tip: `Vierte en espiral constante (4–5 g/s) hasta ${firstW}g` },
+            { name: '3. Segundo Vertido', startSec: 75, endSec: 105, targetW: w, tip: `Completa ${w}g antes de 1:45 y gira suavemente` },
+            { name: '4. Drawdown', startSec: 105, endSec: 175, targetW: w, tip: `Espera el drenado final (~2:55) con cama plana` }
+          ];
+        }
+      },
+      v60_hoff: {
+        ratio: 16.7,
+        metaTip: '🌡️ 94–97°C · 🫘 Molienda media-fina · 5 pulsos uniformes de Hoffmann (1 taza ~3:00)',
+        buildStages: (d, w) => {
+          const p = (frac) => Math.round(w * frac);
+          return [
+            { name: '1. Bloom (20%)', startSec: 0, endSec: 45, targetW: p(0.20), tip: `Vierte ${p(0.20)}g rápido, swirl suave y espera a 0:45` },
+            { name: '2. Pulso 40%', startSec: 45, endSec: 70, targetW: p(0.40), tip: `Vierte circular suave hasta ${p(0.40)}g entre 0:45 y 1:00` },
+            { name: '3. Pulso 60%', startSec: 70, endSec: 95, targetW: p(0.60), tip: `Sube hasta ${p(0.60)}g manteniendo nivel constante` },
+            { name: '4. Pulso 80%', startSec: 95, endSec: 120, targetW: p(0.80), tip: `Lleva el peso a ${p(0.80)}g sin agitar de más` },
+            { name: '5. Final + Swirl', startSec: 120, endSec: 180, targetW: w, tip: `Completa ${w}g, haz swirl final suave y drena hasta ~3:00` }
+          ];
+        }
+      },
+      v60_46: {
+        ratio: 15.0,
+        metaTip: '🌡️ 88–92°C · 🫘 Molienda media-gruesa · Tetsu Kasuya 4:6 (40% sabor + 60% fuerza)',
+        buildStages: (d, w) => {
+          const stepW = Math.round(w / 5);
+          return [
+            { name: '1. Dulzor/Acidez (20%)', startSec: 0, endSec: 45, targetW: stepW, tip: `Vierte ${stepW}g; menos agua inicial enfatiza dulzor, espera drenar` },
+            { name: '2. Balance 40%', startSec: 45, endSec: 90, targetW: stepW * 2, tip: `Sube a ${stepW * 2}g (completa el primer 40% de sabor)` },
+            { name: '3. Fuerza I (60%)', startSec: 90, endSec: 135, targetW: stepW * 3, tip: `Primer pulso del 60% hasta ${stepW * 3}g` },
+            { name: '4. Fuerza II (80%)', startSec: 135, endSec: 175, targetW: stepW * 4, tip: `Segundo pulso de fuerza hasta ${stepW * 4}g` },
+            { name: '5. Final (100%)', startSec: 175, endSec: 215, targetW: w, tip: `Completa ${w}g y deja drenar completo antes de retirar V60` }
+          ];
+        }
+      },
+      origami: {
+        ratio: 15.5,
+        metaTip: '🌡️ 92–94°C · 🫘 Molienda media · Origami 5 pulsos iguales (cono V60 o Wave)',
+        buildStages: (d, w) => {
+          const stepW = Math.round(w / 5);
+          return [
+            { name: '1. Bloom Dulce', startSec: 0, endSec: 45, targetW: stepW, tip: `Vierte ${stepW}g suave en espiral y deja desgasificar` },
+            { name: '2. Pulso Acidez', startSec: 45, endSec: 90, targetW: stepW * 2, tip: `Sube hasta ${stepW * 2}g con chorro central medio` },
+            { name: '3. Pulso Cuerpo', startSec: 90, endSec: 130, targetW: stepW * 3, tip: `Lleva el peso a ${stepW * 3}g manteniendo nivel parejo` },
+            { name: '4. Pulso Balance', startSec: 130, endSec: 165, targetW: stepW * 4, tip: `Lleva el peso a ${stepW * 4}g` },
+            { name: '5. Pulso Final', startSec: 165, endSec: 210, targetW: w, tip: `Completa ${w}g y deja drenar hasta cama plana` }
+          ];
+        }
+      },
+      ori_wave: {
+        ratio: 16.0,
+        metaTip: '🌡️ 92–94°C · 🫘 Molienda media · Origami con filtro Kalita Wave (3 vertidos dulces)',
+        buildStages: (d, w) => {
+          const bloomW = Math.min(w, Math.round(d * 3.0));
+          const midW = Math.round(w * 0.65);
+          return [
+            { name: '1. Bloom Wave', startSec: 0, endSec: 45, targetW: bloomW, tip: `Moja suavemente con ${bloomW}g (3x dosis) y espera hasta 0:45` },
+            { name: '2. Espiral Dulce', startSec: 45, endSec: 85, targetW: midW, tip: `Vierte en espiral constante sin tocar paredes hasta ${midW}g` },
+            { name: '3. Centro & Drenado', startSec: 85, endSec: 165, targetW: w, tip: `Completa ${w}g con chorro central suave y espera ~2:45` }
+          ];
+        }
+      },
+      ori_clar: {
+        ratio: 16.5,
+        metaTip: '🌡️ 93–95°C · 🫘 Molienda media-fina · Origami filtro cónico rápido (máxima claridad floral)',
+        buildStages: (d, w) => {
+          const bloomW = Math.min(w, Math.round(d * 2.5));
+          return [
+            { name: '1. Bloom Limpio', startSec: 0, endSec: 40, targetW: bloomW, tip: `Vierte ${bloomW}g suave con mínima agitación hasta 0:40` },
+            { name: '2. Vertido Continuo', startSec: 40, endSec: 95, targetW: w, tip: `Chorro continuo central-espiral (4 g/s) hasta ${w}g` },
+            { name: '3. Drawdown Rápido', startSec: 95, endSec: 145, targetW: w, tip: `Sin swirl extra: deja caer rápido (~2:25) para alta limpieza` }
+          ];
+        }
+      },
+      sw_god: {
+        ratio: 15.0,
+        metaTip: '🌡️ Paso 1: ~90°C · Paso 2: ~70°C · 🫘 Molienda media-fina · Switch Receta Dios (Kasuya)',
+        buildStages: (d, w) => {
+          const p1 = Math.round(w * 0.20);
+          const p2 = Math.round(w * 0.47);
+          return [
+            { name: '1. Abierta: Bloom', startSec: 0, endSec: 30, targetW: p1, tip: `VÁLVULA ABIERTA: vierte ${p1}g (~90°C) y deja drenar hasta 0:30` },
+            { name: '2. Abierta: Percolado', startSec: 30, endSec: 75, targetW: p2, tip: `VÁLVULA ABIERTA: sube a ${p2}g (~90°C) y deja escurrir a 1:15` },
+            { name: '3. Cerrada: Inmersión 70°C', startSec: 75, endSec: 105, targetW: w, tip: `CIERRA VÁLVULA: vierte agua más fría (~70°C) hasta ${w}g` },
+            { name: '4. Abre y Drena', startSec: 105, endSec: 180, targetW: w, tip: `ABRE VÁLVULA a 1:45 y deja drenar completo (~3:00)` }
+          ];
+        }
+      },
+      sw_imm: {
+        ratio: 15.0,
+        metaTip: '🌡️ 93–96°C · 🫘 Molienda media · Switch 100% inmersión (cuerpo sedoso y consistencia)',
+        buildStages: (d, w) => [
+          { name: '1. Cerrada: Llenado', startSec: 0, endSec: 25, targetW: w, tip: `VÁLVULA CERRADA: vierte rápido los ${w}g empapando todo el café` },
+          { name: '2. Inmersión', startSec: 25, endSec: 120, targetW: w, tip: `Mantén válvula cerrada; rompe costra/swirl suave a 1:30` },
+          { name: '3. Abre y Drena', startSec: 120, endSec: 195, targetW: w, tip: `ABRE VÁLVULA a 2:00 y deja filtrar limpio hasta ~3:15` }
+        ]
+      },
+      sw_hyb: {
+        ratio: 16.0,
+        metaTip: '🌡️ 93°C · 🫘 Molienda media-fina · Switch Híbrido 50/50 (bloom inmersión + percolación + inmersión)',
+        buildStages: (d, w) => {
+          const bloomW = Math.min(w, Math.round(d * 3.0));
+          const midW = Math.round(w * 0.60);
+          return [
+            { name: '1. Cerrada: Bloom', startSec: 0, endSec: 45, targetW: bloomW, tip: `VÁLVULA CERRADA: vierte ${bloomW}g, mezcla suave y espera a 0:45` },
+            { name: '2. Abierta: Percola 60%', startSec: 45, endSec: 90, targetW: midW, tip: `ABRE VÁLVULA y vierte en espiral lento hasta ${midW}g` },
+            { name: '3. Cerrada: Inmersión', startSec: 90, endSec: 135, targetW: w, tip: `CIERRA VÁLVULA al 1:30, completa ${w}g y reposa hasta 2:15` },
+            { name: '4. Abre y Finaliza', startSec: 135, endSec: 175, targetW: w, tip: `ABRE VÁLVULA a 2:15 y espera drenado completo (~2:55)` }
+          ];
+        }
+      },
+      sw_cc: {
+        ratio: 16.0,
+        metaTip: '🌡️ 93°C · 🫘 Molienda media · Switch Coffee Chronicler (mitad abierta + mitad inmersión)',
+        buildStages: (d, w) => {
+          const halfW = Math.round(w * 0.50);
+          return [
+            { name: '1. Abierta: Mitad (50%)', startSec: 0, endSec: 45, targetW: halfW, tip: `VÁLVULA ABIERTA: vierte rápido hasta ${halfW}g y deja bajar a 0:45` },
+            { name: '2. Cerrada: Completa 100%', startSec: 45, endSec: 120, targetW: w, tip: `CIERRA VÁLVULA a 0:45, llena hasta ${w}g y deja en inmersión a 2:00` },
+            { name: '3. Abre y Drawdown', startSec: 120, endSec: 170, targetW: w, tip: `ABRE VÁLVULA a 2:00 y drena hasta ~2:50 con cama pareja` }
+          ];
+        }
+      },
+      b75_fast: {
+        ratio: 15.5,
+        metaTip: '🌡️ 92–94°C · 🫘 Molienda media-fina · Timemore B75 cama plana ultra-rápida (~2:15)',
+        buildStages: (d, w) => {
+          const bloomW = Math.min(w, Math.round(d * 3.0));
+          const midW = Math.round(w * 0.65);
+          return [
+            { name: '1. Bloom Plano', startSec: 0, endSec: 35, targetW: bloomW, tip: `Vierte ${bloomW}g cubriendo toda la cama plana; espera a 0:35` },
+            { name: '2. Vertido Circular', startSec: 35, endSec: 65, targetW: midW, tip: `Vierte concéntrico suave hasta ${midW}g (B75 drena muy rápido)` },
+            { name: '3. Pulso Final', startSec: 65, endSec: 95, targetW: w, tip: `Completa ${w}g en espiral pareja antes de 1:35` },
+            { name: '4. Drawdown B75', startSec: 95, endSec: 135, targetW: w, tip: `Drenado veloz (~2:15): dulzor limpio y sin astringencia` }
+          ];
+        }
+      },
+      b75_4p: {
+        ratio: 16.0,
+        metaTip: '🌡️ 93°C · 🫘 Molienda fina-media · B75 4 pulsos (claridad + dulzor en tuestes claros)',
+        buildStages: (d, w) => {
+          const bloomW = Math.min(w, Math.round(d * 2.5));
+          const p2 = Math.round(w * 0.55);
+          const p3 = Math.round(w * 0.80);
+          return [
+            { name: '1. Bloom', startSec: 0, endSec: 40, targetW: bloomW, tip: `Vierte ${bloomW}g + swirl ligero y espera hasta 0:40` },
+            { name: '2. Pulso 55%', startSec: 40, endSec: 70, targetW: p2, tip: `Sube hasta ${p2}g en círculos del centro hacia afuera` },
+            { name: '3. Pulso 80%', startSec: 70, endSec: 100, targetW: p3, tip: `Vierte suave al centro hasta ${p3}g` },
+            { name: '4. Final 100%', startSec: 100, endSec: 155, targetW: w, tip: `Completa ${w}g y deja drenar parejo hasta ~2:35` }
+          ];
+        }
+      },
+      b75_mel: {
+        ratio: 15.0,
+        metaTip: '🌡️ 91–93°C · 🫘 Molienda fina-media · B75 2 vertidos concentrados (alta dulzura y cuerpo)',
+        buildStages: (d, w) => {
+          const bloomW = Math.min(w, Math.round(d * 3.0));
+          return [
+            { name: '1. Bloom Generoso', startSec: 0, endSec: 40, targetW: bloomW, tip: `Vierte ${bloomW}g (3x), swirl suave para nivelar cama` },
+            { name: '2. Vertido Único Lento', startSec: 40, endSec: 100, targetW: w, tip: `Vertido continuo central/pequeños círculos (3–4 g/s) hasta ${w}g` },
+            { name: '3. Drawdown', startSec: 100, endSec: 140, targetW: w, tip: `Swirl mínimo y deja drenar completo (~2:20)` }
+          ];
+        }
+      },
+      aeropress: {
+        ratio: 13.0,
+        metaTip: '🌡️ 90–93°C · 🫘 Molienda media-fina · AeroPress clásica estándar balanceada',
+        buildStages: (d, w) => [
+          { name: '1. Vertido Total', startSec: 0, endSec: 25, targetW: w, tip: `Vierte los ${w}g rápido mojando toda la molienda` },
+          { name: '2. Inmersión', startSec: 25, endSec: 90, targetW: w, tip: `Pon el émbolo para crear vacío, swirl suave a 1:00` },
+          { name: '3. Presión Suave', startSec: 90, endSec: 125, targetW: w, tip: `Presiona con peso constante durante 30–35s hasta el siseo` }
+        ]
+      },
+      ap_hoff: {
+        ratio: 18.0,
+        metaTip: '🌡️ 95–99°C · 🫘 Molienda fina-media · AeroPress James Hoffmann (taza limpia estilo filtro)',
+        buildStages: (d, w) => [
+          { name: '1. Llenado Rápido', startSec: 0, endSec: 25, targetW: w, tip: `Vierte ${w}g sin revolver y sella inmediatamente con el émbolo` },
+          { name: '2. Espera + Swirl 2:00', startSec: 25, endSec: 150, targetW: w, tip: `A los 2:00 gira suavemente la AeroPress y deja decantar hasta 2:30` },
+          { name: '3. Presión Lenta', startSec: 150, endSec: 185, targetW: w, tip: `Presiona muy suave en 30s (para antes del siseo si buscas más limpieza)` }
+        ]
+      },
+      ap_inv: {
+        ratio: 10.0,
+        metaTip: '🌡️ 92°C · 🫘 Molienda media-fina · AeroPress Invertida concentrada (cuerpo intenso / tipo espresso)',
+        buildStages: (d, w) => {
+          const bloomW = Math.min(w, Math.round(d * 3.0));
+          return [
+            { name: '1. Invertida: Bloom', startSec: 0, endSec: 30, targetW: bloomW, tip: `En invertida: vierte ${bloomW}g y revuelve enérgico 10–15s` },
+            { name: '2. Llenar + Tapar', startSec: 30, endSec: 85, targetW: w, tip: `Completa ${w}g, coloca tapa con filtro enjuagado y espera a 1:25` },
+            { name: '3. Voltear y Presionar', startSec: 85, endSec: 125, targetW: w, tip: `Voltea con cuidado sobre la taza y presiona constante 35s` }
+          ];
+        }
+      },
+      ap_ice: {
+        ratio: 14.0,
+        metaTip: '🌡️ ~94°C · 🫘 Molienda fina-media · Flash Brew: 60% agua caliente en AeroPress + 40% hielo en taza',
+        buildStages: (d, w) => {
+          const hotW = Math.round(w * 0.60);
+          const iceW = Math.max(0, Math.round(w - hotW));
+          return [
+            { name: '1. Hielo + Vertido', startSec: 0, endSec: 25, targetW: hotW, tip: `Pon ${iceW}g de hielo en la taza; en AeroPress vierte ${hotW}g agua caliente` },
+            { name: '2. Agitar + Inmersión', startSec: 25, endSec: 90, targetW: hotW, tip: `Revuelve 10s, pon émbolo y deja infusionar hasta 1:30` },
+            { name: '3. Press sobre Hielo', startSec: 90, endSec: 125, targetW: hotW, tip: `Presiona 30s directo sobre los ${iceW}g de hielo (total ${w}g) y agita` }
+          ];
+        }
+      },
+      custom: {
+        ratio: 0,
+        metaTip: '⚙️ Modo libre: define manualmente tu dosis de café, agua objetivo y curva en vivo',
+        buildStages: (d, w) => [
+          { name: 'Vertido Libre', startSec: 0, endSec: 180, targetW: w, tip: `Objetivo libre hasta ${w}g (${(w / d).toFixed(1)}:1)` }
+        ]
+      }
+    };
+
     function obtenerEtapasFiltrado(method, dose, totalWater) {
       const d = Math.max(5, Number(dose || 15));
-      const w = Math.max(60, Number(totalWater || 240));
-      if (method === 'origami') {
-        const stepW = Math.round(w / 5);
-        return [
-          { name: '1. Bloom Dulce', startSec: 0, endSec: 45, targetW: stepW, tip: `Vierte ${stepW}g suave en espiral y deja desgasificar` },
-          { name: '2. Pulso Acidez', startSec: 45, endSec: 90, targetW: stepW * 2, tip: `Sube hasta ${stepW * 2}g con chorro central medio` },
-          { name: '3. Pulso Cuerpo', startSec: 90, endSec: 130, targetW: stepW * 3, tip: `Lleva el peso a ${stepW * 3}g` },
-          { name: '4. Pulso Balance', startSec: 130, endSec: 165, targetW: stepW * 4, tip: `Lleva el peso a ${stepW * 4}g` },
-          { name: '5. Pulso Final', startSec: 165, endSec: 210, targetW: w, tip: `Completa ${w}g y deja drenar hasta cama plana` }
-        ];
-      }
-      if (method === 'aeropress') {
-        return [
-          { name: '1. Vertido Total', startSec: 0, endSec: 25, targetW: w, tip: `Vierte los ${w}g rápido mojando toda la molienda` },
-          { name: '2. Inmersión', startSec: 25, endSec: 90, targetW: w, tip: `Gira suavemente a 1:00 y coloca el émbolo` },
-          { name: '3. Presión Suave', startSec: 90, endSec: 125, targetW: w, tip: `Presiona con peso constante durante 30–35s hasta el siseo` }
-        ];
-      }
-      if (method === 'custom') {
-        return [
-          { name: 'Vertido Libre', startSec: 0, endSec: 180, targetW: w, tip: `Objetivo libre hasta ${w}g (${(w / d).toFixed(1)}:1)` }
-        ];
-      }
-      // V60 Clásico 4 Etapas
-      const bloomW = Math.min(w, Math.round(d * 2.5));
-      const firstW = Math.round(w * 0.60);
-      return [
-        { name: '1. Bloom', startSec: 0, endSec: 45, targetW: bloomW, tip: `Vierte hasta ${bloomW}g, haz swirl suave y espera a 0:45` },
-        { name: '2. Primer Vertido', startSec: 45, endSec: 75, targetW: firstW, tip: `Vierte en espiral constante (4–5 g/s) hasta ${firstW}g` },
-        { name: '3. Segundo Vertido', startSec: 75, endSec: 105, targetW: w, tip: `Completa hasta ${w}g antes de 1:45 y gira suavemente` },
-        { name: '4. Drawdown', startSec: 105, endSec: 175, targetW: w, tip: `Espera el drenado final (~2:45–3:00) con cama plana` }
-      ];
+      const w = Math.max(50, Number(totalWater || 240));
+      const rec = POUROVER_RECIPES[method] || POUROVER_RECIPES.v60;
+      return rec.buildStages(d, w);
+    }
+
+    function actualizarTipRecetaFiltrado(method) {
+      const tipEl = document.getElementById('poRecipeMetaTip');
+      if (!tipEl) return;
+      const rec = POUROVER_RECIPES[method] || POUROVER_RECIPES.v60;
+      tipEl.textContent = rec.metaTip;
     }
 
     function formatearMinSeg(sec) {
@@ -9410,23 +9643,34 @@
       return `${m}:${rem}`;
     }
 
-    function cambiarRecetaFiltrado(recalcularRatioDefault) {
-      const method = document.getElementById('poMethodSel').value;
-      const dose = parseFloat(document.getElementById('poDoseInp').value) || 15.0;
+    function cambiarRecetaFiltrado(recalcularRatioDefault, onlyPreview = false) {
+      const methodEl = document.getElementById('poMethodSel');
+      const method = methodEl ? methodEl.value : 'v60';
+      const dose = parseFloat(String(document.getElementById('poDoseInp')?.value || '15').replace(',', '.')) || 15.0;
       const waterEl = document.getElementById('poWaterInp');
-      if (recalcularRatioDefault && method !== 'custom') {
-        const mult = method === 'origami' ? 15.5 : (method === 'aeropress' ? 13.0 : 16.0);
-        waterEl.value = Math.round(dose * mult);
+      const rec = POUROVER_RECIPES[method];
+      if (recalcularRatioDefault && rec && rec.ratio > 0 && waterEl) {
+        waterEl.value = Math.round(dose * rec.ratio);
       }
-      enviarConfigPourover();
+      actualizarTipRecetaFiltrado(method);
+      localStorage.setItem('po_selected_method', method);
+      localStorage.setItem('po_dose_val', String(dose));
+      if (waterEl) localStorage.setItem('po_water_val', String(waterEl.value));
+      enviarConfigPourover(onlyPreview);
     }
 
-    function enviarConfigPourover() {
-      const method = document.getElementById('poMethodSel').value;
-      const dose = parseFloat(document.getElementById('poDoseInp').value) || 15.0;
-      const water = parseFloat(document.getElementById('poWaterInp').value) || 240;
-      fetch(`http://192.168.1.190/pouroverCmd?action=config&method=${encodeURIComponent(method)}&dose=${dose}&water=${water}`).catch(() => { });
-      if (lastPoCurveData) renderizarVistaPourover(lastPoCurveData);
+    function enviarConfigPourover(onlyPreview = false) {
+      const method = document.getElementById('poMethodSel')?.value || 'v60';
+      const dose = parseFloat(String(document.getElementById('poDoseInp')?.value || '15').replace(',', '.')) || 15.0;
+      const water = parseFloat(String(document.getElementById('poWaterInp')?.value || '240').replace(',', '.')) || 240;
+      actualizarTipRecetaFiltrado(method);
+      localStorage.setItem('po_selected_method', method);
+      localStorage.setItem('po_dose_val', String(dose));
+      localStorage.setItem('po_water_val', String(water));
+      if (!onlyPreview && typeof ikapeOnline !== 'undefined' && ikapeOnline) {
+        fetch(`http://192.168.1.190/pouroverCmd?action=config&method=${encodeURIComponent(method)}&dose=${dose}&water=${water}`).catch(() => { });
+      }
+      renderizarVistaPourover(lastPoCurveData || { state: 0, elapsed: 0, currentWeight: 0, currentFlow: 0, weight: [], flow: [] });
     }
 
     let currentMainView = 'espresso'; // 'espresso' | 'pourover'
@@ -9625,14 +9869,28 @@
       if (navPo) navPo.classList.toggle('is-active', target === 'pourover');
 
       if (target === 'pourover') {
+        const savedMeth = localStorage.getItem('po_selected_method');
+        const methEl = document.getElementById('poMethodSel');
+        if (savedMeth && methEl && POUROVER_RECIPES[savedMeth]) methEl.value = savedMeth;
+        const savedDose = localStorage.getItem('po_dose_val');
+        const doseEl = document.getElementById('poDoseInp');
+        if (savedDose && doseEl && parseFloat(savedDose) >= 5) doseEl.value = savedDose;
+        const savedWater = localStorage.getItem('po_water_val');
+        const waterEl = document.getElementById('poWaterInp');
+        if (savedWater && waterEl && parseFloat(savedWater) >= 50) waterEl.value = savedWater;
+        actualizarTipRecetaFiltrado(methEl ? methEl.value : 'v60');
         poblarSelectorGranosPourover();
-        cargarBovedaDesdeIkape(true);
-        fetch('http://192.168.1.190/pouroverCmd?action=enter').catch(() => { });
+        if (typeof ikapeOnline !== 'undefined' && ikapeOnline) cargarBovedaDesdeIkape(true);
+        if (typeof ikapeOnline !== 'undefined' && ikapeOnline) {
+          fetch('http://192.168.1.190/pouroverCmd?action=enter').catch(() => { });
+        }
         renderizarVistaPourover(lastPoCurveData || { state: 0, elapsed: 0, currentWeight: 0, currentFlow: 0, weight: [], flow: [] });
         consultarDatosPourover();
       } else {
         if (poPollTimer) { clearTimeout(poPollTimer); poPollTimer = null; }
-        fetch('http://192.168.1.190/pouroverCmd?action=exit').catch(() => { });
+        if (typeof ikapeOnline !== 'undefined' && ikapeOnline) {
+          fetch('http://192.168.1.190/pouroverCmd?action=exit').catch(() => { });
+        }
       }
       if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -9668,6 +9926,7 @@
 
     function consultarDatosPourover() {
       if (currentMainView !== 'pourover') return;
+      if (typeof ikapeAutoPaused !== 'undefined' && ikapeAutoPaused) return;
       if (poPollTimer) clearTimeout(poPollTimer);
 
       fetch('http://192.168.1.190/pouroverData')
@@ -9680,14 +9939,15 @@
           }
         })
         .catch(() => {
-          if (currentMainView === 'pourover') {
-            poPollTimer = setTimeout(consultarDatosPourover, 1200);
+          if (currentMainView === 'pourover' && !(typeof ikapeAutoPaused !== 'undefined' && ikapeAutoPaused)) {
+            poPollTimer = setTimeout(consultarDatosPourover, 2500);
           }
         });
     }
 
     function renderizarVistaPourover(d) {
       const method = document.getElementById('poMethodSel').value || d.method || 'v60';
+      actualizarTipRecetaFiltrado(method);
       const dose = parseFloat(document.getElementById('poDoseInp').value) || Number(d.dose || 15);
       const targetW = parseFloat(document.getElementById('poWaterInp').value) || Number(d.targetWater || 240);
       const curW = Math.max(0, Number(d.currentWeight || 0));
