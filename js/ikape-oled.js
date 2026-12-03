@@ -1,13 +1,22 @@
 let ikapeFailCount = 0;
 let ikapeAutoPaused = false;
 let ikapeMixedBlocked = false;
+let ikapePollTimer = null;
+let ikapePollInFlight = false;
 
 function pedirDatosBalanzaGranos() {
-  if (ikapeAutoPaused) return;
+  if (ikapeAutoPaused || ikapePollInFlight) return;
+  if (typeof lnaLocalState !== 'undefined' && location.protocol === 'https:' && !lnaUserGestured && (lnaLocalState === 'prompt' || lnaLocalState === 'denied')) {
+    ikapeAutoPaused = true;
+    if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
+    return;
+  }
+  if (ikapePollTimer) { clearTimeout(ikapePollTimer); ikapePollTimer = null; }
+  ikapePollInFlight = true;
   const startedAt = Date.now();
   const seq = ikapePollSeq;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 1500);
+  const timeoutId = setTimeout(() => controller.abort(), 4000);
 
   fetch('http://192.168.1.190/status', { signal: controller.signal })
     .then(r => {
@@ -16,8 +25,9 @@ function pedirDatosBalanzaGranos() {
       return r.json();
     })
     .then(b => {
+      ikapePollInFlight = false;
       if (seq !== ikapePollSeq) {
-        setTimeout(pedirDatosBalanzaGranos, 250);
+        ikapePollTimer = setTimeout(pedirDatosBalanzaGranos, 250);
         return;
       }
       ikapeFailCount = 0;
@@ -141,15 +151,19 @@ function pedirDatosBalanzaGranos() {
       }
 
       actualizarVistaDosis();
-      setTimeout(pedirDatosBalanzaGranos, 250);
+      if (typeof currentMainView !== 'undefined' && currentMainView === 'pourover' && typeof actualizarBadgeBalanzaPourover === 'function') {
+        actualizarBadgeBalanzaPourover();
+      }
+      ikapePollTimer = setTimeout(pedirDatosBalanzaGranos, 250);
     })
     .catch(() => {
       clearTimeout(timeoutId);
+      ikapePollInFlight = false;
       const elapsedMs = Date.now() - startedAt;
       ikapeOnline = false;
       ikapeBleOnline = false;
       ikapeFailCount = ikapeFailCount + 1;
-      if (location.protocol === 'https:' && elapsedMs < 120) {
+      if (location.protocol === 'https:' && elapsedMs < 120 && (typeof lnaLocalState === 'undefined' || lnaLocalState !== 'granted')) {
         ikapeMixedBlocked = true;
       }
       const maxFails = ikapeMixedBlocked ? 1 : 3;
@@ -158,23 +172,30 @@ function pedirDatosBalanzaGranos() {
       if (dot) dot.style.color = '#555';
       if (hintEl) {
         hintEl.innerText = ikapeMixedBlocked
-          ? 'Chrome bloqueó HTTP .190 desde HTTPS · Permite contenido no seguro o usa caché local'
+          ? 'Chrome bloqueó HTTP .190 desde HTTPS · Permite acceso a red local / contenido no seguro'
           : 'ESP32 IKAPE (.190) desconectada · Usando caché local';
         hintEl.style.color = ikapeMixedBlocked ? '#f59e0b' : '#64748b';
       }
       actualizarResumenGranoActivoDashboard();
       actualizarVistaDosis();
+      if (typeof currentMainView !== 'undefined' && currentMainView === 'pourover' && typeof actualizarBadgeBalanzaPourover === 'function') {
+        actualizarBadgeBalanzaPourover();
+      }
       if (ikapeFailCount >= maxFails) {
+        if (!ikapeMixedBlocked && typeof currentMainView !== 'undefined' && currentMainView === 'pourover') {
+          if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
+          ikapePollTimer = setTimeout(pedirDatosBalanzaGranos, 4000);
+          return;
+        }
         ikapeAutoPaused = true;
         if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
         return;
       }
       if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
-      setTimeout(pedirDatosBalanzaGranos, 2500);
+      ikapePollTimer = setTimeout(pedirDatosBalanzaGranos, 2500);
     });
 }
 actualizarResumenGranoActivoDashboard();
-pedirDatosBalanzaGranos();
 
 let oledMirrorActive = false;
 let oledPollTimer = null;

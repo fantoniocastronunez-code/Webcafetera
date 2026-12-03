@@ -573,10 +573,19 @@
             <div class="po-field" style="margin-bottom:4px;">
               <label for="poScaleSourceSel" style="font-size:10px;">Balanza para Vertido</label>
               <select id="poScaleSourceSel" onchange="cambiarBalanzaPourover()">
-                <option value="auto" selected>Auto (IKAPE .190 o Timemore .68)</option>
+                <option value="auto" selected>Auto (BLE Directo, IKAPE .190 o Timemore .68)</option>
+                <option value="webble">BLE Directo en navegador (Timemore / IKAPE)</option>
                 <option value="ikape">Balanza IKAPE (.190)</option>
                 <option value="timemore">Balanza Timemore (.68)</option>
               </select>
+            </div>
+            <div class="dual-btn-grid" style="margin-bottom:4px;">
+              <button type="button" id="btnPoDirectBle" class="ikape-mini-btn"
+                style="font-size:11px; border-color:rgba(56,189,248,0.45); color:#7dd3fc; padding:6px 8px;"
+                onclick="conectarBalanzaDirectaPourover()">📡 Conectar BLE Directo</button>
+              <button type="button" class="ikape-mini-btn"
+                style="font-size:11px; padding:6px 8px;"
+                onclick="reconectarHardwareEsp()">🔄 Reintentar ESP (.190/.68)</button>
             </div>
             <button type="button" class="btn btn-hero-pump" style="margin-bottom:4px;"
               onclick="comandoPourover('arm', true)">🎯 ARMAR AUTO-INICIO + TARE</button>

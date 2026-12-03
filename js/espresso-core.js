@@ -1,3 +1,55 @@
+let lnaLocalState = 'unknown'; // 'granted' | 'prompt' | 'denied' | 'unsupported' | 'unknown'
+let lnaUserGestured = false;
+
+async function queryLnaLocalSafe() {
+  if (location.protocol !== 'https:') {
+    lnaLocalState = 'granted';
+    return lnaLocalState;
+  }
+  if (!navigator.permissions || typeof navigator.permissions.query !== 'function') {
+    lnaLocalState = 'unsupported';
+    return lnaLocalState;
+  }
+  try {
+    const st = await navigator.permissions.query({ name: 'local-network' });
+    lnaLocalState = st.state || 'prompt';
+    st.addEventListener('change', () => {
+      lnaLocalState = st.state || 'prompt';
+      if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
+      if (lnaLocalState === 'granted' && typeof reconectarHardwareEsp === 'function') {
+        reconectarHardwareEsp(true);
+      }
+    });
+    return lnaLocalState;
+  } catch {
+    lnaLocalState = 'unsupported';
+    return lnaLocalState;
+  }
+}
+
+(() => {
+  if (typeof window.fetch !== 'function') return;
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = function espLocalFetch(input, init) {
+    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    const isLanHttp = /^http:\/\/(?:192\.168\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.|[^/]+\.local\b)/i.test(urlStr);
+    if (!isLanHttp || location.protocol !== 'https:' || (init && init.targetAddressSpace)) {
+      return nativeFetch(input, init);
+    }
+    const nextInit = { ...(init || {}), mode: 'cors', targetAddressSpace: 'local' };
+    try {
+      return nativeFetch(input, nextInit).catch((err) => {
+        if (err && err.name === 'TypeError' && /targetAddressSpace/i.test(String(err.message || ''))) {
+          return nativeFetch(input, init);
+        }
+        throw err;
+      });
+    } catch {
+      return nativeFetch(input, init);
+    }
+  };
+})();
+
 let state = { pwr: false, stm: false, pmp: false, target: 93 };
 let tempHistory = Array(60).fill(93);
 let presHistory = Array(60).fill(0);

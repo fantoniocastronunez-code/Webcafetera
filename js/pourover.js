@@ -691,10 +691,12 @@ function setMainView(view) {
     actualizarTipRecetaFiltrado(methEl ? methEl.value : 'v60');
     cargarConfigAguaPourover();
     poblarSelectorGranosPourover();
+    if (typeof reconectarHardwareEsp === 'function') reconectarHardwareEsp(true);
     if (typeof ikapeOnline !== 'undefined' && ikapeOnline) cargarBovedaDesdeIkape(true);
     if (typeof ikapeOnline !== 'undefined' && ikapeOnline) {
       fetch('http://192.168.1.190/pouroverCmd?action=enter').catch(() => { });
     }
+    actualizarBtnWebBlePourover();
     renderizarVistaPourover(lastPoCurveData || construirPayloadPouroverLocal());
     consultarDatosPourover();
   } else {
@@ -733,21 +735,241 @@ const poLocal = {
   hwSyncSentStart: false
 };
 
+const PO_BLE_SERVICE_UUID = '0000fff0-0000-1000-8000-00805f9b34fb';
+const PO_BLE_NOTIFY_UUID = '0000fff1-0000-1000-8000-00805f9b34fb';
+const PO_BLE_WRITE_UUID = '0000fff2-0000-1000-8000-00805f9b34fb';
+
+const poWebBle = {
+  device: null,
+  server: null,
+  notifyChar: null,
+  writeChar: null,
+  connected: false,
+  connecting: false,
+  model: 'auto',
+  label: 'BLE Directo',
+  rawGrams: 0,
+  bat: null
+};
+
+function actualizarBtnWebBlePourover() {
+  const btn = document.getElementById('btnPoDirectBle');
+  if (!btn) return;
+  if (poWebBle.connecting) {
+    btn.textContent = '⏳ Conectando BLE...';
+    btn.disabled = true;
+  } else if (poWebBle.connected) {
+    btn.textContent = `🔌 Desconectar ${poWebBle.label}`;
+    btn.style.borderColor = 'rgba(16,185,129,0.55)';
+    btn.style.color = '#6ee7b7';
+    btn.disabled = false;
+  } else {
+    btn.textContent = '📡 Conectar BLE Directo';
+    btn.style.borderColor = 'rgba(56,189,248,0.45)';
+    btn.style.color = '#7dd3fc';
+    btn.disabled = false;
+  }
+}
+
+function esChecksumIkapeValido(bytes) {
+  if (!bytes || bytes.length < 6 || bytes[0] !== 0xA7 || bytes[bytes.length - 1] !== 0x7A) return false;
+  let sum = 0;
+  for (let i = 1; i < bytes.length - 2; i++) {
+    sum = (sum + bytes[i]) & 0xFF;
+  }
+  return sum === bytes[bytes.length - 2];
+}
+
+function manejarTramaWebBlePourover(event) {
+  const dv = event && event.target ? event.target.value : null;
+  if (!dv || dv.byteLength === 0) return;
+  const bytes = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+
+  // Protocolo Timemore Dot (A5 5A)
+  if (bytes.length >= 10 && bytes[0] === 0xA5 && bytes[1] === 0x5A) {
+    poWebBle.model = 'timemore';
+    if (!/timemore/i.test(poWebBle.label)) poWebBle.label = 'Timemore BLE';
+    poWebBle.bat = bytes[5];
+    let rawDeci = (bytes[8] << 8) | bytes[9];
+    if (rawDeci & 0x8000) rawDeci -= 0x10000;
+    poWebBle.rawGrams = rawDeci / 10.0;
+    return;
+  }
+
+  // Protocolo IKAPE (A7 ... 7A)
+  if (esChecksumIkapeValido(bytes)) {
+    poWebBle.model = 'ikape';
+    if (!/ikape/i.test(poWebBle.label)) poWebBle.label = 'IKAPE BLE';
+    if (bytes.length === 20 && bytes[4] === 0x13) {
+      const rawVal = (bytes[8] << 16) | (bytes[9] << 8) | bytes[10];
+      let grams = rawVal / 10.0;
+      if (bytes[7] & 0x10) grams = -grams;
+      poWebBle.rawGrams = grams;
+    } else if (bytes.length === 9 && bytes[4] === 0x10) {
+      poWebBle.bat = bytes[6];
+    }
+  }
+}
+
+async function escribirComandoWebBle(cmdBytes) {
+  const ch = poWebBle.writeChar;
+  if (!ch || !poWebBle.connected) return false;
+  try {
+    if (ch.properties && ch.properties.writeWithoutResponse && typeof ch.writeValueWithoutResponse === 'function') {
+      await ch.writeValueWithoutResponse(cmdBytes);
+      return true;
+    }
+    if (ch.properties && ch.properties.write && typeof ch.writeValueWithResponse === 'function') {
+      await ch.writeValueWithResponse(cmdBytes);
+      return true;
+    }
+    if (typeof ch.writeValue === 'function') {
+      await ch.writeValue(cmdBytes);
+      return true;
+    }
+  } catch { }
+  return false;
+}
+
+function desconectarBalanzaDirectaPourover(silent = false) {
+  if (poWebBle.notifyChar) {
+    try { poWebBle.notifyChar.removeEventListener('characteristicvaluechanged', manejarTramaWebBlePourover); } catch { }
+  }
+  if (poWebBle.device && poWebBle.device.gatt && poWebBle.device.gatt.connected) {
+    try { poWebBle.device.gatt.disconnect(); } catch { }
+  }
+  poWebBle.connected = false;
+  poWebBle.connecting = false;
+  poWebBle.notifyChar = null;
+  poWebBle.writeChar = null;
+  poWebBle.server = null;
+  poWebBle.rawGrams = 0;
+  poWebBle.bat = null;
+  actualizarBtnWebBlePourover();
+  actualizarBadgeBalanzaPourover();
+  if (!silent) mostrarToastIkape('Balanza BLE directa desconectada', '#94a3b8');
+}
+
+async function conectarBalanzaDirectaPourover() {
+  if (poWebBle.connected) {
+    desconectarBalanzaDirectaPourover(false);
+    return;
+  }
+  if (!navigator.bluetooth || typeof navigator.bluetooth.requestDevice !== 'function') {
+    mostrarToastIkape('Web Bluetooth no disponible aquí (usa Chrome/Edge en HTTPS o localhost)', '#ef4444');
+    return;
+  }
+
+  poWebBle.connecting = true;
+  actualizarBtnWebBlePourover();
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [
+        { namePrefix: 'IK-CAFE' },
+        { namePrefix: 'IKAPE' },
+        { namePrefix: 'Ikape' },
+        { namePrefix: 'TIM' },
+        { namePrefix: 'Tim' },
+        { namePrefix: 'TES' },
+        { services: [PO_BLE_SERVICE_UUID] }
+      ],
+      optionalServices: [PO_BLE_SERVICE_UUID]
+    });
+
+    if (poWebBle.device && poWebBle.device !== device) {
+      desconectarBalanzaDirectaPourover(true);
+    }
+
+    poWebBle.device = device;
+    const devName = String(device.name || '');
+    const upper = devName.toUpperCase();
+    const isIkapeName = upper.includes('IK-CAFE') || upper.includes('IKAPE');
+    const isTimemoreName = upper.includes('TIM') || upper.includes('TES');
+    poWebBle.model = isIkapeName ? 'ikape' : (isTimemoreName ? 'timemore' : 'auto');
+    poWebBle.label = isIkapeName ? 'IKAPE BLE' : (isTimemoreName ? 'Timemore BLE' : (devName || 'BLE Directo'));
+    poWebBle.rawGrams = 0;
+    poWebBle.bat = null;
+
+    if (!device._poDiscBound) {
+      device._poDiscBound = true;
+      device.addEventListener('gattserverdisconnected', () => {
+        poWebBle.connected = false;
+        poWebBle.connecting = false;
+        poWebBle.notifyChar = null;
+        poWebBle.writeChar = null;
+        poWebBle.rawGrams = 0;
+        actualizarBtnWebBlePourover();
+        actualizarBadgeBalanzaPourover();
+      });
+    }
+
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(PO_BLE_SERVICE_UUID);
+    const notifyChar = await service.getCharacteristic(PO_BLE_NOTIFY_UUID);
+    let writeChar = null;
+    try {
+      writeChar = await service.getCharacteristic(PO_BLE_WRITE_UUID);
+    } catch { }
+
+    poWebBle.server = server;
+    poWebBle.notifyChar = notifyChar;
+    poWebBle.writeChar = writeChar;
+    poWebBle.connected = true;
+    poWebBle.connecting = false;
+
+    notifyChar.addEventListener('characteristicvaluechanged', manejarTramaWebBlePourover);
+    await notifyChar.startNotifications();
+
+    if (writeChar && poWebBle.model !== 'timemore') {
+      await escribirComandoWebBle(new Uint8Array([0xA7, 0x00, 0x01, 0x02, 0x18, 0x00, 0x1B, 0x7A]));
+      await new Promise((r) => setTimeout(r, 100));
+      await escribirComandoWebBle(new Uint8Array([0xA7, 0x00, 0x01, 0x02, 0xA5, 0x01, 0xA9, 0x7A]));
+    }
+
+    actualizarBtnWebBlePourover();
+    actualizarBadgeBalanzaPourover();
+    mostrarToastIkape(`🟢 ${poWebBle.label} conectada directo al navegador`, '#10b981');
+  } catch (err) {
+    poWebBle.connecting = false;
+    poWebBle.connected = false;
+    actualizarBtnWebBlePourover();
+    actualizarBadgeBalanzaPourover();
+    if (!err || err.name !== 'NotFoundError') {
+      mostrarToastIkape('No se pudo enlazar balanza por BLE directo', '#f59e0b');
+    }
+  }
+}
+
 function obtenerEstadoBalanzaPourover() {
   const pref = document.getElementById('poScaleSourceSel')?.value || localStorage.getItem('po_scale_source') || 'auto';
+  const webBleOk = Boolean(poWebBle.connected);
   const ikapeHasBle = Boolean(ikapeOnline && ikapeBleOnline);
   const timemoreHasBle = Boolean(typeof lastStatusData !== 'undefined' && lastStatusData && Number(lastStatusData.ble) === 1 && !espAutoPaused);
   const ikapeUp = Boolean(ikapeOnline);
   const osterUp = Boolean(typeof lastStatusData !== 'undefined' && lastStatusData !== null && !espAutoPaused);
 
   let chosen = 'none';
-  if (pref === 'ikape') chosen = 'ikape';
+  if (pref === 'webble') chosen = 'webble';
+  else if (pref === 'ikape') chosen = 'ikape';
   else if (pref === 'timemore') chosen = 'timemore';
+  else if (webBleOk) chosen = 'webble';
   else if (ikapeHasBle) chosen = 'ikape';
   else if (timemoreHasBle) chosen = 'timemore';
   else if (ikapeUp) chosen = 'ikape';
   else if (osterUp) chosen = 'timemore';
 
+  if (chosen === 'webble') {
+    return {
+      pref,
+      source: 'webble',
+      label: poWebBle.label,
+      online: webBleOk,
+      connected: webBleOk,
+      rawWeight: Number(poWebBle.rawGrams || 0),
+      flow: null,
+      bat: poWebBle.bat
+    };
+  }
   if (chosen === 'ikape') {
     return {
       pref,
@@ -756,7 +978,8 @@ function obtenerEstadoBalanzaPourover() {
       online: ikapeUp,
       connected: ikapeHasBle,
       rawWeight: Number(pesoGranosActual || 0),
-      flow: Number(ikapeFlowActual || 0)
+      flow: Number(ikapeFlowActual || 0),
+      bat: null
     };
   }
   if (chosen === 'timemore') {
@@ -767,10 +990,11 @@ function obtenerEstadoBalanzaPourover() {
       online: osterUp,
       connected: timemoreHasBle,
       rawWeight: Number(lastStatusData?.peso || 0),
-      flow: null
+      flow: null,
+      bat: (typeof lastStatusData !== 'undefined' && lastStatusData && lastStatusData.bat !== undefined) ? lastStatusData.bat : null
     };
   }
-  return { pref, source: 'none', label: 'Sin balanza', online: false, connected: false, rawWeight: 0, flow: 0 };
+  return { pref, source: 'none', label: 'Sin balanza', online: false, connected: false, rawWeight: 0, flow: 0, bat: null };
 }
 
 function actualizarBadgeBalanzaPourover(src, netWeight) {
@@ -779,10 +1003,14 @@ function actualizarBadgeBalanzaPourover(src, netWeight) {
   const s = src || obtenerEstadoBalanzaPourover();
   if (s.connected) {
     const w = (netWeight !== undefined && netWeight !== null) ? netWeight : s.rawWeight;
-    el.textContent = `🟢 ${s.label}: ${Number(w).toFixed(1)}g`;
+    const batTxt = (s.bat !== null && s.bat !== undefined && Number(s.bat) > 0) ? ` · 🔋${s.bat}%` : '';
+    el.textContent = `🟢 ${s.label}: ${Number(w).toFixed(1)}g${batTxt}`;
     el.style.color = '#6ee7b7';
   } else if (s.online) {
     el.textContent = `🟡 ${s.label} sin BLE`;
+    el.style.color = '#fbbf24';
+  } else if ((typeof ikapeMixedBlocked !== 'undefined' && ikapeMixedBlocked) || (typeof espMixedBlocked !== 'undefined' && espMixedBlocked) || (typeof lnaLocalState !== 'undefined' && lnaLocalState === 'denied')) {
+    el.textContent = '🔒 Red local bloqueada';
     el.style.color = '#fbbf24';
   } else {
     el.textContent = '🔴 Sin balanza BLE';
@@ -793,9 +1021,15 @@ function actualizarBadgeBalanzaPourover(src, netWeight) {
 function cambiarBalanzaPourover() {
   const val = document.getElementById('poScaleSourceSel')?.value || 'auto';
   localStorage.setItem('po_scale_source', val);
+  if (val !== 'webble' && typeof reconectarHardwareEsp === 'function') {
+    reconectarHardwareEsp(true);
+  }
   const src = obtenerEstadoBalanzaPourover();
   actualizarBadgeBalanzaPourover(src);
-  mostrarToastIkape(`Balanza Pour-Over: ${src.source === 'timemore' ? 'Timemore (.68)' : (src.source === 'ikape' ? 'IKAPE (.190)' : 'Auto')}`, '#38bdf8');
+  const label = src.source === 'webble'
+    ? src.label
+    : (src.source === 'timemore' ? 'Timemore (.68)' : (src.source === 'ikape' ? 'IKAPE (.190)' : 'Auto'));
+  mostrarToastIkape(`Balanza Pour-Over: ${label}`, '#38bdf8');
 }
 
 function tararBalanzaPourover() {
@@ -804,7 +1038,12 @@ function tararBalanzaPourover() {
   poLocal.tareOffset = src.rawWeight;
   poLocal.prevW = 0;
   poLocal.smoothFlow = 0;
-  if (src.source === 'timemore') {
+  if (src.source === 'webble') {
+    if (poWebBle.model === 'ikape' && poWebBle.writeChar) {
+      escribirComandoWebBle(new Uint8Array([0xA7, 0x00, 0x01, 0x02, 0x02, 0x01, 0x06, 0x7A]));
+    }
+    mostrarToastIkape(`Balanza ${src.label} tarada (0.0g) ✔`, '#10b981');
+  } else if (src.source === 'timemore') {
     fetch('http://192.168.1.68/tare')
       .then(() => mostrarToastIkape('Balanza Timemore Tarada (0.0g) ✔', '#10b981'))
       .catch(() => mostrarToastIkape('Tara local aplicada (Timemore sin red)', '#f59e0b'));
@@ -849,7 +1088,7 @@ function avanzarMotorPouroverLocal(method, dose, targetPourW) {
   let netW = 0;
   if (src.online) {
     if (poLocal.tareSettlingUntil > now) {
-      if (Math.abs(src.rawWeight) <= 0.6) {
+      if (Math.abs(src.rawWeight) <= 0.25) {
         poLocal.tareOffset = 0;
         poLocal.tareSettlingUntil = 0;
       }
@@ -857,7 +1096,7 @@ function avanzarMotorPouroverLocal(method, dose, targetPourW) {
     } else {
       if (poLocal.tareSettlingUntil > 0 && poLocal.tareSettlingUntil <= now) {
         poLocal.tareSettlingUntil = 0;
-        poLocal.tareOffset = Math.abs(src.rawWeight) <= 1.2 ? 0 : src.rawWeight;
+        poLocal.tareOffset = Math.abs(src.rawWeight) <= 0.25 ? 0 : src.rawWeight;
       }
       netW = Math.max(0, Number((src.rawWeight - poLocal.tareOffset).toFixed(1)));
     }
@@ -914,11 +1153,9 @@ function comandoPourover(action, withTare) {
   const split = obtenerBalanceHieloPourover(method, dose, totalWater);
 
   // Reactiva sondeo si estaba en pausa para asegurar lectura en vivo
-  if (typeof ikapeAutoPaused !== 'undefined') ikapeAutoPaused = false;
-  if (typeof espAutoPaused !== 'undefined') espAutoPaused = false;
-  if (typeof ikapeFailCount !== 'undefined') ikapeFailCount = 0;
-  if (typeof espPollFailCount !== 'undefined') espPollFailCount = 0;
-  if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
+  if (typeof reconectarHardwareEsp === 'function') {
+    reconectarHardwareEsp(true);
+  }
 
   const src = obtenerEstadoBalanzaPourover();
   const now = Date.now();
@@ -959,7 +1196,18 @@ function comandoPourover(action, withTare) {
     poLocal.startMs = 0;
   }
 
-  if (src.source === 'timemore') {
+  if (src.source === 'webble') {
+    if (withTare && poWebBle.model === 'ikape' && poWebBle.writeChar) {
+      escribirComandoWebBle(new Uint8Array([0xA7, 0x00, 0x01, 0x02, 0x02, 0x01, 0x06, 0x7A]));
+    }
+    if (action === 'arm') {
+      mostrarToastIkape(src.connected
+        ? (split.iced
+          ? `🧊 Auto-inicio ${src.label} sobre ${split.iceWater}g hielo: vierte ${split.pourWater}g calientes`
+          : `🎯 Auto-inicio armado en ${src.label}: empieza a verter`)
+        : '⚠️ Selecciona primero «📡 Conectar BLE Directo»', src.connected ? '#10b981' : '#f59e0b');
+    }
+  } else if (src.source === 'timemore') {
     if (withTare) {
       fetch('http://192.168.1.68/tare').catch(() => { });
     }
@@ -1137,7 +1385,7 @@ function renderizarVistaPourover(d) {
   if (st === 1) {
     guideEl.innerText = liveScale.connected
       ? `🎯 Auto-inicio armado en ${liveScale.label} (0.0g): vierte el agua del ${stages[0].name} hasta ${stages[0].targetW}g — el cronómetro arrancará solo.`
-      : `⚠️ Armado en espera, pero NO hay balanza BLE conectada (${liveScale.label}). Enciende tu IKAPE o Timemore para registrar peso y curva.`;
+      : `⚠️ Armado en espera, pero NO hay balanza BLE conectada (${liveScale.label}). Enciende tu IKAPE o Timemore, o pulsa «📡 Conectar BLE Directo».`;
   } else if (st === 2) {
     const remG = Math.max(0, activeStage.targetW - curW);
     guideEl.innerText = `${activeStage.name}: ${activeStage.tip}${remG > 1 ? ` (faltan ${remG.toFixed(0)}g para meta de etapa)` : ' ✔ Meta de peso alcanzada'}`;
