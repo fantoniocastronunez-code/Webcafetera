@@ -3115,6 +3115,78 @@
               style="margin-top:4px; margin-bottom:0; font-size:12px; color:#fde68a; border-color:rgba(245,158,11,0.45);"
               onclick="descargarCsvPourover()">📥 DESCARGAR CSV POUR-OVER</button>
           </div>
+
+          <!-- CALCULADORA DE MINERALIZACIÓN DE AGUA (GOTARIO A KH + GOTARIO B GH) -->
+          <div class="panel" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="panel-title" style="margin-bottom:0; display:flex; justify-content:space-between; align-items:center;">
+              <span>💧 AGUA &amp; GOTARIOS (KH / GH)</span>
+              <span id="poWaterTdsBadge" style="font-size:10px; color:#7dd3fc; font-weight:700;">~108 ppm</span>
+            </div>
+
+            <div class="po-field-grid">
+              <div class="po-field" style="grid-column: 1 / -1;">
+                <label for="poWaterProfileSel">Perfil Objetivo</label>
+                <select id="poWaterProfileSel" onchange="seleccionarPerfilAguaPourover()">
+                  <option value="clarity" selected>Alta Claridad (39 KH / 69 GH · ~108 TDS)</option>
+                  <option value="floral">Ligera / Floral (30 KH / 55 GH · ~85 TDS)</option>
+                  <option value="balanced">Balance / Dulzor (40 KH / 80 GH · ~120 TDS)</option>
+                  <option value="custom">Personalizado (editar KH / GH)</option>
+                </select>
+              </div>
+              <div class="po-field" style="grid-column: 1 / -1;">
+                <label for="poKettleVolInp">Volumen Hervidor (ml)</label>
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                  <input type="number" id="poKettleVolInp" step="any" min="100" max="5000" value="800"
+                    style="flex:1 1 90px;" oninput="actualizarCalculadoraAguaPourover()">
+                  <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                    <button type="button" class="ikape-mini-btn" style="padding:3px 7px; font-size:10px;" onclick="fijarVolumenHervidor(300)">300</button>
+                    <button type="button" class="ikape-mini-btn" style="padding:3px 7px; font-size:10px;" onclick="fijarVolumenHervidor(500)">500</button>
+                    <button type="button" class="ikape-mini-btn" style="padding:3px 7px; font-size:10px;" onclick="fijarVolumenHervidor(600)">600</button>
+                    <button type="button" class="ikape-mini-btn" style="padding:3px 7px; font-size:10px; border-color:var(--accent); color:#fde68a;" onclick="fijarVolumenHervidor(800)">800</button>
+                    <button type="button" class="ikape-mini-btn" style="padding:3px 7px; font-size:10px;" onclick="fijarVolumenHervidor(1000)">1L</button>
+                  </div>
+                </div>
+              </div>
+              <div class="po-field">
+                <label for="poTargetKhInp">Meta KH (ppm)</label>
+                <input type="number" id="poTargetKhInp" step="any" min="0" max="150" value="39"
+                  oninput="marcarAguaPersonalizadaPourover()">
+              </div>
+              <div class="po-field">
+                <label for="poTargetGhInp">Meta GH (ppm)</label>
+                <input type="number" id="poTargetGhInp" step="any" min="0" max="250" value="69"
+                  oninput="marcarAguaPersonalizadaPourover()">
+              </div>
+              <div class="po-field" style="grid-column: 1 / -1;">
+                <label for="poDropWeightInp">Calibración Gotario (g/gota)</label>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input type="number" id="poDropWeightInp" step="0.001" min="0.02" max="0.10" value="0.05"
+                    style="flex:1 1 90px;" oninput="actualizarCalculadoraAguaPourover()">
+                  <button type="button" class="ikape-mini-btn" style="padding:3px 8px; font-size:10px;"
+                    onclick="document.getElementById('poDropWeightInp').value='0.05';actualizarCalculadoraAguaPourover();">0.05g</button>
+                  <button type="button" class="ikape-mini-btn" style="padding:3px 8px; font-size:10px;"
+                    onclick="document.getElementById('poDropWeightInp').value='0.04';actualizarCalculadoraAguaPourover();">0.04g</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="poWaterDropsBox"
+              style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px;">
+              <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.35); border-radius:9px; padding:8px 10px;">
+                <div style="font-size:10px; font-weight:700; color:#fbbf24; text-transform:uppercase;">Gotario A · Bicarbonato (KH)</div>
+                <div id="poDropsAVal" style="font-size:20px; font-weight:800; color:#fef3c7; margin:2px 0;">21 gotas</div>
+                <div id="poDropsASub" style="font-size:10.5px; color:#cbd5e1;">~52.5 mg · ~39 ppm KH</div>
+              </div>
+              <div style="background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.35); border-radius:9px; padding:8px 10px;">
+                <div style="font-size:10px; font-weight:700; color:#38bdf8; text-transform:uppercase;">Gotario B · Epsom (GH)</div>
+                <div id="poDropsBVal" style="font-size:20px; font-weight:800; color:#e0f2fe; margin:2px 0;">27 gotas</div>
+                <div id="poDropsBSub" style="font-size:10.5px; color:#cbd5e1;">~135.0 mg · ~69 ppm GH</div>
+              </div>
+            </div>
+            <div id="poWaterFormulaHint" style="font-size:10.5px; color:var(--muted); line-height:1.35;">
+              Stock A: 2,5 g / 50 g (50 mg/ml) · Stock B: 5 g / 50 g (100 mg/ml) · Tip: pesa 20 gotas y divide ÷ 20.
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -9752,6 +9824,127 @@
       renderizarVistaPourover(lastPoCurveData || { state: 0, elapsed: 0, currentWeight: 0, currentFlow: 0, weight: [], flow: [] });
     }
 
+    // --- CALCULADORA DE MINERALIZACIÓN DE AGUA PARA FILTRADOS (GOTARIO A KH + GOTARIO B GH) ---
+    // Stock A: 2.5g NaHCO3 / 50g (50 mg/g). Factor CaCO3 eq = 50.04 / 84.01 ≈ 0.5956
+    // Stock B: 5.0g MgSO4·7H2O / 50g (100 mg/g). Factor CaCO3 eq = 100.09 / 246.47 ≈ 0.4061
+    const PO_WATER_PROFILES = {
+      clarity: { label: 'Alta Claridad (39 KH / 69 GH)', kh: 39, gh: 69 },
+      floral: { label: 'Ligera / Floral (30 KH / 55 GH)', kh: 30, gh: 55 },
+      balanced: { label: 'Balance / Dulzor (40 KH / 80 GH)', kh: 40, gh: 80 },
+      custom: { label: 'Personalizado', kh: null, gh: null }
+    };
+
+    function calcularGotasAguaHervidor(opts = {}) {
+      const volMl = Math.max(50, parseFloat(String(opts.volMl ?? document.getElementById('poKettleVolInp')?.value ?? '800').replace(',', '.')) || 800);
+      const dropG = Math.max(0.01, parseFloat(String(opts.dropG ?? document.getElementById('poDropWeightInp')?.value ?? '0.05').replace(',', '.')) || 0.05);
+      const targetKh = Math.max(0, parseFloat(String(opts.targetKh ?? document.getElementById('poTargetKhInp')?.value ?? '39').replace(',', '.')) || 0);
+      const targetGh = Math.max(0, parseFloat(String(opts.targetGh ?? document.getElementById('poTargetGhInp')?.value ?? '69').replace(',', '.')) || 0);
+      const profileId = String(opts.profileId ?? document.getElementById('poWaterProfileSel')?.value ?? 'clarity');
+
+      // ppm de CaCO3 por gota en volMl
+      const mgPerDropA = dropG * 50.0;
+      const mgPerDropB = dropG * 100.0;
+      const khPerDrop = (mgPerDropA * 0.5956) * (1000.0 / volMl);
+      const ghPerDrop = (mgPerDropB * 0.4061) * (1000.0 / volMl);
+
+      const dropsA = khPerDrop > 0 ? Math.round(targetKh / khPerDrop) : 0;
+      const dropsB = ghPerDrop > 0 ? Math.round(targetGh / ghPerDrop) : 0;
+
+      const actualKh = Math.round(dropsA * khPerDrop);
+      const actualGh = Math.round(dropsB * ghPerDrop);
+      const totalMgA = dropsA * mgPerDropA;
+      const totalMgB = dropsB * mgPerDropB;
+      const approxTds = actualKh + actualGh;
+
+      return {
+        profileId,
+        profileLabel: (PO_WATER_PROFILES[profileId] && PO_WATER_PROFILES[profileId].label) || 'Personalizado',
+        volMl: Math.round(volMl),
+        dropG,
+        targetKh,
+        targetGh,
+        dropsA,
+        dropsB,
+        mgPerDropA,
+        mgPerDropB,
+        totalMgA,
+        totalMgB,
+        khPerDrop,
+        ghPerDrop,
+        actualKh,
+        actualGh,
+        approxTds
+      };
+    }
+
+    function seleccionarPerfilAguaPourover() {
+      const sel = document.getElementById('poWaterProfileSel');
+      const pid = sel ? sel.value : 'clarity';
+      const prof = PO_WATER_PROFILES[pid];
+      if (prof && prof.kh !== null && prof.gh !== null) {
+        const khEl = document.getElementById('poTargetKhInp');
+        const ghEl = document.getElementById('poTargetGhInp');
+        if (khEl) khEl.value = String(prof.kh);
+        if (ghEl) ghEl.value = String(prof.gh);
+      }
+      actualizarCalculadoraAguaPourover();
+    }
+
+    function marcarAguaPersonalizadaPourover() {
+      const sel = document.getElementById('poWaterProfileSel');
+      if (sel) sel.value = 'custom';
+      actualizarCalculadoraAguaPourover();
+    }
+
+    function fijarVolumenHervidor(ml) {
+      const volEl = document.getElementById('poKettleVolInp');
+      if (volEl) volEl.value = String(ml);
+      actualizarCalculadoraAguaPourover();
+    }
+
+    function actualizarCalculadoraAguaPourover() {
+      const res = calcularGotasAguaHervidor();
+      const aVal = document.getElementById('poDropsAVal');
+      const aSub = document.getElementById('poDropsASub');
+      const bVal = document.getElementById('poDropsBVal');
+      const bSub = document.getElementById('poDropsBSub');
+      const tdsBadge = document.getElementById('poWaterTdsBadge');
+      const hintEl = document.getElementById('poWaterFormulaHint');
+
+      if (aVal) aVal.textContent = `${res.dropsA} ${res.dropsA === 1 ? 'gota' : 'gotas'}`;
+      if (aSub) aSub.textContent = `~${res.totalMgA.toFixed(1)} mg · ~${res.actualKh} ppm KH (${res.khPerDrop.toFixed(1)}/gota)`;
+      if (bVal) bVal.textContent = `${res.dropsB} ${res.dropsB === 1 ? 'gota' : 'gotas'}`;
+      if (bSub) bSub.textContent = `~${res.totalMgB.toFixed(1)} mg · ~${res.actualGh} ppm GH (${res.ghPerDrop.toFixed(1)}/gota)`;
+      if (tdsBadge) tdsBadge.textContent = `~${res.approxTds} ppm TDS`;
+      if (hintEl) {
+        hintEl.textContent = `Hervidor ${res.volMl} ml · Gotero ${res.dropG.toFixed(3).replace(/0$/, '')} g/gota (${res.mgPerDropA.toFixed(1)} mg A / ${res.mgPerDropB.toFixed(1)} mg B) · Pesa 20 gotas ÷ 20 para calibrar.`;
+      }
+
+      localStorage.setItem('po_water_chem', JSON.stringify({
+        profileId: res.profileId,
+        volMl: res.volMl,
+        dropG: res.dropG,
+        targetKh: res.targetKh,
+        targetGh: res.targetGh
+      }));
+    }
+
+    function cargarConfigAguaPourover() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('po_water_chem') || 'null');
+        if (saved && typeof saved === 'object') {
+          if (saved.profileId && document.getElementById('poWaterProfileSel')) {
+            document.getElementById('poWaterProfileSel').value = PO_WATER_PROFILES[saved.profileId] ? saved.profileId : 'clarity';
+          }
+          if (saved.volMl && document.getElementById('poKettleVolInp')) document.getElementById('poKettleVolInp').value = String(saved.volMl);
+          if (saved.dropG && document.getElementById('poDropWeightInp')) document.getElementById('poDropWeightInp').value = String(saved.dropG);
+          if (saved.targetKh !== undefined && document.getElementById('poTargetKhInp')) document.getElementById('poTargetKhInp').value = String(saved.targetKh);
+          if (saved.targetGh !== undefined && document.getElementById('poTargetGhInp')) document.getElementById('poTargetGhInp').value = String(saved.targetGh);
+        }
+      } catch { }
+      actualizarCalculadoraAguaPourover();
+    }
+
     let currentMainView = 'espresso'; // 'espresso' | 'pourover'
     let poSelectedBeanId = localStorage.getItem('po_selected_bean_id') !== null
       ? Number(localStorage.getItem('po_selected_bean_id'))
@@ -9963,6 +10156,7 @@
         const savedIcePct = localStorage.getItem('po_ice_pct');
         if (iceSel && savedIcePct) iceSel.value = savedIcePct;
         actualizarTipRecetaFiltrado(methEl ? methEl.value : 'v60');
+        cargarConfigAguaPourover();
         poblarSelectorGranosPourover();
         if (typeof ikapeOnline !== 'undefined' && ikapeOnline) cargarBovedaDesdeIkape(true);
         if (typeof ikapeOnline !== 'undefined' && ikapeOnline) {
@@ -10274,11 +10468,13 @@
       const beanCtx = resolverContextoGranoCsv({ beanObj: poBean, dose });
       if (beanCtx.name && !beanCtx.brewTypeLabel) beanCtx.brewTypeLabel = 'Filtrados';
       const beanVals = construirValoresGranoCsv(beanCtx);
+      const waterChem = calcularGotasAguaHervidor();
 
       const headerCols = [
         'Tiempo(s)', 'Agua_Vertida(g)', 'Caudal_Tetera(g/s)', 'Ratio(1:X)', 'Metodo', 'Cafe(g)',
         'Fecha_Hora', 'Modo_Hielo', 'Agua_Caliente_Meta_g', 'Hielo_g', 'Agua_Final_Vertida_g', 'Agua_Total_Con_Hielo_g',
         'Ratio_Final_Vertido', 'Ratio_Final_Con_Hielo', 'Duracion_s', 'Caudal_Pico_g_s', 'Caudal_Prom_g_s',
+        'Agua_Perfil', 'Hervidor_ml', 'Gotas_Bicarbonato_A', 'Gotas_Epsom_B', 'KH_Aprox_ppm', 'GH_Aprox_ppm', 'TDS_Anadido_ppm',
         ...CSV_BEAN_HEADERS
       ];
       const staticTail = [
@@ -10293,6 +10489,13 @@
         durationSec.toFixed(1),
         peakFlow.toFixed(1),
         avgFlow.toFixed(1),
+        waterChem.profileLabel,
+        String(waterChem.volMl),
+        String(waterChem.dropsA),
+        String(waterChem.dropsB),
+        String(waterChem.actualKh),
+        String(waterChem.actualGh),
+        String(waterChem.approxTds),
         ...beanVals
       ];
 
