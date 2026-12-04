@@ -369,6 +369,14 @@ function pedirDatos() {
         liveAutoClosePinned = false;
         liveDismissedByUser = false;
         currentChartId = null;
+        if (typeof vaultBeansCache !== 'undefined' && Array.isArray(vaultBeansCache)) {
+          const actB = vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId));
+          window._shotStartIkapeBean = actB
+            ? { id: Number(actB.id), cups: Math.max(0, Number(actB.cups || 0)), name: String(actB.name || '') }
+            : null;
+        } else {
+          window._shotStartIkapeBean = null;
+        }
         liveExtraction = {
           startedAt: nowMs,
           lastSampleAt: nowMs,
@@ -508,16 +516,44 @@ function pedirDatos() {
 
         if (diag.status !== 'purge') {
           if (dosisActual > 0) pendingLinkDose = true;
-          if (typeof registrarExtraccionRealGrano === 'function') {
-            registrarExtraccionRealGrano(d.bean || (activeProf ? activeProf.bean : ''));
-          }
+          const beanHint = d.bean || (activeProf ? activeProf.bean : '');
           if (ikapeOnline) {
-            fetch('http://192.168.1.190/commitDose')
-              .then(() => cargarBovedaDesdeIkape(true))
-              .catch(() => { });
+            const snapStart = window._shotStartIkapeBean || null;
+            window._shotStartIkapeBean = null;
+            setTimeout(() => {
+              fetch('http://192.168.1.190/beans')
+                .then((r) => r.json())
+                .then((bData) => {
+                  const arr = Array.isArray(bData && bData.beans) ? bData.beans : [];
+                  const targetId = snapStart ? snapStart.id : Number(bData && bData.activeId);
+                  const curBean = arr.find((b) => Number(b.id) === Number(targetId)) || arr.find((b) => Number(b.id) === Number(bData && bData.activeId));
+                  const fwNow = curBean ? Math.max(0, Math.round(Number(curBean.cups || 0))) : 0;
+                  const alreadyCommittedByHmi = Boolean(snapStart && curBean && fwNow > snapStart.cups);
+                  if (alreadyCommittedByHmi) {
+                    if (typeof registrarExtraccionRealGrano === 'function') {
+                      registrarExtraccionRealGrano(curBean.name || beanHint, fwNow);
+                    }
+                    return cargarBovedaDesdeIkape(true);
+                  }
+                  return fetch('http://192.168.1.190/commitDose')
+                    .then((rc) => rc.json().catch(() => ({})))
+                    .then((cRes) => {
+                      if (typeof registrarExtraccionRealGrano === 'function') {
+                        const cVal = (cRes && cRes.cups !== undefined) ? Number(cRes.cups) : null;
+                        registrarExtraccionRealGrano((curBean && curBean.name) || beanHint, cVal);
+                      }
+                      return cargarBovedaDesdeIkape(true);
+                    });
+                })
+                .catch(() => {
+                  if (typeof registrarExtraccionRealGrano === 'function') registrarExtraccionRealGrano(beanHint);
+                });
+            }, 1600);
             if (d.extMode == 1 && d.hasAdvice == 1 && d.grind !== undefined) {
               fetch('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(d.grind)).catch(() => { });
             }
+          } else if (typeof registrarExtraccionRealGrano === 'function') {
+            registrarExtraccionRealGrano(beanHint);
           }
           const activeBeanObj = (typeof vaultBeansCache !== 'undefined')
             ? vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId))

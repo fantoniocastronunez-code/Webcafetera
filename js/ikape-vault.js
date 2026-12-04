@@ -245,18 +245,23 @@ function claveGranoTazas(b) {
   return `name_${String(b.name || '').trim().toLowerCase()}`;
 }
 
-function registrarExtraccionRealGrano(beanNameHint) {
+function registrarExtraccionRealGrano(beanNameHint, targetTotalOverride = null) {
   const activeBean = vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId));
   const targetBean = activeBean || (beanNameHint ? { name: beanNameHint } : null);
   if (!targetBean || !targetBean.name) return;
   const key = claveGranoTazas(targetBean);
   if (!key) return;
-  beanRealCupsMap[key] = (Number(beanRealCupsMap[key]) || 0) + 1;
+  const prevLocal = Number(beanRealCupsMap[key]) || 0;
+  const baseCups = Math.max(prevLocal, Number(activeBean && activeBean.cups !== undefined ? activeBean.cups : 0) || 0);
+  beanRealCupsMap[key] = (targetTotalOverride !== null && Number.isFinite(Number(targetTotalOverride)))
+    ? Math.max(baseCups, Math.round(Number(targetTotalOverride)))
+    : (baseCups + 1);
   localStorage.setItem('ikape_bean_real_cups', JSON.stringify(beanRealCupsMap));
   if (activeBean && activeBean.cups !== undefined) {
-    activeBean.cups = Math.max(Number(activeBean.cups || 0) + 1, beanRealCupsMap[key]);
+    activeBean.cups = Math.max(Number(activeBean.cups || 0), beanRealCupsMap[key]);
   }
   renderizarTarjetasBoveda();
+  if (typeof actualizarResumenGranoActivoDashboard === 'function') actualizarResumenGranoActivoDashboard();
 }
 
 function obtenerInfoTazasCafe(b) {
@@ -530,11 +535,67 @@ function tararBalanzaGranos() {
     });
 }
 
+const ikapeCupsSyncInFlight = {};
+async function sincronizarCupsConIkape(beansList) {
+  if (!Array.isArray(beansList) || beansList.length === 0) return { synced: 0, updatedLocal: 0 };
+  let synced = 0;
+  let updatedLocal = 0;
+  const histArr = (typeof globalHistory !== 'undefined' && Array.isArray(globalHistory)) ? globalHistory : [];
+
+  for (const b of beansList) {
+    if (!b || b.id === undefined) continue;
+    const key = claveGranoTazas(b);
+    const nameKey = b.name ? `name_${String(b.name).trim().toLowerCase()}` : '';
+    const beanNorm = String(b.name || '').trim().toLowerCase();
+    const fwCups = Math.max(0, Math.round(Number(b.cups || 0)));
+    const localCups = Math.max(
+      key ? (Number(beanRealCupsMap[key] || 0) || 0) : 0,
+      nameKey ? (Number(beanRealCupsMap[nameKey] || 0) || 0) : 0
+    );
+    let histMatches = 0;
+    if (fwCups === 0 && localCups === 0 && beanNorm) {
+      histMatches = histArr.filter((h) => {
+        if (!h || h.isSteam) return false;
+        const hb = String(h.bean || (h.savedMeta && h.savedMeta.bean) || '').trim().toLowerCase();
+        return hb === beanNorm;
+      }).length;
+    }
+    const targetCups = Math.max(fwCups, localCups, histMatches);
+    if (key && targetCups > (Number(beanRealCupsMap[key] || 0) || 0)) {
+      beanRealCupsMap[key] = targetCups;
+      updatedLocal++;
+    }
+    if (targetCups > fwCups && (!ikapeCupsSyncInFlight[b.id] || ikapeCupsSyncInFlight[b.id] < targetCups)) {
+      ikapeCupsSyncInFlight[b.id] = targetCups;
+      try {
+        const res = await fetch(`http://192.168.1.190/saveBean?id=${encodeURIComponent(b.id)}&cups=${encodeURIComponent(targetCups)}`);
+        if (res.ok) {
+          b.cups = targetCups;
+          synced++;
+        } else {
+          delete ikapeCupsSyncInFlight[b.id];
+        }
+      } catch {
+        delete ikapeCupsSyncInFlight[b.id];
+      }
+    }
+  }
+  if (updatedLocal > 0) {
+    localStorage.setItem('ikape_bean_real_cups', JSON.stringify(beanRealCupsMap));
+  }
+  if (synced > 0 || updatedLocal > 0) {
+    localStorage.setItem('ikape_beans_vault_cache', JSON.stringify(vaultBeansCache));
+    renderizarTarjetasBoveda();
+    actualizarResumenGranoActivoDashboard();
+  }
+  return { synced, updatedLocal };
+}
+
 // --- BÓVEDA PERSISTENTE DE CAFÉS EN ESP32 IKAPE (.190) ---
 function cargarBovedaDesdeIkape(silencioso = false) {
   return fetch('http://192.168.1.190/beans')
     .then(r => r.json())
-    .then(data => {
+    .then(async data => {
       if (Array.isArray(data.beans)) {
         vaultBeansCache = data.beans;
         vaultActiveBeanId = Number(data.activeId || 0);
@@ -543,6 +604,7 @@ function cargarBovedaDesdeIkape(silencioso = false) {
         renderizarTarjetasBoveda();
         actualizarResumenGranoActivoDashboard();
         if (typeof poblarSelectorGranosPourover === 'function') poblarSelectorGranosPourover();
+        await sincronizarCupsConIkape(vaultBeansCache);
       }
     })
     .catch(() => {

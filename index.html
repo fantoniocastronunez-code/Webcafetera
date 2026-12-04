@@ -220,9 +220,15 @@
           <div id="atelierHistoryPanel" class="panel">
             <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <span>HISTORIAL DE EXTRACCIONES (Últimas 10 · Caché Local)</span>
-              <button type="button" class="ikape-mini-btn" style="font-size:10px; padding:3px 9px; min-block-size:26px;"
-                onclick="limpiarCacheHistorial()" title="Vaciar historial guardado en este navegador">🗑️ Limpiar
-                caché</button>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <button type="button" id="btnSyncHmi7B" class="ikape-mini-btn"
+                  style="font-size:10px; padding:3px 9px; min-block-size:26px; border-color:#38bdf8; color:#7dd3fc;"
+                  onclick="sincronizarHmiYGranosManual()"
+                  title="Sincronizar extracciones y shots de café entre Tablet, HMI 7&quot; y balanza .190">📲 Sync HMI 7"</button>
+                <button type="button" class="ikape-mini-btn" style="font-size:10px; padding:3px 9px; min-block-size:26px;"
+                  onclick="limpiarCacheHistorial()" title="Vaciar historial guardado en este navegador">🗑️ Limpiar
+                  caché</button>
+              </div>
             </div>
             <div id="historyList"
               style="display: flex; flex-direction: column; gap: 8px; max-block-size: 320px; overflow-y: auto; padding-right: 2px;">
@@ -1141,6 +1147,10 @@
         <button type="button" id="btnToggleAddBean" class="btn-save"
           style="margin-top:0; width:auto; padding:10px 18px; font-size:13px;"
           onclick="alternarFormularioBoveda()">➕ AGREGAR CAFÉ</button>
+        <button type="button" class="ikape-mini-btn"
+          style="padding:9px 14px; min-block-size:38px; font-size:12px; border-color:#38bdf8; color:#7dd3fc;"
+          onclick="sincronizarHmiYGranosManual()"
+          title="Sincronizar extracciones y conteo de shots por grano con HMI 7&quot; y .190">🔄 Sync Shots HMI / .190</button>
       </div>
 
       <form id="beanVaultForm" aria-labelledby="beanFormLegend" hidden

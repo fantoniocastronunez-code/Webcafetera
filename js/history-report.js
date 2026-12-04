@@ -670,6 +670,10 @@ function fetchAndRenderHistory() {
     if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
 
     const modal = document.getElementById('chartModal');
+    if ((shifted || !window._hmiInitialSyncDone) && typeof sincronizarHistorialConHmi7B === 'function') {
+      window._hmiInitialSyncDone = true;
+      setTimeout(() => sincronizarHistorialConHmi7B(false), 900);
+    }
     if (shifted && modal && modal.open && chartModalMode === 'post_shot' && globalHistory[0] && !globalHistory[0].isSteam) {
       currentChartId = 0;
       activeReportLog = globalHistory[0];
@@ -2273,3 +2277,202 @@ function verGraficoHistorial(index) {
     });
   }
 })();
+
+// ==========================================
+// SINCRONIZACIÓN HISTORIAL & GRANOS CON HMI WAVESHARE 7"
+// ==========================================
+let hmi7bSyncInFlight = null;
+
+function normalizarBaseUrlHmi7B(raw) {
+  let s = String(raw || '').trim().replace(/\/+$/, '');
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'http://' + s;
+  return s;
+}
+
+async function resolverUrlHmi7B(allowPrompt = false) {
+  const saved = normalizarBaseUrlHmi7B(localStorage.getItem('oster_hmi7b_host'));
+  const candidates = [...new Set([saved, 'http://OSTER-HMI-7B.local', 'http://192.168.1.155'].filter(Boolean))];
+  for (const base of candidates) {
+    try {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 1600);
+      const r = await fetch(`${base}/status`, { signal: ctrl.signal });
+      clearTimeout(tid);
+      if (r.ok) {
+        const j = await r.json().catch(() => null);
+        if (j && j.ok) {
+          localStorage.setItem('oster_hmi7b_host', base);
+          return base;
+        }
+      }
+    } catch { }
+  }
+  if (allowPrompt) {
+    const entered = prompt(
+      'No se detectó la pantalla HMI 7" automáticamente.\nIngresa la IP de la Waveshare 7" (ej. 192.168.1.155):',
+      saved ? saved.replace(/^https?:\/\//i, '') : '192.168.1.155'
+    );
+    const manualUrl = normalizarBaseUrlHmi7B(entered);
+    if (manualUrl) {
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 2200);
+        const r = await fetch(`${manualUrl}/status`, { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (r.ok) {
+          localStorage.setItem('oster_hmi7b_host', manualUrl);
+          return manualUrl;
+        }
+      } catch { }
+    }
+  }
+  return '';
+}
+
+function esMismoShotApprox(a, b) {
+  if (!a || !b) return false;
+  if (calcHistorySig(a) === calcHistorySig(b)) return true;
+  if (Boolean(a.isSteam) !== Boolean(b.isSteam)) return false;
+  const durDiff = Math.abs(Number(a.duration || 0) - Number(b.duration || 0));
+  const tDiff = Math.abs(Number(a.maxT || 0) - Number(b.maxT || 0));
+  const pDiff = Math.abs(Number(a.maxP || 0) - Number(b.maxP || 0));
+  return durDiff <= 0.45 && tDiff <= 0.65 && pDiff <= 0.55;
+}
+
+function muestrearArrayShot(arr, maxLen = 160) {
+  if (!Array.isArray(arr) || arr.length === 0) return [];
+  if (arr.length <= maxLen) return arr.map((v) => Number(Number(v || 0).toFixed(1)));
+  const out = [];
+  const step = (arr.length - 1) / (maxLen - 1);
+  for (let i = 0; i < maxLen; i++) {
+    const idx = Math.min(arr.length - 1, Math.round(i * step));
+    out.push(Number(Number(arr[idx] || 0).toFixed(1)));
+  }
+  return out;
+}
+
+function serializarShotParaHmi(log, idx) {
+  const temp = muestrearArrayShot(log.temp, 160);
+  const pres = muestrearArrayShot(log.pres, 160);
+  const weight = muestrearArrayShot(log.weight, 160);
+  const count = Math.max(temp.length, pres.length, weight.length);
+  const meta = (log.savedMeta || metaPorShot[idx] || {});
+  const doseVal = Number(log.savedDose || log.dose || dosisPorShot[idx] || 0) || 0;
+  const beanName = String(log.bean || meta.bean || '').trim().slice(0, 31);
+  return {
+    isSteam: Boolean(log.isSteam),
+    duration: Number(Number(log.duration || 0).toFixed(1)),
+    dose: Number(doseVal.toFixed(1)),
+    bean: beanName,
+    maxT: Number(Number(log.maxT || (temp.length ? Math.max(...temp) : 0)).toFixed(1)),
+    maxP: Number(Number(log.maxP || (pres.length ? Math.max(...pres) : 0)).toFixed(1)),
+    count,
+    temp,
+    pres,
+    weight
+  };
+}
+
+function sincronizarHistorialConHmi7B(manual = false) {
+  if (hmi7bSyncInFlight) return hmi7bSyncInFlight;
+  hmi7bSyncInFlight = (async () => {
+    const baseUrl = await resolverUrlHmi7B(manual);
+    if (!baseUrl) {
+      if (manual) {
+        mostrarToast('HMI 7" no encontrada en red (revisa WiFi o IP)', '#ef4444', 3200);
+      }
+      return { ok: false, pushed: 0, pulled: 0 };
+    }
+
+    let pulled = 0;
+    try {
+      const rGet = await fetch(`${baseUrl}/syncHistory`);
+      if (rGet.ok) {
+        const hmiList = await rGet.json();
+        if (Array.isArray(hmiList) && hmiList.length > 0) {
+          const nuevosDesdeHmi = [];
+          hmiList.forEach((h) => {
+            if (!h || Number(h.count || 0) <= 0) return;
+            const dup = globalHistory.some((g) => esMismoShotApprox(g, h));
+            if (!dup) {
+              const entry = {
+                isSteam: Boolean(h.isSteam),
+                duration: Number(Number(h.duration || 0).toFixed(1)),
+                maxT: Number(Number(h.maxT || 0).toFixed(1)),
+                maxP: Number(Number(h.maxP || 0).toFixed(1)),
+                count: Number(h.count || 0),
+                dose: Number(Number(h.dose || 0).toFixed(1)),
+                bean: String(h.bean || ''),
+                temp: Array.isArray(h.temp) ? h.temp : [],
+                pres: Array.isArray(h.pres) ? h.pres : [],
+                weight: Array.isArray(h.weight) ? h.weight : [],
+                recordedAt: new Date().toISOString()
+              };
+              if (!entry.isSteam && entry.dose > 0) entry.savedDose = entry.dose.toFixed(1);
+              entry.sig = calcHistorySig(entry);
+              nuevosDesdeHmi.push(entry);
+            }
+          });
+          if (nuevosDesdeHmi.length > 0) {
+            globalHistory = [...nuevosDesdeHmi, ...globalHistory].slice(0, MAX_CACHED_HISTORY);
+            persistirHistorialLocal();
+            renderHistoryCards();
+            if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
+            pulled = nuevosDesdeHmi.length;
+          }
+        }
+      }
+    } catch { }
+
+    let addedOnHmi = 0;
+    let totalOnHmi = 0;
+    if (Array.isArray(globalHistory) && globalHistory.length > 0) {
+      const payload = globalHistory.slice(0, 12).map((item, idx) => serializarShotParaHmi(item, idx));
+      try {
+        const rPost = await fetch(`${baseUrl}/syncHistory`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(payload)
+        });
+        if (rPost.ok) {
+          const j = await rPost.json().catch(() => ({}));
+          addedOnHmi = Number(j.added || 0);
+          totalOnHmi = Number(j.total || payload.length);
+        }
+      } catch { }
+    }
+
+    return { ok: true, baseUrl, addedOnHmi, totalOnHmi, pulled };
+  })().finally(() => {
+    hmi7bSyncInFlight = null;
+  });
+  return hmi7bSyncInFlight;
+}
+
+async function sincronizarHmiYGranosManual() {
+  const btn = document.getElementById('btnSyncHmi7B');
+  if (btn) btn.disabled = true;
+  try {
+    const [hmiRes] = await Promise.all([
+      sincronizarHistorialConHmi7B(true),
+      (typeof cargarBovedaDesdeIkape === 'function') ? cargarBovedaDesdeIkape(true) : Promise.resolve()
+    ]);
+    if (hmiRes && hmiRes.ok) {
+      mostrarToast(
+        `Sync HMI 7" OK: ${hmiRes.totalOnHmi || globalHistory.length} shots en pantalla (+${hmiRes.addedOnHmi} enviados, +${hmiRes.pulled} traídos)`,
+        '#10b981',
+        3400
+      );
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+setTimeout(() => {
+  if (!window._hmiInitialSyncDone && Array.isArray(globalHistory) && globalHistory.length > 0) {
+    window._hmiInitialSyncDone = true;
+    sincronizarHistorialConHmi7B(false);
+  }
+}, 3200);
