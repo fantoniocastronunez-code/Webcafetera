@@ -1,4 +1,5 @@
 let ikapeFailCount = 0;
+let ikapeFastFailCount = 0;
 let ikapeAutoPaused = false;
 let ikapeMixedBlocked = false;
 let ikapePollTimer = null;
@@ -31,6 +32,7 @@ function pedirDatosBalanzaGranos() {
         return;
       }
       ikapeFailCount = 0;
+      ikapeFastFailCount = 0;
       ikapeAutoPaused = false;
       ikapeMixedBlocked = false;
       const wasOffline = !ikapeOnline;
@@ -154,45 +156,52 @@ function pedirDatosBalanzaGranos() {
       if (typeof currentMainView !== 'undefined' && currentMainView === 'pourover' && typeof actualizarBadgeBalanzaPourover === 'function') {
         actualizarBadgeBalanzaPourover();
       }
-      ikapePollTimer = setTimeout(pedirDatosBalanzaGranos, 250);
+      const nextIkapeMs = document.hidden
+        ? 1500
+        : ((b.pourover == 1 || b.doseState == 1 || b.doseState == 2 || Number(b.pesoGranos) > 0.2) ? 250 : 500);
+      ikapePollTimer = setTimeout(pedirDatosBalanzaGranos, nextIkapeMs);
     })
     .catch(() => {
       clearTimeout(timeoutId);
       ikapePollInFlight = false;
       const elapsedMs = Date.now() - startedAt;
-      ikapeOnline = false;
-      ikapeBleOnline = false;
       ikapeFailCount = ikapeFailCount + 1;
       if (location.protocol === 'https:' && elapsedMs < 120 && (typeof lnaLocalState === 'undefined' || lnaLocalState !== 'granted')) {
+        ikapeFastFailCount = ikapeFastFailCount + 1;
+      } else {
+        ikapeFastFailCount = 0;
+      }
+      if ((typeof lnaLocalState !== 'undefined' && lnaLocalState === 'denied') || ikapeFastFailCount >= 3) {
         ikapeMixedBlocked = true;
       }
-      const maxFails = ikapeMixedBlocked ? 1 : 3;
-      const dot = document.getElementById('ikapeStatusDot');
-      const hintEl = document.getElementById('ikapeAutoDoseHint');
-      if (dot) dot.style.color = '#555';
-      if (hintEl) {
-        hintEl.innerText = ikapeMixedBlocked
-          ? 'Chrome bloqueó HTTP .190 desde HTTPS · Permite acceso a red local / contenido no seguro'
-          : 'ESP32 IKAPE (.190) desconectada · Usando caché local';
-        hintEl.style.color = ikapeMixedBlocked ? '#f59e0b' : '#64748b';
-      }
-      actualizarResumenGranoActivoDashboard();
-      actualizarVistaDosis();
-      if (typeof currentMainView !== 'undefined' && currentMainView === 'pourover' && typeof actualizarBadgeBalanzaPourover === 'function') {
-        actualizarBadgeBalanzaPourover();
-      }
-      if (ikapeFailCount >= maxFails) {
-        if (!ikapeMixedBlocked && typeof currentMainView !== 'undefined' && currentMainView === 'pourover') {
-          if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
-          ikapePollTimer = setTimeout(pedirDatosBalanzaGranos, 4000);
-          return;
+      if (ikapeFailCount >= 2 || ikapeMixedBlocked) {
+        ikapeOnline = false;
+        ikapeBleOnline = false;
+        const dot = document.getElementById('ikapeStatusDot');
+        const hintEl = document.getElementById('ikapeAutoDoseHint');
+        if (dot) dot.style.color = '#555';
+        if (hintEl) {
+          hintEl.innerText = ikapeMixedBlocked
+            ? 'Chrome bloqueó HTTP .190 desde HTTPS · Permite acceso a red local / contenido no seguro'
+            : 'ESP32 IKAPE (.190) desconectada · Usando caché local';
+          hintEl.style.color = ikapeMixedBlocked ? '#f59e0b' : '#64748b';
         }
+        actualizarResumenGranoActivoDashboard();
+        actualizarVistaDosis();
+        if (typeof currentMainView !== 'undefined' && currentMainView === 'pourover' && typeof actualizarBadgeBalanzaPourover === 'function') {
+          actualizarBadgeBalanzaPourover();
+        }
+      }
+      if (ikapeMixedBlocked && typeof lnaLocalState !== 'undefined' && lnaLocalState === 'denied') {
         ikapeAutoPaused = true;
         if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
         return;
       }
       if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
-      ikapePollTimer = setTimeout(pedirDatosBalanzaGranos, 2500);
+      const retryIkapeMs = ikapeMixedBlocked
+        ? 10000
+        : (ikapeFailCount < 3 ? 2000 : (ikapeFailCount < 6 ? 3500 : 5000));
+      ikapePollTimer = setTimeout(pedirDatosBalanzaGranos, retryIkapeMs);
     });
 }
 actualizarResumenGranoActivoDashboard();

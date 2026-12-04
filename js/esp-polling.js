@@ -1,14 +1,16 @@
 let espPollFailCount = 0;
+let espFastFailCount = 0;
 let espAutoPaused = false;
 let espMixedBlocked = false;
 let espPollTimer = null;
 let espPollInFlight = false;
+let espHistorySyncScheduled = false;
 
 function actualizarPillRedHeader() {
   const pill = document.getElementById('headerNetPill');
   if (!pill) return;
-  const osterOk = (espPollFailCount === 0 && !espAutoPaused && lastStatusData !== null);
-  const ikapeOk = (typeof ikapeOnline !== 'undefined' && ikapeOnline);
+  const osterOk = (espPollFailCount < 3 && !espAutoPaused && !espMixedBlocked && lastStatusData !== null);
+  const ikapeOk = (typeof ikapeOnline !== 'undefined' && ikapeOnline && (typeof ikapeFailCount === 'undefined' || ikapeFailCount < 3));
   const lnaBlocked = (typeof lnaLocalState !== 'undefined' && (lnaLocalState === 'denied' || (lnaLocalState === 'prompt' && !lnaUserGestured)));
   if ((osterOk || ikapeOk) && !lnaBlocked) {
     pill.hidden = true;
@@ -25,9 +27,9 @@ function actualizarPillRedHeader() {
     pill.title = 'Chrome bloqueó HTTP local (192.168.1.x) desde HTTPS. Permite "Acceso a red local / Contenido no seguro" en el candado de la URL y pulsa para reintentar.';
     pill.style.borderColor = 'rgba(245,158,11,0.55)';
     pill.style.color = '#fde68a';
-  } else if (espAutoPaused && (typeof ikapeAutoPaused === 'undefined' || ikapeAutoPaused)) {
+  } else if ((espAutoPaused || espPollFailCount >= 3) && (typeof ikapeAutoPaused === 'undefined' || ikapeAutoPaused || (typeof ikapeFailCount !== 'undefined' && ikapeFailCount >= 3))) {
     pill.textContent = '🔌 Sin red ESP32 · Reintentar';
-    pill.title = 'Sondeo pausado tras varios timeouts para no saturar consola. Pulsa para reconectar (.68 / .190).';
+    pill.title = 'Buscando reconexión automática con ESP32 (.68 / .190). Pulsa para reintentar ahora.';
     pill.style.borderColor = 'rgba(148,163,184,0.35)';
     pill.style.color = '#cbd5e1';
   } else {
@@ -40,10 +42,12 @@ function reconectarHardwareEsp(silent = false) {
   if (typeof lnaUserGestured !== 'undefined') lnaUserGestured = true;
   if (espPollTimer) { clearTimeout(espPollTimer); espPollTimer = null; }
   espPollFailCount = 0;
+  espFastFailCount = 0;
   espAutoPaused = false;
   espMixedBlocked = false;
   if (typeof ikapePollTimer !== 'undefined' && ikapePollTimer) { clearTimeout(ikapePollTimer); ikapePollTimer = null; }
   if (typeof ikapeFailCount !== 'undefined') ikapeFailCount = 0;
+  if (typeof ikapeFastFailCount !== 'undefined') ikapeFastFailCount = 0;
   if (typeof ikapeAutoPaused !== 'undefined') ikapeAutoPaused = false;
   if (typeof ikapeMixedBlocked !== 'undefined') ikapeMixedBlocked = false;
   actualizarPillRedHeader();
@@ -66,17 +70,23 @@ function pedirDatos() {
   espPollInFlight = true;
   const startedAt = Date.now();
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 1500);
+  const timeoutId = setTimeout(() => controller.abort(), 3500);
   fetch('http://192.168.1.68/status', { signal: controller.signal }).then(r => {
     clearTimeout(timeoutId);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   }).then(d => {
     espPollInFlight = false;
     espPollFailCount = 0;
+    espFastFailCount = 0;
     espAutoPaused = false;
     espMixedBlocked = false;
-    actualizarPillRedHeader();
     lastStatusData = d;
+    actualizarPillRedHeader();
+    if (!espHistorySyncScheduled && typeof initialHistoryLoaded !== 'undefined' && !initialHistoryLoaded && typeof fetchAndRenderHistory === 'function') {
+      espHistorySyncScheduled = true;
+      setTimeout(() => { fetchAndRenderHistory().finally(() => { espHistorySyncScheduled = false; }); }, 150);
+    }
     if (typeof hmiOnLiveStatus === 'function') hmiOnLiveStatus(d, 'http');
     const pidSnapshot = {
       objetivo: d.objetivo, offset: d.offset, extMode: d.extMode,
@@ -728,27 +738,32 @@ function pedirDatos() {
       }
     }
 
-    espPollTimer = setTimeout(pedirDatos, 100); // Consulta ultra-rápida (100ms)
+    const nextPollMs = document.hidden
+      ? 1500
+      : ((d.bomba == 1 || d.calAct == 1 || d.vapor == 1) ? 150 : 400);
+    espPollTimer = setTimeout(pedirDatos, nextPollMs);
   }).catch(() => {
     clearTimeout(timeoutId);
     espPollInFlight = false;
     const elapsedMs = Date.now() - startedAt;
     espPollFailCount = espPollFailCount + 1;
     if (location.protocol === 'https:' && elapsedMs < 120 && (typeof lnaLocalState === 'undefined' || lnaLocalState !== 'granted')) {
+      espFastFailCount = espFastFailCount + 1;
+    } else {
+      espFastFailCount = 0;
+    }
+    if ((typeof lnaLocalState !== 'undefined' && lnaLocalState === 'denied') || espFastFailCount >= 3) {
       espMixedBlocked = true;
     }
-    const maxFails = espMixedBlocked ? 1 : 3;
-    if (espPollFailCount >= maxFails) {
-      if (!espMixedBlocked && typeof currentMainView !== 'undefined' && currentMainView === 'pourover') {
-        actualizarPillRedHeader();
-        espPollTimer = setTimeout(pedirDatos, 5000);
-        return;
-      }
+    if (espMixedBlocked && typeof lnaLocalState !== 'undefined' && lnaLocalState === 'denied') {
       espAutoPaused = true;
       actualizarPillRedHeader();
       return;
     }
     actualizarPillRedHeader();
-    espPollTimer = setTimeout(pedirDatos, 2000);
+    const retryMs = espMixedBlocked
+      ? 10000
+      : (espPollFailCount < 3 ? 1500 : (espPollFailCount < 6 ? 3000 : 5000));
+    espPollTimer = setTimeout(pedirDatos, retryMs);
   });
 }

@@ -586,8 +586,10 @@ function scheduleHistorySyncAfterShot(expectSavedGraph) {
   historyRetryTimer = setTimeout(attempt, 600);
 }
 
+let historyFetchInFlight = null;
 function fetchAndRenderHistory() {
-  return fetch('http://192.168.1.68/getHistory').then(r => r.json()).then(logs => {
+  if (historyFetchInFlight) return historyFetchInFlight;
+  historyFetchInFlight = fetch('http://192.168.1.68/getHistory').then(r => r.json()).then(logs => {
     let shifted = false;
     if (!Array.isArray(logs) || logs.length === 0) {
       // Si la cafetera se apagó/reinició (/getHistory devuelve []), NO borrar el caché local
@@ -691,7 +693,10 @@ function fetchAndRenderHistory() {
     renderHistoryCards();
     if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
     return false;
+  }).finally(() => {
+    historyFetchInFlight = null;
   });
+  return historyFetchInFlight;
 }
 
 let currentChartId = null; // Índice en globalHistory cuando proviene del historial
