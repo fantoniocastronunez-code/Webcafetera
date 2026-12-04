@@ -2427,20 +2427,53 @@ function sincronizarHistorialConHmi7B(manual = false) {
 
     let addedOnHmi = 0;
     let totalOnHmi = 0;
+    let postError = '';
     if (Array.isArray(globalHistory) && globalHistory.length > 0) {
       const payload = globalHistory.slice(0, 12).map((item, idx) => serializarShotParaHmi(item, idx));
-      try {
-        const rPost = await fetch(`${baseUrl}/syncHistory`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify(payload)
-        });
-        if (rPost.ok) {
+      const chunkSize = 3;
+      const chunks = [];
+      for (let end = payload.length; end > 0; end -= chunkSize) {
+        const start = Math.max(0, end - chunkSize);
+        chunks.push(payload.slice(start, end));
+      }
+      for (const batch of chunks) {
+        try {
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 5000);
+          const rPost = await fetch(`${baseUrl}/syncHistory`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify(batch),
+            signal: ctrl.signal
+          });
+          clearTimeout(tid);
+          if (!rPost.ok) {
+            postError = `HTTP ${rPost.status}`;
+            break;
+          }
           const j = await rPost.json().catch(() => ({}));
-          addedOnHmi = Number(j.added || 0);
-          totalOnHmi = Number(j.total || payload.length);
+          addedOnHmi += Number(j.added || 0);
+          totalOnHmi = Number(j.total || totalOnHmi);
+        } catch (err) {
+          postError = (err && err.name === 'AbortError') ? 'Timeout' : 'Error de red';
+          break;
+        }
+      }
+    } else {
+      try {
+        const rSt = await fetch(`${baseUrl}/status`);
+        if (rSt.ok) {
+          const jSt = await rSt.json().catch(() => ({}));
+          totalOnHmi = Number(jSt.historyCount || 0);
         }
       } catch { }
+    }
+
+    if (postError) {
+      if (manual) {
+        mostrarToast(`Error enviando historial a HMI 7": ${postError}`, '#ef4444', 3400);
+      }
+      return { ok: false, baseUrl, addedOnHmi, totalOnHmi, pulled, error: postError };
     }
 
     return { ok: true, baseUrl, addedOnHmi, totalOnHmi, pulled };
@@ -2460,7 +2493,7 @@ async function sincronizarHmiYGranosManual() {
     ]);
     if (hmiRes && hmiRes.ok) {
       mostrarToast(
-        `Sync HMI 7" OK: ${hmiRes.totalOnHmi || globalHistory.length} shots en pantalla (+${hmiRes.addedOnHmi} enviados, +${hmiRes.pulled} traídos)`,
+        `Sync HMI 7" OK: ${hmiRes.totalOnHmi} shots en pantalla (+${hmiRes.addedOnHmi} enviados, +${hmiRes.pulled} traídos)`,
         '#10b981',
         3400
       );
