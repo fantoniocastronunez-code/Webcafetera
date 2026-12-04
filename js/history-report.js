@@ -531,8 +531,13 @@ function renderHistoryCards() {
     const tasteMeta = (!log.isSteam && meta && meta.tasteFeedback && !meta.tasteFeedback.reverted) ? meta.tasteFeedback : null;
     const tasteChipMap = {
       sour: '<span class="history-taste-chip is-sour">🍋 Ácido</span>',
+      sour_high: '<span class="history-taste-chip is-sour">🍋 Muy Ácido</span>',
+      sour_low: '<span class="history-taste-chip is-sour">🍊 Algo Ácido</span>',
+      chan_mixed: '<span class="history-taste-chip is-chan">⚡ Canalización</span>',
       balanced: '<span class="history-taste-chip is-balanced">⚖️ Balanceado</span>',
-      bitter: '<span class="history-taste-chip is-bitter">🪵 Amargo</span>'
+      bitter: '<span class="history-taste-chip is-bitter">🪵 Amargo</span>',
+      bitter_low: '<span class="history-taste-chip is-bitter">🍫 Algo Amargo</span>',
+      bitter_high: '<span class="history-taste-chip is-bitter">🪵 Muy Amargo</span>'
     };
     const tasteChipHtml = (tasteMeta && tasteChipMap[tasteMeta.taste]) ? tasteChipMap[tasteMeta.taste] : '';
 
@@ -905,7 +910,16 @@ function descargarCSV() {
   const waterChem = typeof calcularGotasAguaHervidor === 'function' ? calcularGotasAguaHervidor() : null;
 
   const tasteFb = (meta && meta.tasteFeedback && !meta.tasteFeedback.reverted) ? meta.tasteFeedback : null;
-  const tasteLabelMap = { sour: 'Acido', balanced: 'Balanceado', bitter: 'Amargo' };
+  const tasteLabelMap = {
+    sour: 'Acido',
+    sour_high: 'Muy Acido',
+    sour_low: 'Algo Acido',
+    chan_mixed: 'Acido + Amargo (Canalizacion)',
+    balanced: 'Balanceado',
+    bitter: 'Amargo',
+    bitter_low: 'Algo Amargo',
+    bitter_high: 'Muy Amargo'
+  };
   const tasteCsvVal = tasteFb ? (tasteLabelMap[tasteFb.taste] || tasteFb.taste) : '';
   const tasteAdjCsvVal = (tasteFb && Array.isArray(tasteFb.changes) && tasteFb.changes.length > 0)
     ? tasteFb.changes.map((c) => `${c.label}: ${c.from}->${c.to}`).join(' | ')
@@ -2009,9 +2023,13 @@ function obtenerLiveHint(d, shot) {
   let phase = (d.extMode == 1) ? 'BREW BY WEIGHT' : 'FLOW PROFILING';
   if (d.freno == 1 || pStage === 5) phase = 'FRENO ACTIVO';
   else if (d.pOverride == 1 || pStage === 4) phase = (d.pProf == 1) ? 'MANUAL EN VIVO' : 'PRESIÓN FIJA';
-  else if (pStage === 1) phase = 'ETAPA 1 · PRE-INFUSIÓN';
+  else if (d.extMode == 1 && d.bFlowCap == 1) phase = '🛡️ TOPE CAUDAL ANTI-CANAL';
+  else if (pStage === 1) phase = (d.extMode == 1 && d.b1Drop == 1) ? 'PRE-INFUSIÓN (1ª GOTA)' : 'ETAPA 1 · PRE-INFUSIÓN';
+  else if (pStage === 6) phase = 'PAUSA BLOOM (0%)';
   else if (pStage === 2) phase = 'ETAPA 2 · PRINCIPAL';
-  else if (pStage === 3) phase = `ETAPA 3 · ÚLTIMOS ${tailG.toFixed(0)}g`;
+  else if (pStage === 3) phase = (d.extMode == 1)
+    ? `DECLINACIÓN -${Number(d.bTailG || 8).toFixed(0)}g → ${Number(d.bTailP || 6).toFixed(1)}b`
+    : `ETAPA 3 · ÚLTIMOS ${tailG.toFixed(0)}g`;
 
   const pres = Number(d.presion || 0);
   const peso = Number(d.peso || 0);

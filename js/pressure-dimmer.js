@@ -14,6 +14,11 @@ let pressureCfg = {
   bPreM: 0,
   bPreP: 3.0,
   bMaxP: 9.0,
+  b1Drop: 1,
+  bTailP: 6.0,
+  bTailG: 8.0,
+  bFlowL: 2.4,
+  bFlowCap: 0,
   pTarget: 9.0,
   pStage: 0,
   pOverride: false,
@@ -61,6 +66,10 @@ function actualizarResumenPresionBbw() {
   const isFull = document.getElementById('wBbwPreModeFull')?.checked ?? (pressureCfg.bPreM === 1);
   const preP = parseFloat(String(document.getElementById('wBbwPreP')?.value || pressureCfg.bPreP || 3.0).replace(',', '.')) || 3.0;
   const maxP = parseFloat(String(document.getElementById('wBbwMaxP')?.value || pressureCfg.bMaxP || 9.0).replace(',', '.')) || 9.0;
+  const firstDrop = document.getElementById('wBbwFirstDrop')?.checked ?? (pressureCfg.b1Drop !== 0);
+  const tailP = parseFloat(String(document.getElementById('wBbwTailP')?.value || pressureCfg.bTailP || 6.0).replace(',', '.')) || 6.0;
+  const tailG = Math.max(0, parseFloat(String(document.getElementById('wBbwTailG')?.value ?? pressureCfg.bTailG ?? 8).replace(',', '.')) || 0);
+  const flowL = Math.max(0, parseFloat(String(document.getElementById('wBbwFlowL')?.value ?? pressureCfg.bFlowL ?? 2.4).replace(',', '.')) || 0);
 
   const preRow = document.getElementById('wBbwPrePRow');
   const preInp = document.getElementById('wBbwPreP');
@@ -69,11 +78,13 @@ function actualizarResumenPresionBbw() {
 
   const el = document.getElementById('bbwPresSummary');
   if (!el) return;
-  const preLabel = preSec > 0 ? `Pre ${preSec}s (${isFull ? '100%' : preP.toFixed(1) + 'b'})` : 'Sin Pre-inf.';
+  const preLabel = preSec > 0 ? `Pre ${preSec}s${firstDrop ? '/1ªgota' : ''} (${isFull ? '100%' : preP.toFixed(1) + 'b'})` : 'Sin Pre-inf.';
   const pauLabel = pauSec > 0 ? ` → Pausa ${pauSec}s (0%)` : '';
+  const tailLabel = tailG > 0.1 ? ` → Declina a ${Math.min(tailP, maxP).toFixed(1)}b (-${tailG.toFixed(0)}g)` : '';
+  const flowLabel = flowL > 0.2 ? ` · Tope ${flowL.toFixed(1)}g/s` : '';
   const tasteOn = document.getElementById('wTasteAssist')?.checked ?? (typeof isAsistenteSaborBbwActivo === 'function' ? isAsistenteSaborBbwActivo() : true);
-  const tasteLabel = tasteOn ? ' · 🎯 Asistente de Sabor ON' : '';
-  el.innerText = `Secuencia BBW: ${preLabel}${pauLabel} → Extracción hasta ${maxP.toFixed(1)} bar${tasteLabel}`;
+  const tasteLabel = tasteOn ? ' · 🎯 Sabor ON' : '';
+  el.innerText = `Secuencia BBW: ${preLabel}${pauLabel} → Máx ${maxP.toFixed(1)}b${tailLabel}${flowLabel}${tasteLabel}`;
 }
 
 function enviarPresionRapida(val, immediate = false) {

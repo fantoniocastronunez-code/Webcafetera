@@ -118,6 +118,11 @@ function pedirDatos() {
       if (d.bPreM !== undefined) pressureCfg.bPreM = Number(d.bPreM);
       if (d.bPreP !== undefined) pressureCfg.bPreP = Number(d.bPreP);
       if (d.bMaxP !== undefined && sliderUnlocked) pressureCfg.bMaxP = Number(d.bMaxP);
+      if (d.b1Drop !== undefined) pressureCfg.b1Drop = Number(d.b1Drop);
+      if (d.bTailP !== undefined) pressureCfg.bTailP = Number(d.bTailP);
+      if (d.bTailG !== undefined) pressureCfg.bTailG = Number(d.bTailG);
+      if (d.bFlowL !== undefined) pressureCfg.bFlowL = Number(d.bFlowL);
+      if (d.bFlowCap !== undefined) pressureCfg.bFlowCap = Number(d.bFlowCap);
       if (d.pZeroV !== undefined) pressureCfg.pZeroV = Number(d.pZeroV);
       if (d.vSens !== undefined) pressureCfg.vSens = Number(d.vSens);
       if (d.calAct !== undefined) pressureCfg.calAct = (d.calAct == 1);
@@ -146,9 +151,9 @@ function pedirDatos() {
     }
     const isBbwMode = (effExtMode == 1);
     const stageLabels = {
-      1: 'E1 PRE-INF',
-      2: isBbwMode ? 'EXTRACCIÓN BBW' : 'E2 PRINCIPAL',
-      3: `E3 -${Number(pressureCfg.pTailG).toFixed(0)}g`,
+      1: isBbwMode ? (pressureCfg.b1Drop ? 'BBW PRE (1ª GOTA)' : 'BBW PRE-INF') : 'E1 PRE-INF',
+      2: isBbwMode ? (pressureCfg.bFlowCap ? '🛡️ TOPE CAUDAL' : 'EXTRACCIÓN BBW') : 'E2 PRINCIPAL',
+      3: isBbwMode ? `DECLINACIÓN -${Number(pressureCfg.bTailG || 8).toFixed(0)}g` : `E3 -${Number(pressureCfg.pTailG).toFixed(0)}g`,
       4: (!isBbwMode && pressureCfg.pProf) ? 'MANUAL VIVO' : 'FIJA',
       5: 'FRENO',
       6: 'PAUSA BLOOM'
@@ -205,10 +210,12 @@ function pedirDatos() {
       if (isBbwMode) {
         const preSec = Number(d.pre ?? 3);
         const pauSec = Number(d.pausa ?? 3);
-        const preStr = preSec > 0 ? `Pre ${preSec}s (${pressureCfg.bPreM ? '100%' : Number(pressureCfg.bPreP).toFixed(1) + 'b'})` : 'Sin Pre-inf';
-        const pauStr = pauSec > 0 ? ` → Pausa ${pauSec}s (0%)` : '';
-        const tasteTag = (typeof isAsistenteSaborBbwActivo === 'function' && isAsistenteSaborBbwActivo()) ? ' · 🎯 Sabor Auto' : '';
-        qSum.innerText = `${preStr}${pauStr} → Límite ${Number(pressureCfg.bMaxP).toFixed(1)}b${tasteTag}`;
+        const preStr = preSec > 0 ? `Pre ${preSec}s${pressureCfg.b1Drop ? '/1ªg' : ''} (${pressureCfg.bPreM ? '100%' : Number(pressureCfg.bPreP).toFixed(1) + 'b'})` : 'Sin Pre-inf';
+        const pauStr = pauSec > 0 ? ` → Pausa ${pauSec}s` : '';
+        const decStr = Number(pressureCfg.bTailG || 0) > 0.1 ? ` → ${Number(pressureCfg.bTailP).toFixed(1)}b (-${Number(pressureCfg.bTailG).toFixed(0)}g)` : '';
+        const flwStr = Number(pressureCfg.bFlowL || 0) > 0.2 ? ` · ≤${Number(pressureCfg.bFlowL).toFixed(1)}g/s` : '';
+        const tasteTag = (typeof isAsistenteSaborBbwActivo === 'function' && isAsistenteSaborBbwActivo()) ? ' · 🎯 Sabor' : '';
+        qSum.innerText = `${preStr}${pauStr} → ${Number(pressureCfg.bMaxP).toFixed(1)}b${decStr}${flwStr}${tasteTag}`;
       } else if (pressureCfg.tStg1 <= 0.05 && pressureCfg.pTailG <= 0.1) {
         qSum.innerText = `Perfil Plano: ${pressureCfg.pStg2.toFixed(1)} bar (Tope OPV ${pressureCfg.pLim.toFixed(1)}b)`;
       } else {
@@ -522,6 +529,10 @@ function pedirDatos() {
             bPreM: Number(d.bPreM ?? 0),
             bPreP: Number(d.bPreP ?? 3.0),
             bMaxP: Number(d.bMaxP ?? 9.0),
+            b1Drop: Number(d.b1Drop ?? 1),
+            bTailP: Number(d.bTailP ?? 6.0),
+            bTailG: Number(d.bTailG ?? 8.0),
+            bFlowL: Number(d.bFlowL ?? 2.4),
             espHasAdvice: Number(d.hasAdvice || 0) === 1,
             espGrindDelta: Number(d.grindDelta || 0),
             espPrevGrind: d.prevGrind !== undefined ? Number(d.prevGrind) : Number(d.grind || 2.5),
@@ -626,6 +637,13 @@ function pedirDatos() {
     safeUpdate('wExp', d.expTime); safeUpdate('wWeight', d.tWeight);
     if (d.bPreP !== undefined) safeUpdate('wBbwPreP', Number(d.bPreP).toFixed(1));
     if (d.bMaxP !== undefined) safeUpdate('wBbwMaxP', Number(d.bMaxP).toFixed(1));
+    if (d.bTailP !== undefined) safeUpdate('wBbwTailP', Number(d.bTailP).toFixed(1));
+    if (d.bTailG !== undefined) safeUpdate('wBbwTailG', Math.round(Number(d.bTailG)));
+    if (d.bFlowL !== undefined) safeUpdate('wBbwFlowL', Number(d.bFlowL).toFixed(1));
+    if (!modalAbierto && Date.now() >= lockInputsUntil && d.b1Drop !== undefined) {
+      const fdEl = document.getElementById('wBbwFirstDrop');
+      if (fdEl && document.activeElement !== fdEl) fdEl.checked = (d.b1Drop == 1);
+    }
     if (d.tRatio !== undefined) safeUpdate('wRatio', Number(d.tRatio).toFixed(1));
     if (!modalAbierto && Date.now() >= lockInputsUntil && d.useRatio !== undefined) {
       const urEl = document.getElementById('wUseRatio');

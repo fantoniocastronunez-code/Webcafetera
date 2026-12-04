@@ -746,6 +746,25 @@
             <input type="number" id="wBbwMaxP" step="0.5" min="4.0" max="12.0" value="9.0"
               oninput="actualizarResumenPresionBbw()">
           </div>
+          <div class="setting-group" style="gap: 8px; margin-top:4px;">
+            <label for="wBbwFirstDrop" style="color:#7dd3fc;">Fin pre-infusión por 1ª gota (≥0.3g)</label>
+            <input type="checkbox" id="wBbwFirstDrop" switch checked onchange="actualizarResumenPresionBbw()">
+          </div>
+          <div class="setting-group">
+            <label for="wBbwTailP">Declinación final BBW (bar)</label>
+            <input type="number" id="wBbwTailP" step="0.5" min="2.0" max="12.0" value="6.0"
+              oninput="actualizarResumenPresionBbw()">
+          </div>
+          <div class="setting-group">
+            <label for="wBbwTailG">Declinar últimos gramos (0=off)</label>
+            <input type="number" id="wBbwTailG" step="1" min="0" max="30" value="8"
+              oninput="actualizarResumenPresionBbw()">
+          </div>
+          <div class="setting-group">
+            <label for="wBbwFlowL">Tope caudal anti-canal (g/s, 0=off)</label>
+            <input type="number" id="wBbwFlowL" step="0.1" min="0" max="5.0" value="2.4"
+              oninput="actualizarResumenPresionBbw()">
+          </div>
         </fieldset>
 
         <hr style="border: 0; border-top: 1px solid #333; margin: 10px 0;">
@@ -996,25 +1015,46 @@
           <span id="chartTasteHint" class="taste-sub">Elige tu percepción en taza para ajustar automáticamente la próxima extracción.</span>
         </div>
         <div class="taste-btn-grid">
-          <button type="button" id="btnTasteSour" class="taste-btn is-sour" onclick="registrarSaborShot('sour')">
+          <button type="button" id="btnTasteSourHigh" class="taste-btn is-sour" onclick="registrarSaborShot('sour_high')">
             <span class="taste-btn-ico" aria-hidden="true">🍋</span>
             <span class="taste-btn-copy">
-              <b>Ácido / Agrio</b>
-              <small>Sub-extraído · Falta dulzor</small>
+              <b>Muy Ácido</b>
+              <small>Agrio / Salado · Sub-extraído</small>
+            </span>
+          </button>
+          <button type="button" id="btnTasteSourLow" class="taste-btn is-sour" onclick="registrarSaborShot('sour_low')">
+            <span class="taste-btn-ico" aria-hidden="true">🍊</span>
+            <span class="taste-btn-copy">
+              <b>Algo Ácido</b>
+              <small>Falta un poco de dulzor</small>
+            </span>
+          </button>
+          <button type="button" id="btnTasteChanMixed" class="taste-btn is-chan" onclick="registrarSaborShot('chan_mixed')">
+            <span class="taste-btn-ico" aria-hidden="true">⚡</span>
+            <span class="taste-btn-copy">
+              <b>Ácido + Amargo</b>
+              <small>Canalización · Seco y agrio</small>
             </span>
           </button>
           <button type="button" id="btnTasteBalanced" class="taste-btn is-balanced" onclick="registrarSaborShot('balanced')">
             <span class="taste-btn-ico" aria-hidden="true">⚖️</span>
             <span class="taste-btn-copy">
               <b>Balanceado</b>
-              <small>Dulce y redondo · Fijar receta</small>
+              <small>Dulce y redondo · Fijar</small>
             </span>
           </button>
-          <button type="button" id="btnTasteBitter" class="taste-btn is-bitter" onclick="registrarSaborShot('bitter')">
+          <button type="button" id="btnTasteBitterLow" class="taste-btn is-bitter" onclick="registrarSaborShot('bitter_low')">
+            <span class="taste-btn-ico" aria-hidden="true">🍫</span>
+            <span class="taste-btn-copy">
+              <b>Algo Amargo</b>
+              <small>Cola levemente seca</small>
+            </span>
+          </button>
+          <button type="button" id="btnTasteBitterHigh" class="taste-btn is-bitter" onclick="registrarSaborShot('bitter_high')">
             <span class="taste-btn-ico" aria-hidden="true">🪵</span>
             <span class="taste-btn-copy">
-              <b>Amargo / Astringente</b>
-              <small>Sobre-extraído · Seco al final</small>
+              <b>Muy Amargo</b>
+              <small>Astringente / Sobre-extraído</small>
             </span>
           </button>
         </div>
@@ -1023,9 +1063,11 @@
             <strong id="chartTasteResultHeadline"></strong>
             <button type="button" id="btnUndoTasteAdjust" class="taste-undo-btn" hidden onclick="deshacerAjusteSaborShot()">↩ Deshacer ajuste</button>
           </div>
+          <div id="chartTasteTelemetryPills" class="taste-diff-list" hidden></div>
           <div id="chartTasteResultReason" class="taste-result-reason"></div>
           <div id="chartTasteDiffList" class="taste-diff-list"></div>
           <div id="chartTasteGrindNote" class="taste-grind-note" hidden></div>
+          <div id="chartTasteWaterNote" class="taste-water-note" hidden></div>
           <div id="chartTasteSyncStatus" class="taste-sync-status"></div>
         </div>
       </section>

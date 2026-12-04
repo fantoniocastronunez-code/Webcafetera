@@ -431,6 +431,13 @@ function sincronizarPerfilBbwDesdeEsp(d, num = perfilActivo, persistir = true) {
   }
   if (d.bPreP !== undefined) setIfChanged('bPreP', Number(d.bPreP).toFixed(1));
   if (d.bMaxP !== undefined) setIfChanged('bMaxP', Number(d.bMaxP).toFixed(1));
+  if (d.b1Drop !== undefined) {
+    const nextD = Number(d.b1Drop) ? 1 : 0;
+    if (Number(p.b1Drop) !== nextD) { p.b1Drop = nextD; changed = true; }
+  }
+  if (d.bTailP !== undefined) setIfChanged('bTailP', Number(d.bTailP).toFixed(1));
+  if (d.bTailG !== undefined) setIfChanged('bTailG', Number(d.bTailG).toFixed(1));
+  if (d.bFlowL !== undefined) setIfChanged('bFlowL', Number(d.bFlowL).toFixed(1));
   if (changed && persistir) {
     p._saved = true;
     localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
@@ -471,6 +478,18 @@ function cargarPerfil(num, aplicarEnEsp32 = true) {
   const maxPEl = document.getElementById('wBbwMaxP');
   if (prePEl) prePEl.value = bPreP.toFixed(1);
   if (maxPEl) maxPEl.value = bMaxP.toFixed(1);
+  const b1Drop = Number(p.b1Drop !== undefined ? p.b1Drop : pressureCfg.b1Drop ?? 1) !== 0;
+  const bTailP = Number(p.bTailP !== undefined ? p.bTailP : pressureCfg.bTailP ?? 6.0);
+  const bTailG = Number(p.bTailG !== undefined ? p.bTailG : pressureCfg.bTailG ?? 8.0);
+  const bFlowL = Number(p.bFlowL !== undefined ? p.bFlowL : pressureCfg.bFlowL ?? 2.4);
+  const b1DropEl = document.getElementById('wBbwFirstDrop');
+  const bTailPEl = document.getElementById('wBbwTailP');
+  const bTailGEl = document.getElementById('wBbwTailG');
+  const bFlowLEl = document.getElementById('wBbwFlowL');
+  if (b1DropEl) b1DropEl.checked = b1Drop;
+  if (bTailPEl) bTailPEl.value = bTailP.toFixed(1);
+  if (bTailGEl) bTailGEl.value = Math.round(bTailG);
+  if (bFlowLEl) bFlowLEl.value = bFlowL.toFixed(1);
   const tasteChk = document.getElementById('wTasteAssist');
   if (tasteChk) tasteChk.checked = (p.tasteAssist !== undefined ? Boolean(p.tasteAssist) : bbwTasteAssistEnabled);
   actualizarResumenPresionBbw();
@@ -512,6 +531,10 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
   const grindNum = Math.max(0.0, Math.min(9.0, Math.round((parseFloat(valNum('wGrind')) || 0) * 10) / 10));
   const bPreP = Math.max(1.0, Math.min(9.5, parseFloat(valNum('wBbwPreP')) || 3.0));
   const bMaxP = Math.max(4.0, Math.min(12.0, parseFloat(valNum('wBbwMaxP')) || 9.0));
+  const b1Drop = document.getElementById('wBbwFirstDrop')?.checked ? 1 : 0;
+  const bTailP = Math.max(2.0, Math.min(bMaxP, parseFloat(valNum('wBbwTailP')) || 6.0));
+  const bTailG = Math.max(0, Math.min(30, Math.round((parseFloat(valNum('wBbwTailG')) || 0) * 2) / 2));
+  const bFlowL = Math.max(0, Math.min(5.0, Math.round((parseFloat(valNum('wBbwFlowL')) || 0) * 10) / 10));
   const tasteAssistChk = document.getElementById('wTasteAssist');
   const tasteAssistOn = tasteAssistChk ? Boolean(tasteAssistChk.checked) : bbwTasteAssistEnabled;
   setAsistenteSaborBbw(tasteAssistOn);
@@ -525,10 +548,17 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
   document.getElementById('wGrind').value = grindNum.toFixed(1);
   document.getElementById('wBbwPreP').value = bPreP.toFixed(1);
   document.getElementById('wBbwMaxP').value = bMaxP.toFixed(1);
+  if (document.getElementById('wBbwTailP')) document.getElementById('wBbwTailP').value = bTailP.toFixed(1);
+  if (document.getElementById('wBbwTailG')) document.getElementById('wBbwTailG').value = Math.round(bTailG);
+  if (document.getElementById('wBbwFlowL')) document.getElementById('wBbwFlowL').value = bFlowL.toFixed(1);
 
   pressureCfg.bPreM = bPreM;
   pressureCfg.bPreP = bPreP;
   pressureCfg.bMaxP = bMaxP;
+  pressureCfg.b1Drop = b1Drop;
+  pressureCfg.bTailP = bTailP;
+  pressureCfg.bTailG = bTailG;
+  pressureCfg.bFlowL = bFlowL;
 
   // Guardar el perfil modificado en el navegador (sin mezclar parámetros de Flow Profiling)
   perfilesBbw[perfilActivo] = {
@@ -543,6 +573,10 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
     bPreM,
     bPreP: bPreP.toFixed(1),
     bMaxP: bMaxP.toFixed(1),
+    b1Drop,
+    bTailP: bTailP.toFixed(1),
+    bTailG: bTailG.toFixed(1),
+    bFlowL: bFlowL.toFixed(1),
     tasteAssist: tasteAssistOn,
     _saved: true
   };
@@ -561,7 +595,11 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
       grind: grindNum,
       bPreM,
       bPreP,
-      bMaxP
+      bMaxP,
+      b1Drop,
+      bTailP,
+      bTailG,
+      bFlowL
     });
   }
   if (typeof hmiState !== 'undefined' && !hmiDemoActive) {
@@ -580,7 +618,7 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
     });
   }
 
-  const q = `pre=${preSec}&pausa=${pausaSec}&expTime=${expSec}&tWeight=${tWeightNum.toFixed(1)}&tRatio=${tRatioNum.toFixed(1)}&grind=${grindNum.toFixed(1)}&useRatio=${useRatioChecked ? '1' : '0'}&bPreM=${bPreM}&bPreP=${bPreP.toFixed(1)}&bMaxP=${bMaxP.toFixed(1)}&bean=${encodeURIComponent(beanVal)}`;
+  const q = `pre=${preSec}&pausa=${pausaSec}&expTime=${expSec}&tWeight=${tWeightNum.toFixed(1)}&tRatio=${tRatioNum.toFixed(1)}&grind=${grindNum.toFixed(1)}&useRatio=${useRatioChecked ? '1' : '0'}&bPreM=${bPreM}&bPreP=${bPreP.toFixed(1)}&bMaxP=${bMaxP.toFixed(1)}&b1Drop=${b1Drop}&bTailP=${bTailP.toFixed(1)}&bTailG=${bTailG.toFixed(1)}&bFlowL=${bFlowL.toFixed(1)}&bean=${encodeURIComponent(beanVal)}`;
 
   const btnSave = document.getElementById('btnSaveBbw');
   const prevBtnTxt = btnSave ? btnSave.textContent : '';
