@@ -207,7 +207,8 @@ function pedirDatos() {
         const pauSec = Number(d.pausa ?? 3);
         const preStr = preSec > 0 ? `Pre ${preSec}s (${pressureCfg.bPreM ? '100%' : Number(pressureCfg.bPreP).toFixed(1) + 'b'})` : 'Sin Pre-inf';
         const pauStr = pauSec > 0 ? ` → Pausa ${pauSec}s (0%)` : '';
-        qSum.innerText = `${preStr}${pauStr} → Límite ${Number(pressureCfg.bMaxP).toFixed(1)}b`;
+        const tasteTag = (typeof isAsistenteSaborBbwActivo === 'function' && isAsistenteSaborBbwActivo()) ? ' · 🎯 Sabor Auto' : '';
+        qSum.innerText = `${preStr}${pauStr} → Límite ${Number(pressureCfg.bMaxP).toFixed(1)}b${tasteTag}`;
       } else if (pressureCfg.tStg1 <= 0.05 && pressureCfg.pTailG <= 0.1) {
         qSum.innerText = `Perfil Plano: ${pressureCfg.pStg2.toFixed(1)} bar (Tope OPV ${pressureCfg.pLim.toFixed(1)}b)`;
       } else {
@@ -515,6 +516,16 @@ function pedirDatos() {
             extMode: d.extMode,
             expTime: Number(d.expTime || 30),
             tWeight: Number(d.tWeight || 0),
+            tRatio: Number(d.tRatio || 2.0),
+            pre: Number(d.pre ?? 3),
+            pausa: Number(d.pausa ?? 3),
+            bPreM: Number(d.bPreM ?? 0),
+            bPreP: Number(d.bPreP ?? 3.0),
+            bMaxP: Number(d.bMaxP ?? 9.0),
+            espHasAdvice: Number(d.hasAdvice || 0) === 1,
+            espGrindDelta: Number(d.grindDelta || 0),
+            espPrevGrind: d.prevGrind !== undefined ? Number(d.prevGrind) : Number(d.grind || 2.5),
+            espGrindReason: d.grindReason || '',
             sTemp: d.sTemp || 0,
             sPres: d.sPres || 0,
             bean: resolvedShotBeanName,
@@ -550,7 +561,20 @@ function pedirDatos() {
             meta: postMeta,
             diag
           });
-          iniciarAutoCierreChart(diag.status === 'purge' ? 2 : 10, diag.status);
+          const waitTasteInput = (diag.status !== 'purge' && Number(d.extMode) === 1 && typeof isAsistenteSaborBbwActivo === 'function' && isAsistenteSaborBbwActivo());
+          if (waitTasteInput) {
+            cancelarAutoCierreChart();
+            const keepBtn = document.getElementById('btnKeepChartOpen');
+            if (keepBtn) keepBtn.hidden = true;
+            const badge = document.getElementById('chartPhaseBadge');
+            if (badge) {
+              badge.hidden = false;
+              badge.className = 'phase-badge is-adjust';
+              badge.textContent = '☕ ¿CÓMO ESTUVO EL SABOR?';
+            }
+          } else {
+            iniciarAutoCierreChart(diag.status === 'purge' ? 2 : 10, diag.status);
+          }
           const announcer = document.getElementById('chartLiveAnnouncer');
           if (announcer) announcer.innerText = `${diag.badge}. ${diag.summary} ${diag.adjustment}`;
         } else if (diag.toastText) {

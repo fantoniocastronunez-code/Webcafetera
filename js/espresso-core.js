@@ -355,6 +355,23 @@ function setModoExtrac(m) {
     });
 }
 
+let bbwTasteAssistEnabled = localStorage.getItem('bbw_taste_assist') !== '0';
+
+function isAsistenteSaborBbwActivo() {
+  const chk = document.getElementById('wTasteAssist');
+  if (chk && document.getElementById('modalBbw')?.style.display === 'flex') {
+    return Boolean(chk.checked);
+  }
+  return bbwTasteAssistEnabled;
+}
+
+function setAsistenteSaborBbw(enabled) {
+  bbwTasteAssistEnabled = Boolean(enabled);
+  localStorage.setItem('bbw_taste_assist', bbwTasteAssistEnabled ? '1' : '0');
+  const chk = document.getElementById('wTasteAssist');
+  if (chk) chk.checked = bbwTasteAssistEnabled;
+}
+
 // --- GESTIÓN DE PERFILES BBW (Memoria Local del Navegador + ESP32) ---
 let perfilActivo = Number(localStorage.getItem('bbw_active_profile')) === 2 ? 2 : 1;
 let perfilesBbw = JSON.parse(localStorage.getItem('bbw_profiles')) || {
@@ -454,6 +471,8 @@ function cargarPerfil(num, aplicarEnEsp32 = true) {
   const maxPEl = document.getElementById('wBbwMaxP');
   if (prePEl) prePEl.value = bPreP.toFixed(1);
   if (maxPEl) maxPEl.value = bMaxP.toFixed(1);
+  const tasteChk = document.getElementById('wTasteAssist');
+  if (tasteChk) tasteChk.checked = (p.tasteAssist !== undefined ? Boolean(p.tasteAssist) : bbwTasteAssistEnabled);
   actualizarResumenPresionBbw();
   actualizarPreviewRatioBbw();
 
@@ -493,6 +512,9 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
   const grindNum = Math.max(0.0, Math.min(9.0, Math.round((parseFloat(valNum('wGrind')) || 0) * 10) / 10));
   const bPreP = Math.max(1.0, Math.min(9.5, parseFloat(valNum('wBbwPreP')) || 3.0));
   const bMaxP = Math.max(4.0, Math.min(12.0, parseFloat(valNum('wBbwMaxP')) || 9.0));
+  const tasteAssistChk = document.getElementById('wTasteAssist');
+  const tasteAssistOn = tasteAssistChk ? Boolean(tasteAssistChk.checked) : bbwTasteAssistEnabled;
+  setAsistenteSaborBbw(tasteAssistOn);
   const beanVal = String(document.getElementById('wBean')?.value || '').trim();
 
   document.getElementById('wPre').value = preSec;
@@ -521,6 +543,7 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
     bPreM,
     bPreP: bPreP.toFixed(1),
     bMaxP: bMaxP.toFixed(1),
+    tasteAssist: tasteAssistOn,
     _saved: true
   };
   localStorage.setItem('bbw_active_profile', String(perfilActivo));

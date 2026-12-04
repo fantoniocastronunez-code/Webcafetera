@@ -528,11 +528,20 @@ function renderHistoryCards() {
       brakeInfo ? brakeInfo.cardText : null
     ].filter(Boolean);
 
+    const tasteMeta = (!log.isSteam && meta && meta.tasteFeedback && !meta.tasteFeedback.reverted) ? meta.tasteFeedback : null;
+    const tasteChipMap = {
+      sour: '<span class="history-taste-chip is-sour">🍋 Ácido</span>',
+      balanced: '<span class="history-taste-chip is-balanced">⚖️ Balanceado</span>',
+      bitter: '<span class="history-taste-chip is-bitter">🪵 Amargo</span>'
+    };
+    const tasteChipHtml = (tasteMeta && tasteChipMap[tasteMeta.taste]) ? tasteChipMap[tasteMeta.taste] : '';
+
     infoDiv.innerHTML = `
       <div class="history-card-top">
         <b style="color:var(--accent);">#${originalIndex + 1} · ${tipo}</b>
         ${fechaCorta ? `<span style="color:var(--muted); font-size:11px;">🕒 ${escapeHtmlSafe(fechaCorta)}</span>` : ''}
         ${beanLabel ? `<span style="color:var(--gold); font-size:11px; font-weight:600;">🫘 ${escapeHtmlSafe(beanLabel)}</span>` : ''}
+        ${tasteChipHtml}
       </div>
       <div class="history-card-sub">${parts.map(p => escapeHtmlSafe(p)).join(' · ')}</div>
     `;
@@ -658,6 +667,14 @@ function fetchAndRenderHistory() {
       currentChartId = 0;
       activeReportLog = globalHistory[0];
       activeReportMeta = metaPorShot[0] || activeReportMeta;
+      if (activeReportMeta && activeReportMeta.tasteFeedback && typeof renderizarPanelSaborModal === 'function') {
+        renderizarPanelSaborModal({
+          mode: 'post_shot',
+          log: activeReportLog,
+          meta: activeReportMeta,
+          diag: activeReportMeta.diag || null
+        });
+      }
       const savedD = parseFloat(dosisPorShot[0]);
       if (savedD > 0) activeReportDosis = savedD;
       const btnEdit = document.getElementById('btnEditDose');
@@ -887,13 +904,21 @@ function descargarCSV() {
   const beanVals = construirValoresGranoCsv(beanCtx);
   const waterChem = typeof calcularGotasAguaHervidor === 'function' ? calcularGotasAguaHervidor() : null;
 
+  const tasteFb = (meta && meta.tasteFeedback && !meta.tasteFeedback.reverted) ? meta.tasteFeedback : null;
+  const tasteLabelMap = { sour: 'Acido', balanced: 'Balanceado', bitter: 'Amargo' };
+  const tasteCsvVal = tasteFb ? (tasteLabelMap[tasteFb.taste] || tasteFb.taste) : '';
+  const tasteAdjCsvVal = (tasteFb && Array.isArray(tasteFb.changes) && tasteFb.changes.length > 0)
+    ? tasteFb.changes.map((c) => `${c.label}: ${c.from}->${c.to}`).join(' | ')
+    : (tasteFb && tasteFb.taste === 'balanced' ? 'Receta confirmada' : '');
+
   const headerCols = [
     'Tiempo(s)', 'Temperatura(C)', 'Presion(Bar)', 'Presion_Meta(Bar)', 'Peso(g)', 'Caudal(g/s)', 'Ratio(1:X)', 'Dosis(g)', 'Freno',
     'Fecha_Hora', 'Modo', 'Molienda_DF54', 'Temp_Meta_C', 'Temp_Prom_C', 'Temp_Min_C', 'Temp_Max_C',
     'Presion_Pico_Bar', 'Caudal_Prom_g_s', 'Peso_Final_g', 'Ratio_Final', 'Duracion_s', 'Primera_Gota_s',
     'Freno_Detalle', 'Nota_Temp_Pct', 'Nota_Pres_Pct', 'Diagnostico',
     'Agua_Base', 'Agua_Perfil', 'Agua_KH_ppm', 'Agua_GH_ppm', 'Gotas_Bicarbonato_A', 'Gotas_Epsom_B',
-    ...CSV_BEAN_HEADERS
+    ...CSV_BEAN_HEADERS,
+    'Sabor_Taza', 'Ajuste_Sabor'
   ];
   const staticTailCols = [
     dtTxt || dtIso,
@@ -919,7 +944,9 @@ function descargarCSV() {
     waterChem ? String(waterChem.actualGh) : '',
     waterChem ? String(waterChem.dropsA) : '',
     waterChem ? String(waterChem.dropsB) : '',
-    ...beanVals
+    ...beanVals,
+    tasteCsvVal,
+    tasteAdjCsvVal
   ];
 
   const lines = [headerCols.map(csvCell).join(',')];
@@ -1925,6 +1952,9 @@ function renderReportModalView(cfg) {
   }
 
   aplicarBannerDiagnostico(diag, liveHint);
+  if (typeof renderizarPanelSaborModal === 'function') {
+    renderizarPanelSaborModal({ mode, log, meta, diag });
+  }
 
   // Renderizar hitos clave del shot
   const msContainer = document.getElementById('chartMilestones');

@@ -69,9 +69,11 @@ function actualizarResumenPresionBbw() {
 
   const el = document.getElementById('bbwPresSummary');
   if (!el) return;
-  const preLabel = preSec > 0 ? `Pre ${preSec}s (${isFull ? '100%' : preP.toFixed(1) + ' bar'})` : 'Sin Pre-inf.';
+  const preLabel = preSec > 0 ? `Pre ${preSec}s (${isFull ? '100%' : preP.toFixed(1) + 'b'})` : 'Sin Pre-inf.';
   const pauLabel = pauSec > 0 ? ` → Pausa ${pauSec}s (0%)` : '';
-  el.innerText = `Secuencia BBW: ${preLabel}${pauLabel} → Extracción hasta ${maxP.toFixed(1)} bar`;
+  const tasteOn = document.getElementById('wTasteAssist')?.checked ?? (typeof isAsistenteSaborBbwActivo === 'function' ? isAsistenteSaborBbwActivo() : true);
+  const tasteLabel = tasteOn ? ' · 🎯 Asistente de Sabor ON' : '';
+  el.innerText = `Secuencia BBW: ${preLabel}${pauLabel} → Extracción hasta ${maxP.toFixed(1)} bar${tasteLabel}`;
 }
 
 function enviarPresionRapida(val, immediate = false) {

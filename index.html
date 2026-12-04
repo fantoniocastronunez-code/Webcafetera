@@ -762,6 +762,10 @@
           Meta efectiva BBW: -- g
         </div>
         <hr style="border: 0; border-top: 1px solid #333; margin: 10px 0;">
+        <div class="setting-group" style="gap: 8px;">
+          <label for="wTasteAssist" style="color:#34d399; font-weight:bold;">Asistente de Sabor Post-Shot</label>
+          <input type="checkbox" id="wTasteAssist" switch checked onchange="actualizarResumenPresionBbw()">
+        </div>
         <div class="setting-group"><label for="wGrind">Puntos Molienda</label><input type="number" id="wGrind"
             step="0.1" min="0" max="9.0"></div>
         <div id="bbwPresSummary"
@@ -982,6 +986,49 @@
         <div id="chartDiagSummary" class="diag-summary"></div>
         <div id="chartDiagAdjustment" class="diag-adjustment"></div>
       </div>
+
+      <section id="chartTastePanel" class="report-taste-panel" hidden aria-label="Asistente de sabor post-shot">
+        <div class="taste-head">
+          <div class="taste-title-wrap">
+            <span class="taste-title">☕ ¿CÓMO ESTUVO EL SABOR?</span>
+            <span id="chartTasteModeChip" class="taste-mode-chip">BBW · Auto-Balance</span>
+          </div>
+          <span id="chartTasteHint" class="taste-sub">Elige tu percepción en taza para ajustar automáticamente la próxima extracción.</span>
+        </div>
+        <div class="taste-btn-grid">
+          <button type="button" id="btnTasteSour" class="taste-btn is-sour" onclick="registrarSaborShot('sour')">
+            <span class="taste-btn-ico" aria-hidden="true">🍋</span>
+            <span class="taste-btn-copy">
+              <b>Ácido / Agrio</b>
+              <small>Sub-extraído · Falta dulzor</small>
+            </span>
+          </button>
+          <button type="button" id="btnTasteBalanced" class="taste-btn is-balanced" onclick="registrarSaborShot('balanced')">
+            <span class="taste-btn-ico" aria-hidden="true">⚖️</span>
+            <span class="taste-btn-copy">
+              <b>Balanceado</b>
+              <small>Dulce y redondo · Fijar receta</small>
+            </span>
+          </button>
+          <button type="button" id="btnTasteBitter" class="taste-btn is-bitter" onclick="registrarSaborShot('bitter')">
+            <span class="taste-btn-ico" aria-hidden="true">🪵</span>
+            <span class="taste-btn-copy">
+              <b>Amargo / Astringente</b>
+              <small>Sobre-extraído · Seco al final</small>
+            </span>
+          </button>
+        </div>
+        <div id="chartTasteResult" class="taste-result-box" hidden>
+          <div class="taste-result-head">
+            <strong id="chartTasteResultHeadline"></strong>
+            <button type="button" id="btnUndoTasteAdjust" class="taste-undo-btn" hidden onclick="deshacerAjusteSaborShot()">↩ Deshacer ajuste</button>
+          </div>
+          <div id="chartTasteResultReason" class="taste-result-reason"></div>
+          <div id="chartTasteDiffList" class="taste-diff-list"></div>
+          <div id="chartTasteGrindNote" class="taste-grind-note" hidden></div>
+          <div id="chartTasteSyncStatus" class="taste-sync-status"></div>
+        </div>
+      </section>
 
       <div class="report-toolbar">
         <div id="chartLayerBar" class="report-layer-bar">
@@ -1735,6 +1782,7 @@
 
   <script defer src="js/espresso-core.js"></script>
   <script defer src="js/pressure-dimmer.js"></script>
+  <script defer src="js/taste-assistant.js"></script>
   <script defer src="js/history-report.js"></script>
   <script defer src="js/esp-polling.js"></script>
   <script defer src="js/ikape-vault.js"></script>

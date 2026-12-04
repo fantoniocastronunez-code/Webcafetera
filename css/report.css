@@ -687,6 +687,271 @@ dialog.report-dialog::backdrop {
   border-color: rgba(52, 152, 219, 0.35);
 }
 
+/* --- ASISTENTE DE SABOR POST-SHOT (AUTO-BALANCE BBW) --- */
+.report-taste-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(52, 211, 153, 0.38);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.08) 0%, #121720 100%);
+}
+
+.report-taste-panel[hidden] {
+  display: none;
+}
+
+.taste-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.taste-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.taste-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: 0.02em;
+}
+
+.taste-mode-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+}
+
+.taste-sub {
+  font-size: 11.5px;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+.taste-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .taste-btn-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.taste-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid #30363d;
+  background: #0d1117;
+  color: #e2e8f0;
+  cursor: pointer;
+  min-block-size: 48px;
+  transition: transform 0.12s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.taste-btn:hover {
+  transform: translateY(-1px);
+  border-color: #475569;
+  background: #161b22;
+}
+
+.taste-btn:focus-visible,
+.taste-undo-btn:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.taste-btn-ico {
+  font-size: 20px;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.taste-btn-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-inline-size: 0;
+}
+
+.taste-btn-copy b {
+  font-size: 13px;
+  color: #f8fafc;
+}
+
+.taste-btn-copy small {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.taste-btn.is-sour:hover,
+.taste-btn.is-sour.is-selected {
+  border-color: rgba(250, 204, 21, 0.75);
+  background: rgba(234, 179, 8, 0.14);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.25);
+}
+
+.taste-btn.is-balanced:hover,
+.taste-btn.is-balanced.is-selected {
+  border-color: rgba(52, 211, 153, 0.75);
+  background: rgba(16, 185, 129, 0.15);
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25);
+}
+
+.taste-btn.is-bitter:hover,
+.taste-btn.is-bitter.is-selected {
+  border-color: rgba(251, 113, 133, 0.75);
+  background: rgba(244, 63, 94, 0.14);
+  box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.25);
+}
+
+.taste-result-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #0d1117;
+  border: 1px solid #263244;
+}
+
+.taste-result-box[hidden] {
+  display: none;
+}
+
+.taste-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.taste-result-head strong {
+  font-size: 13px;
+  color: #fde68a;
+}
+
+.taste-undo-btn {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  color: #e2e8f0;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  min-block-size: 30px;
+}
+
+.taste-undo-btn:hover {
+  background: rgba(148, 163, 184, 0.24);
+  color: #fff;
+}
+
+.taste-undo-btn[hidden] {
+  display: none;
+}
+
+.taste-result-reason {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.taste-diff-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.taste-diff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.10);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+}
+
+.taste-diff-pill.is-manual {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.taste-grind-note {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.10);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 6px;
+  padding: 6px 9px;
+}
+
+.taste-grind-note[hidden] {
+  display: none;
+}
+
+.taste-sync-status {
+  font-size: 11px;
+  color: #6ee7b7;
+}
+
+.history-taste-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(148, 163, 184, 0.12);
+  color: #e2e8f0;
+}
+
+.history-taste-chip.is-sour {
+  border-color: rgba(250, 204, 21, 0.5);
+  background: rgba(234, 179, 8, 0.14);
+  color: #fde047;
+}
+
+.history-taste-chip.is-balanced {
+  border-color: rgba(52, 211, 153, 0.5);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+}
+
+.history-taste-chip.is-bitter {
+  border-color: rgba(251, 113, 133, 0.5);
+  background: rgba(244, 63, 94, 0.14);
+  color: #fda4af;
+}
+
 /* --- NOTIFICACIÓN NATIVA (TOAST) --- */
 #toast {
   visibility: hidden;
