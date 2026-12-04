@@ -1137,7 +1137,13 @@
 
       <div id="beansVaultList" class="bean-vault-grid"></div>
 
-      <form id="beanVaultForm" aria-labelledby="beanFormLegend"
+      <div style="display:flex; justify-content:flex-start; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="btnToggleAddBean" class="btn-save"
+          style="margin-top:0; width:auto; padding:10px 18px; font-size:13px;"
+          onclick="alternarFormularioBoveda()">➕ AGREGAR CAFÉ</button>
+      </div>
+
+      <form id="beanVaultForm" aria-labelledby="beanFormLegend" hidden
         style="background:#191919; border:1px solid #333; border-radius:8px; padding:12px;">
         <fieldset style="border:none; padding:0; margin:0; display:flex; flex-direction:column; gap:10px;">
           <legend id="beanFormLegend" style="color:var(--accent); font-weight:bold; font-size:13px; margin-bottom:6px;">
@@ -1260,6 +1266,7 @@
               IKAPE</button>
             <button type="button" class="ikape-mini-btn" onclick="limpiarFormularioBolsa(false)">↺ Limpiar / Nueva
               bolsa</button>
+            <button type="button" class="ikape-mini-btn" onclick="mostrarFormularioBoveda(false)">✖ Cancelar</button>
           </div>
           <div id="beanFormStatusBanner" role="status" aria-live="polite"
             style="display:none; font-size:12px; border-radius:6px; padding:8px 10px;"></div>

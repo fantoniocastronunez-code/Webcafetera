@@ -551,9 +551,36 @@ function cargarBovedaDesdeIkape(silencioso = false) {
     });
 }
 
+function mostrarFormularioBoveda(visible, scrollIntoView = false) {
+  const form = document.getElementById('beanVaultForm');
+  const btn = document.getElementById('btnToggleAddBean');
+  if (!form) return;
+  form.hidden = !visible;
+  if (btn) {
+    btn.textContent = visible ? '✖ OCULTAR FORMULARIO' : '➕ AGREGAR CAFÉ';
+    btn.setAttribute('aria-expanded', visible ? 'true' : 'false');
+  }
+  if (visible && scrollIntoView) {
+    requestAnimationFrame(() => form.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  }
+}
+
+function alternarFormularioBoveda() {
+  const form = document.getElementById('beanVaultForm');
+  if (!form) return;
+  if (form.hidden) {
+    limpiarFormularioBolsa(false);
+    mostrarFormularioBoveda(true, true);
+    document.getElementById('bfName')?.focus();
+  } else {
+    mostrarFormularioBoveda(false);
+  }
+}
+
 function abrirBovedaCafes() {
   const dlg = document.getElementById('beansVaultDialog');
   if (!dlg) return;
+  mostrarFormularioBoveda(false);
   renderizarTarjetasBoveda();
   if (!dlg.open) dlg.showModal();
   cargarBovedaDesdeIkape(true);
@@ -892,6 +919,7 @@ function cargarBolsaEnFormulario(b) {
   const statusEl = document.getElementById('beanFormStatusBanner');
   if (statusEl) statusEl.style.display = 'none';
   document.getElementById('beanFormLegend').innerText = `✏️ EDITANDO BOLSA: ${b.name}`;
+  mostrarFormularioBoveda(true, true);
   document.getElementById('bfName').focus();
 }
 
@@ -921,18 +949,21 @@ function eliminarBolsaDeIkape(id, nombre) {
 }
 
 function mostrarEstadoFormBoveda(msg, tone = 'ok') {
-  const banner = document.getElementById('beanFormStatusBanner');
-  if (!banner) return;
   const styles = {
     ok: { bg: 'rgba(16,185,129,0.14)', bd: 'rgba(16,185,129,0.50)', fg: '#a7f3d0' },
     warn: { bg: 'rgba(245,158,11,0.14)', bd: 'rgba(245,158,11,0.50)', fg: '#fde68a' },
     err: { bg: 'rgba(239,68,68,0.16)', bd: 'rgba(239,68,68,0.55)', fg: '#fecaca' }
   }[tone] || { bg: 'rgba(16,185,129,0.14)', bd: 'rgba(16,185,129,0.50)', fg: '#a7f3d0' };
-  banner.style.display = 'block';
-  banner.style.background = styles.bg;
-  banner.style.border = `1px solid ${styles.bd}`;
-  banner.style.color = styles.fg;
-  banner.textContent = msg;
+  const form = document.getElementById('beanVaultForm');
+  const targetBanner = (form && form.hidden)
+    ? (document.getElementById('beanSwitchBanner') || document.getElementById('beanFormStatusBanner'))
+    : document.getElementById('beanFormStatusBanner');
+  if (!targetBanner) return;
+  targetBanner.style.display = 'block';
+  targetBanner.style.background = styles.bg;
+  targetBanner.style.border = `1px solid ${styles.bd}`;
+  targetBanner.style.color = styles.fg;
+  targetBanner.textContent = msg;
 }
 
 function guardarBolsaEnCacheLocal(beanData, rawId, isFilter, extPayload) {
@@ -1110,6 +1141,7 @@ document.getElementById('beanVaultForm')?.addEventListener('submit', (e) => {
   const queryStr = params.toString();
   encolarSyncBolsaIkape(syncKey, queryStr, isFilter, extPayload, rawName, initGramsVal);
   limpiarFormularioBolsa();
+  mostrarFormularioBoveda(false);
 
   if (!ikapeOnline) {
     const localMsg = `✔ «${rawName}» y todos sus datos guardados en Bóveda local (ESP32 .190 desconectada; se sincronizará al reconectar)`;
