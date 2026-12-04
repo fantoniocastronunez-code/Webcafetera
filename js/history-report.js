@@ -2292,7 +2292,7 @@ function normalizarBaseUrlHmi7B(raw) {
 
 async function resolverUrlHmi7B(allowPrompt = false) {
   const saved = normalizarBaseUrlHmi7B(localStorage.getItem('oster_hmi7b_host'));
-  const candidates = [...new Set([saved, 'http://OSTER-HMI-7B.local', 'http://192.168.1.155'].filter(Boolean))];
+  const candidates = [...new Set([saved, 'http://192.168.1.155', 'http://OSTER-HMI-7B.local'].filter(Boolean))];
   for (const base of candidates) {
     try {
       const ctrl = new AbortController();
@@ -2302,8 +2302,9 @@ async function resolverUrlHmi7B(allowPrompt = false) {
       if (r.ok) {
         const j = await r.json().catch(() => null);
         if (j && j.ok) {
-          localStorage.setItem('oster_hmi7b_host', base);
-          return base;
+          const direct = (j.ip && /^\d+\.\d+\.\d+\.\d+$/.test(String(j.ip))) ? `http://${j.ip}` : base;
+          localStorage.setItem('oster_hmi7b_host', direct);
+          return direct;
         }
       }
     } catch { }
@@ -2430,7 +2431,7 @@ function sincronizarHistorialConHmi7B(manual = false) {
     let postError = '';
     if (Array.isArray(globalHistory) && globalHistory.length > 0) {
       const payload = globalHistory.slice(0, 12).map((item, idx) => serializarShotParaHmi(item, idx));
-      const chunkSize = 3;
+      const chunkSize = 2;
       const chunks = [];
       for (let end = payload.length; end > 0; end -= chunkSize) {
         const start = Math.max(0, end - chunkSize);
@@ -2439,7 +2440,7 @@ function sincronizarHistorialConHmi7B(manual = false) {
       for (const batch of chunks) {
         try {
           const ctrl = new AbortController();
-          const tid = setTimeout(() => ctrl.abort(), 5000);
+          const tid = setTimeout(() => ctrl.abort(), 8000);
           const rPost = await fetch(`${baseUrl}/syncHistory`, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain' },
