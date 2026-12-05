@@ -157,8 +157,8 @@ function pedirDatosBalanzaGranos() {
         actualizarBadgeBalanzaPourover();
       }
       const nextIkapeMs = document.hidden
-        ? 1500
-        : ((b.pourover == 1 || b.doseState == 1 || b.doseState == 2 || Number(b.pesoGranos) > 0.2) ? 250 : 500);
+        ? 1800
+        : ((b.pourover == 1 || b.doseState == 1 || b.doseState == 2 || Number(b.pesoGranos) > 0.2) ? 350 : 750);
       ikapePollTimer = setTimeout(pedirDatosBalanzaGranos, nextIkapeMs);
     })
     .catch(() => {
@@ -174,7 +174,7 @@ function pedirDatosBalanzaGranos() {
       if ((typeof lnaLocalState !== 'undefined' && lnaLocalState === 'denied') || ikapeFastFailCount >= 3) {
         ikapeMixedBlocked = true;
       }
-      if (ikapeFailCount >= 2 || ikapeMixedBlocked) {
+      if (ikapeFailCount >= 4 || ikapeMixedBlocked) {
         ikapeOnline = false;
         ikapeBleOnline = false;
         const dot = document.getElementById('ikapeStatusDot');
