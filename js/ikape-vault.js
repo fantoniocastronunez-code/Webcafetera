@@ -17,7 +17,9 @@ let ikapeOnline = false;
 let ikapePollSeq = 0;
 let lastIkapeDoseSeq = null;
 let targetDoseIkape = 19.0;
+let dosisManualIkape = 16;
 let lockIkapeSwitchesUntil = 0;
+let lockManualDoseUntil = 0;
 
 let vaultBeansCache = JSON.parse(localStorage.getItem('ikape_beans_vault_cache') || '[]');
 let vaultActiveBeanId = parseInt(localStorage.getItem('ikape_active_bean_id') || '0', 10) || 0;
@@ -415,6 +417,9 @@ function actualizarVistaDosis() {
   const dosisEl = document.getElementById('valDosisShot');
   const clearBtn = document.getElementById('btnLimpiarDosis');
   const regBtn = document.getElementById('btnRegistrarDosis');
+  const manualCtrl = document.getElementById('ikapeManualDoseCtrl');
+  const manualBtn = document.getElementById('btnFijarDosisManual');
+  const scaleDisconnected = !(ikapeOnline && ikapeBleOnline);
 
   if (dosisEl) {
     if (ultimaDosisPesada > 0) {
@@ -428,8 +433,19 @@ function actualizarVistaDosis() {
   if (clearBtn) {
     clearBtn.style.display = (ultimaDosisPesada > 0) ? 'inline-block' : 'none';
   }
+  if (manualCtrl) {
+    manualCtrl.style.display = scaleDisconnected ? 'inline-flex' : 'none';
+  }
+  if (manualBtn) {
+    const manualSynced = dosisRegistrada && Math.abs(ultimaDosisPesada - dosisManualIkape) < 0.05;
+    manualBtn.innerText = `${manualSynced ? '✔' : '⚖️'} Fijar ${dosisManualIkape}g`;
+    manualBtn.style.background = manualSynced ? 'rgba(46, 204, 113, 0.15)' : '#242424';
+    manualBtn.style.borderColor = manualSynced ? '#2ecc71' : '#f59e0b';
+    manualBtn.style.color = manualSynced ? '#2ecc71' : '#f59e0b';
+  }
   if (regBtn) {
     if (pesoGranosActual > 0.1) {
+      regBtn.style.display = 'inline-block';
       if (dosisRegistrada && Math.abs(pesoGranosActual - ultimaDosisPesada) < 0.05) {
         regBtn.innerText = '✔ DOSIS FIJADA';
         regBtn.style.background = '#2ecc71';
@@ -442,11 +458,13 @@ function actualizarVistaDosis() {
         regBtn.style.color = '#000';
       }
     } else if (dosisRegistrada && ultimaDosisPesada > 0) {
+      regBtn.style.display = scaleDisconnected ? 'none' : 'inline-block';
       regBtn.innerText = '✔ FIJADA (' + ultimaDosisPesada.toFixed(1) + 'g)';
       regBtn.style.background = 'rgba(46, 204, 113, 0.15)';
       regBtn.style.borderColor = '#2ecc71';
       regBtn.style.color = '#2ecc71';
     } else {
+      regBtn.style.display = scaleDisconnected ? 'none' : 'inline-block';
       regBtn.innerText = '✔ REGISTRAR DOSIS';
       regBtn.style.background = '#242424';
       regBtn.style.borderColor = '#f59e0b';
@@ -454,6 +472,50 @@ function actualizarVistaDosis() {
     }
   }
   actualizarPreviewRatioBbw();
+}
+
+function ajustarDosisManual(delta) {
+  dosisManualIkape = Math.min(45, Math.max(5, Math.round(dosisManualIkape + Number(delta || 0))));
+  actualizarVistaDosis();
+}
+
+function enviarDosisFijada(dFix, label) {
+  lockManualDoseUntil = Date.now() + 3000;
+  ultimaDosisPesada = dFix;
+  dosisRegistrada = true;
+  localStorage.setItem('ikape_ultima_dosis', ultimaDosisPesada.toFixed(1));
+  localStorage.setItem('ikape_dosis_registrada', '1');
+  actualizarVistaDosis();
+  actualizarResumenGranoActivoDashboard();
+
+  const enviarDirectoOster = () => {
+    fetch(`http://192.168.1.68/setDose?dose=${dFix}`).catch(() => { });
+    mostrarToastIkape(`${label}: ${dFix.toFixed(1)} g ✔ (enviada a Oster)`, '#10b981');
+  };
+
+  if (!ikapeOnline) {
+    enviarDirectoOster();
+    return;
+  }
+
+  fetch(`http://192.168.1.190/lockDose?dose=${dFix}`, { signal: AbortSignal.timeout ? AbortSignal.timeout(2500) : undefined })
+    .then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(res => {
+      ultimaDosisPesada = Number(res.lockedDose || dFix);
+      localStorage.setItem('ikape_ultima_dosis', ultimaDosisPesada.toFixed(1));
+      actualizarVistaDosis();
+      cargarBovedaDesdeIkape(true);
+      mostrarToastIkape(`${label} y enviada a Oster: ${ultimaDosisPesada.toFixed(1)} g ✔`, '#10b981');
+    })
+    .catch(() => enviarDirectoOster());
+}
+
+function fijarDosisManual() {
+  const dFix = Number(Math.min(45, Math.max(5, dosisManualIkape)).toFixed(1));
+  enviarDosisFijada(dFix, 'Dosis manual fijada');
 }
 
 function cambiarConfigIkape() {
@@ -474,27 +536,7 @@ function registrarDosisGranos() {
     mostrarToastIkape('Coloca los granos en la balanza (> 0.1g)', '#e67e22');
     return;
   }
-  const dFix = Number(pesoGranosActual.toFixed(1));
-  fetch(`http://192.168.1.190/lockDose?dose=${dFix}`)
-    .then(r => r.json())
-    .then(res => {
-      ultimaDosisPesada = Number(res.lockedDose || dFix);
-      dosisRegistrada = true;
-      localStorage.setItem('ikape_ultima_dosis', ultimaDosisPesada.toFixed(1));
-      localStorage.setItem('ikape_dosis_registrada', '1');
-      actualizarVistaDosis();
-      cargarBovedaDesdeIkape(true);
-      mostrarToastIkape(`Dosis fijada y enviada a Oster: ${ultimaDosisPesada.toFixed(1)} g ✔`, '#10b981');
-    })
-    .catch(() => {
-      ultimaDosisPesada = dFix;
-      dosisRegistrada = true;
-      localStorage.setItem('ikape_ultima_dosis', ultimaDosisPesada.toFixed(1));
-      localStorage.setItem('ikape_dosis_registrada', '1');
-      fetch(`http://192.168.1.68/setDose?dose=${dFix}`).catch(() => { });
-      actualizarVistaDosis();
-      mostrarToastIkape(`Dosis registrada: ${ultimaDosisPesada.toFixed(1)} g`, '#10b981');
-    });
+  enviarDosisFijada(Number(pesoGranosActual.toFixed(1)), 'Dosis fijada');
 }
 
 function limpiarDosisRegistrada() {
@@ -511,9 +553,7 @@ function limpiarDosisRegistrada() {
   mostrarToastIkape('Dosis borrada (stock restaurado si no hubo extracción)', '#94a3b8');
 }
 
-if (ultimaDosisPesada > 0) {
-  actualizarVistaDosis();
-}
+actualizarVistaDosis();
 
 function tararBalanzaGranos() {
   ikapePollSeq++;

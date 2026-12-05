@@ -285,7 +285,8 @@ function pedirDatos() {
     }
 
     // Sincronizar dosis enviada directamente por M2M desde la IKAPE hacia la Oster (.68) si el navegador estaba cerrado
-    if (d.dose !== undefined && Number(d.dose) >= 5.0 && Math.abs(Number(d.dose) - ultimaDosisPesada) >= 0.09 && !ikapeOnline) {
+    const canSyncDoseFromEsp = (typeof lockManualDoseUntil !== 'number' || Date.now() >= lockManualDoseUntil);
+    if (canSyncDoseFromEsp && d.dose !== undefined && Number(d.dose) >= 5.0 && Math.abs(Number(d.dose) - ultimaDosisPesada) >= 0.09 && !ikapeOnline) {
       ultimaDosisPesada = Number(d.dose);
       dosisRegistrada = true;
       localStorage.setItem('ikape_ultima_dosis', ultimaDosisPesada.toFixed(1));

@@ -265,6 +265,15 @@
                       style="color:var(--muted);">g/s</span></div>
                 </div>
                 <button type="button" class="ikape-mini-btn" onclick="tararBalanzaGranos()">TARE</button>
+                <div id="ikapeManualDoseCtrl" style="display:inline-flex; align-items:center; gap:4px;">
+                  <button type="button" class="ikape-mini-btn" style="padding:5px 8px;"
+                    onclick="ajustarDosisManual(-1)" title="Restar 1 g">-1g</button>
+                  <button type="button" id="btnFijarDosisManual" class="ikape-mini-btn"
+                    style="border-color:var(--gold); color:var(--gold);"
+                    onclick="fijarDosisManual()">⚖️ Fijar 16g</button>
+                  <button type="button" class="ikape-mini-btn" style="padding:5px 8px;"
+                    onclick="ajustarDosisManual(1)" title="Sumar 1 g">+1g</button>
+                </div>
                 <button type="button" id="btnRegistrarDosis" class="ikape-mini-btn"
                   style="border-color:var(--gold); color:var(--gold);" onclick="registrarDosisGranos()">✔ FIJAR
                   DOSIS</button>
