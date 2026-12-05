@@ -222,8 +222,11 @@ function calcularAjustePorSabor(rawTaste, ctx) {
   if (taste === 'chan_mixed') {
     // Ácido + Amargo simultáneo = firma clásica de canalización: NO subir ratio ni afinar DF54
     next.b1Drop = 1;
-    if (recipe.pre < 6) next.pre = clampTasteNum(recipe.pre + 1, 3, 7);
-    if (recipe.pausa < 5) next.pausa = clampTasteNum(recipe.pausa + 1, 2, 6);
+    next.pre = clampTasteNum(recipe.pre + 2, 3, 8);
+    next.pausa = clampTasteNum(recipe.pausa + 1, 2, 6);
+    if (dur > 4 && dur < expTime - 2) {
+      next.expTime = clampTasteNum(recipe.expTime + 2, 18, 55);
+    }
     if (recipe.bMaxP > 7.5) {
       next.bMaxP = clampTasteNum(roundTaste1(recipe.bMaxP - 0.8), 7.5, 12.0);
     }
@@ -294,15 +297,11 @@ function calcularAjustePorSabor(rawTaste, ctx) {
     next.ratio = candRatio;
     next.bMaxP = candMaxP;
 
-    // 4. Física BBW: pre-infusión por 1ª gota, bloom, declinación al final y tope de caudal
+    // 4. Física BBW: pre-infusión por 1ª gota, bloom, tiempo meta, declinación al final y tope de caudal
     next.b1Drop = 1;
-    const minPreForFirstDrop = isSevere ? 6 : 5;
-    if (recipe.pre < minPreForFirstDrop) {
-      next.pre = clampTasteNum(recipe.pre + (isSevere && recipe.pre <= 3 ? 2 : 1), 1, 7);
-    }
-    if ((isChannelingFast || isSlowOrOnTime) && recipe.pausa < (isSevere ? 5 : 4)) {
-      next.pausa = clampTasteNum(recipe.pausa + 1, 0, 5);
-    }
+    next.pre = clampTasteNum(recipe.pre + (isSevere ? 2 : 1), 2, 8);
+    next.pausa = clampTasteNum(recipe.pausa + 1, 1, 6);
+    next.expTime = clampTasteNum(recipe.expTime + (isSevere ? 4 : 2), 18, 55);
     if (recipe.bPreM === 0 && isSlowOrOnTime && recipe.bPreP < 3.5) {
       next.bPreP = clampTasteNum(roundTaste1(recipe.bPreP + 0.5), 1.5, 3.5);
     }
@@ -408,12 +407,9 @@ function calcularAjustePorSabor(rawTaste, ctx) {
     next.temp = candTemp;
     next.ratio = candRatio;
     next.bMaxP = candMaxP;
-
-    if (recipe.pausa > 2) {
-      next.pausa = clampTasteNum(recipe.pausa - 1, 0, 15);
-    } else if (recipe.pre > 3) {
-      next.pre = clampTasteNum(recipe.pre - 1, 1, 15);
-    }
+    next.pre = clampTasteNum(recipe.pre - (isSevere ? 2 : 1), 1, 8);
+    next.pausa = clampTasteNum(recipe.pausa - (isSevere ? 2 : 1), 0, 6);
+    next.expTime = clampTasteNum(recipe.expTime - (isSevere ? 4 : 2), 18, 55);
 
     // Declinación final suaviza taninos amargos al cierre del shot
     if (recipe.bTailG < 4) {
@@ -490,6 +486,9 @@ function calcularAjustePorSabor(rawTaste, ctx) {
   }
   if (next.pausa !== recipe.pausa) {
     changes.push({ key: 'pausa', label: 'Pausa Bloom', from: `${recipe.pausa}s`, to: `${next.pausa}s`, autoApplied: true });
+  }
+  if (next.expTime !== recipe.expTime) {
+    changes.push({ key: 'expTime', label: 'Tiempo Meta', from: `${recipe.expTime}s`, to: `${next.expTime}s`, autoApplied: true });
   }
   if (Math.abs(next.bPreP - recipe.bPreP) >= 0.05) {
     changes.push({ key: 'bPreP', label: 'Pres. Pre-inf', from: `${recipe.bPreP.toFixed(1)}b`, to: `${next.bPreP.toFixed(1)}b`, autoApplied: true });
@@ -629,6 +628,7 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
       useRatio: 1,
       pre: norm.pre,
       pausa: norm.pausa,
+      expTime: norm.expTime,
       bPreM: norm.bPreM,
       bPreP: norm.bPreP,
       bMaxP: norm.bMaxP,
@@ -646,6 +646,7 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
       tRatio: norm.ratio,
       pre: norm.pre,
       pausa: norm.pausa,
+      expTime: norm.expTime,
       bPreP: norm.bPreP,
       bMaxP: norm.bMaxP,
       grind: norm.grind
@@ -658,6 +659,7 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
   const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
   setVal('wPre', norm.pre);
   setVal('wPausa', norm.pausa);
+  setVal('wExp', norm.expTime);
   setVal('wRatio', norm.ratio.toFixed(1));
   setVal('wGrind', norm.grind.toFixed(1));
   setVal('wBbwPreP', norm.bPreP.toFixed(1));
@@ -687,7 +689,7 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
   if (typeof state === 'undefined' || !state.stm) {
     osterJobs.push(fetchWithTimeout(`http://192.168.1.68/setTemp?val=${norm.temp}`));
   }
-  const q = `pre=${norm.pre}&pausa=${norm.pausa}&tRatio=${norm.ratio.toFixed(1)}&useRatio=1&bPreM=${norm.bPreM}&bPreP=${norm.bPreP.toFixed(1)}&bMaxP=${norm.bMaxP.toFixed(1)}&b1Drop=${norm.b1Drop}&bTailP=${norm.bTailP.toFixed(1)}&bTailG=${norm.bTailG.toFixed(1)}&bFlowL=${norm.bFlowL.toFixed(1)}&grind=${norm.grind.toFixed(1)}`;
+  const q = `extMode=1&pre=${norm.pre}&pausa=${norm.pausa}&expTime=${norm.expTime}&tRatio=${norm.ratio.toFixed(1)}&useRatio=1&bPreM=${norm.bPreM}&bPreP=${norm.bPreP.toFixed(1)}&bMaxP=${norm.bMaxP.toFixed(1)}&b1Drop=${norm.b1Drop}&bTailP=${norm.bTailP.toFixed(1)}&bTailG=${norm.bTailG.toFixed(1)}&bFlowL=${norm.bFlowL.toFixed(1)}&grind=${norm.grind.toFixed(1)}`;
   osterJobs.push(fetchWithTimeout(`http://192.168.1.68/setSettings?${q}`));
 
   try {
@@ -704,6 +706,7 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
     activeBean.grindDf54 = norm.grind;
     activeBean.preSec = norm.pre;
     activeBean.pauseSec = norm.pausa;
+    activeBean.expSec = norm.expTime;
     if (typeof vaultBeansCache !== 'undefined') {
       localStorage.setItem('ikape_beans_vault_cache', JSON.stringify(vaultBeansCache));
     }
@@ -717,7 +720,8 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
         targetTemp: String(norm.temp),
         grindDf54: norm.grind.toFixed(1),
         preSec: String(norm.pre),
-        pauseSec: String(norm.pausa)
+        pauseSec: String(norm.pausa),
+        expSec: String(norm.expTime)
       }).toString();
       try {
         const ir = await fetchWithTimeout(`http://192.168.1.190/saveBean?${bq}`);

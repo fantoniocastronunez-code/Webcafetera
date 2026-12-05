@@ -78,7 +78,9 @@ function actualizarResumenPresionBbw() {
 
   const el = document.getElementById('bbwPresSummary');
   if (!el) return;
-  const preLabel = preSec > 0 ? `Pre ${preSec}s${firstDrop ? '/1ªgota' : ''} (${isFull ? '100%' : preP.toFixed(1) + 'b'})` : 'Sin Pre-inf.';
+  const preLabel = firstDrop
+    ? `Pre 1ª gota / resp. ${preSec}s (${isFull ? '100%' : preP.toFixed(1) + 'b'})`
+    : (preSec > 0 ? `Pre ${preSec}s (${isFull ? '100%' : preP.toFixed(1) + 'b'})` : 'Sin Pre-inf.');
   const pauLabel = pauSec > 0 ? ` → Pausa ${pauSec}s (0%)` : '';
   const tailLabel = tailG > 0.1 ? ` → Declina a ${Math.min(tailP, maxP).toFixed(1)}b (-${tailG.toFixed(0)}g)` : '';
   const flowLabel = flowL > 0.2 ? ` · Tope ${flowL.toFixed(1)}g/s` : '';

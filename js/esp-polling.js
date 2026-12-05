@@ -220,7 +220,9 @@ function pedirDatos() {
       if (isBbwMode) {
         const preSec = Number(d.pre ?? 3);
         const pauSec = Number(d.pausa ?? 3);
-        const preStr = preSec > 0 ? `Pre ${preSec}s${pressureCfg.b1Drop ? '/1ªg' : ''} (${pressureCfg.bPreM ? '100%' : Number(pressureCfg.bPreP).toFixed(1) + 'b'})` : 'Sin Pre-inf';
+        const preStr = pressureCfg.b1Drop
+          ? `Pre 1ªg/${preSec}s (${pressureCfg.bPreM ? '100%' : Number(pressureCfg.bPreP).toFixed(1) + 'b'})`
+          : (preSec > 0 ? `Pre ${preSec}s (${pressureCfg.bPreM ? '100%' : Number(pressureCfg.bPreP).toFixed(1) + 'b'})` : 'Sin Pre-inf');
         const pauStr = pauSec > 0 ? ` → Pausa ${pauSec}s` : '';
         const decStr = Number(pressureCfg.bTailG || 0) > 0.1 ? ` → ${Number(pressureCfg.bTailP).toFixed(1)}b (-${Number(pressureCfg.bTailG).toFixed(0)}g)` : '';
         const flwStr = Number(pressureCfg.bFlowL || 0) > 0.2 ? ` · ≤${Number(pressureCfg.bFlowL).toFixed(1)}g/s` : '';
