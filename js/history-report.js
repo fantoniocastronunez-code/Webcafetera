@@ -468,13 +468,19 @@ function formatearFrenoInfo(brake) {
 }
 
 function buildShotSparklineSvg(log, diagStatus) {
-  const presArr = (log && Array.isArray(log.pres) && log.pres.length > 1) ? log.pres : [];
-  if (presArr.length < 2) return '';
+  const tempArr = (log && Array.isArray(log.temp) && log.temp.length > 1) ? log.temp : [];
+  if (tempArr.length < 2) return '';
   const w = 110, h = 28, pad = 2;
-  const maxP = Math.max(10, ...presArr);
-  const pts = presArr.map((v, i) => {
-    const x = (i / (presArr.length - 1)) * w;
-    const y = h - pad - ((Math.max(0, v) / maxP) * (h - pad * 2));
+  const minRaw = Math.min(...tempArr);
+  const maxRaw = Math.max(...tempArr);
+  const mid = (minRaw + maxRaw) / 2;
+  const halfSpan = Math.max(2.5, (maxRaw - minRaw) / 2 + 0.5);
+  const minT = mid - halfSpan;
+  const maxT = mid + halfSpan;
+  const pts = tempArr.map((v, i) => {
+    const x = (i / (tempArr.length - 1)) * w;
+    const norm = Math.max(0, Math.min(1, (v - minT) / (maxT - minT)));
+    const y = h - pad - (norm * (h - pad * 2));
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(' ');
   const stroke = diagStatus === 'good' ? '#10b981' : (diagStatus === 'bad' ? '#ef4444' : (diagStatus === 'steam' ? '#38bdf8' : '#fbbf24'));
