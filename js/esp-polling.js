@@ -298,7 +298,8 @@ function procesarStatusOster(d, source = 'http') {
         const decStr = Number(pressureCfg.bTailG || 0) > 0.1 ? ` → ${Number(pressureCfg.bTailP).toFixed(1)}b (-${Number(pressureCfg.bTailG).toFixed(0)}g)` : '';
         const flwStr = Number(pressureCfg.bFlowL || 0) > 0.2 ? ` · ≤${Number(pressureCfg.bFlowL).toFixed(1)}g/s` : '';
         const tasteTag = (typeof isAsistenteSaborBbwActivo === 'function' && isAsistenteSaborBbwActivo()) ? ' · 🎯 Sabor' : '';
-        qSum.innerText = `${preStr}${pauStr} → ${Number(pressureCfg.bMaxP).toFixed(1)}b${decStr}${flwStr}${tasteTag}`;
+        const opvStr = `OPV ${Number(pressureCfg.pLim || 9.5).toFixed(1)}b`;
+        qSum.innerText = `${preStr}${pauStr} → ${Number(pressureCfg.bMaxP).toFixed(1)}b (${opvStr})${decStr}${flwStr}${tasteTag}`;
       } else if (pressureCfg.tStg1 <= 0.05 && pressureCfg.pTailG <= 0.1) {
         qSum.innerText = `Perfil Plano: ${pressureCfg.pStg2.toFixed(1)} bar (Tope OPV ${pressureCfg.pLim.toFixed(1)}b)`;
       } else {
@@ -640,6 +641,7 @@ function procesarStatusOster(d, source = 'http') {
             recordedAt: new Date().toISOString(),
             target: Math.round(d.objetivo || state.target || 0),
             grind: d.grind,
+            brewGrind: (Number(d.hasAdvice || 0) === 1 && d.prevGrind !== undefined) ? Number(d.prevGrind) : Number(d.grind ?? 2.5),
             extMode: d.extMode,
             expTime: Number(d.expTime || 30),
             tWeight: Number(d.tWeight || 0),
@@ -649,10 +651,14 @@ function procesarStatusOster(d, source = 'http') {
             bPreM: Number(d.bPreM ?? 0),
             bPreP: Number(d.bPreP ?? 3.0),
             bMaxP: Number(d.bMaxP ?? 9.0),
+            pLim: Number(d.pLim ?? 9.5),
             b1Drop: Number(d.b1Drop ?? 1),
-            bTailP: Number(d.bTailP ?? 6.0),
-            bTailG: Number(d.bTailG ?? 8.0),
-            bFlowL: Number(d.bFlowL ?? 2.4),
+            bTailP: Number(d.bTailP ?? 9.0),
+            bTailG: Number(d.bTailG ?? 0.0),
+            bFlowL: Number(d.bFlowL ?? 0.0),
+            sMinT: Number(d.sMinT ?? 0),
+            sAvgT: Number(d.sAvgT ?? 0),
+            sDropS: Number(d.sDropS ?? 0),
             espHasAdvice: Number(d.hasAdvice || 0) === 1,
             espGrindDelta: Number(d.grindDelta || 0),
             espPrevGrind: d.prevGrind !== undefined ? Number(d.prevGrind) : Number(d.grind || 2.5),

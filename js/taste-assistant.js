@@ -1,6 +1,9 @@
 // ==========================================
-// ASISTENTE DE SABOR V2 (FÍSICA BBW + CONVERGENCIA MULTI-SHOT)
+// ASISTENTE DE SABOR V3 (PRESIÓN FIJA 9.0b / OPV 9.5b + CONVERGENCIA MULTI-SHOT)
 // ==========================================
+
+const TASTE_FIXED_PRESSURE_BAR = 9.0;
+const TASTE_FIXED_OPV_BAR = 9.5;
 
 function clampTasteNum(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -47,29 +50,30 @@ function calcularMicrasDf54Js(desde, hasta) {
 function obtenerLimitesTempPorTueste(beanMeta) {
   const roast = String((beanMeta && beanMeta.roastLevel) || '').toLowerCase();
   if (/claro|light|n[oó]rdic/.test(roast)) {
-    return { minT: 90, maxT: 97 };
+    return { minT: 91, maxT: 97 };
   }
   if (/oscuro|dark|french|italian/.test(roast)) {
-    return { minT: 87, maxT: 94 };
+    return { minT: 86, maxT: 93 };
   }
-  return { minT: 88, maxT: 96 };
+  return { minT: 89, maxT: 96 };
 }
 
 function normalizarRecetaSabor(raw) {
   const r = raw || {};
-  const bMaxP = clampTasteNum(roundTaste1(r.bMaxP ?? 9.0), 4.0, 12.0);
+  const bMaxP = clampTasteNum(roundTaste1(r.bMaxP ?? TASTE_FIXED_PRESSURE_BAR), 4.0, TASTE_FIXED_OPV_BAR);
   return {
     temp: clampTasteNum(Math.round(Number(r.temp ?? 93)), 80, 105),
     ratio: clampTasteNum(roundTaste1(r.ratio ?? 2.0), 1.0, 4.0),
     pre: clampTasteNum(Math.round(Number(r.pre ?? 3)), 0, 15),
     pausa: clampTasteNum(Math.round(Number(r.pausa ?? 3)), 0, 15),
     bPreM: Number(r.bPreM) === 1 ? 1 : 0,
-    bPreP: clampTasteNum(roundTaste1(r.bPreP ?? 3.0), 1.0, 9.5),
+    bPreP: clampTasteNum(roundTaste1(r.bPreP ?? 3.0), 1.0, 9.0),
     bMaxP,
+    pLim: clampTasteNum(roundTaste1(r.pLim ?? TASTE_FIXED_OPV_BAR), 3.0, 15.0),
     b1Drop: (r.b1Drop === undefined ? 1 : (Number(r.b1Drop) !== 0 ? 1 : 0)),
-    bTailP: clampTasteNum(roundTaste1(r.bTailP ?? 6.0), 2.0, bMaxP),
-    bTailG: clampTasteNum(Math.round(Number(r.bTailG ?? 8) * 2) / 2, 0, 30),
-    bFlowL: clampTasteNum(roundTaste1(r.bFlowL ?? 2.4), 0.0, 5.0),
+    bTailP: clampTasteNum(roundTaste1(r.bTailP ?? TASTE_FIXED_PRESSURE_BAR), 2.0, bMaxP),
+    bTailG: clampTasteNum(Math.round(Number(r.bTailG ?? 0) * 2) / 2, 0, 30),
+    bFlowL: clampTasteNum(roundTaste1(r.bFlowL ?? 0.0), 0.0, 5.0),
     grind: clampTasteNum(roundTaste1(r.grind ?? 2.5), 0.0, 9.0),
     expTime: clampTasteNum(Math.round(Number(r.expTime ?? 30)), 10, 90)
   };
@@ -79,8 +83,20 @@ function analizarFisicaShotParaSabor(log, stats, meta, fallbackTargetTemp) {
   const temps = (log && Array.isArray(log.temp)) ? log.temp.filter((t) => Number(t) > 20) : [];
   const targetT = Number((meta && meta.target) || fallbackTargetTemp || 93);
   const earlyWindow = temps.slice(0, 20);
-  const minStartT = earlyWindow.length ? Math.min(...earlyWindow) : targetT;
-  const startTempDrop = earlyWindow.length ? roundTaste1(Math.max(0, targetT - minStartT)) : 0;
+  const minFromLog = earlyWindow.length ? Math.min(...earlyWindow) : targetT;
+  const minFromEsp = (meta && Number(meta.sMinT) > 20) ? Number(meta.sMinT) : minFromLog;
+  const minStartT = Math.min(minFromLog, minFromEsp);
+  const startTempDrop = (earlyWindow.length || (meta && Number(meta.sMinT) > 20))
+    ? roundTaste1(Math.max(0, targetT - minStartT))
+    : 0;
+
+  let firstDropSec = (meta && Number(meta.sDropS) > 0.1) ? roundTaste1(Number(meta.sDropS)) : null;
+  if (firstDropSec === null && stats && stats.firstDropSec !== null && stats.firstDropSec !== undefined) {
+    firstDropSec = roundTaste1(Number(stats.firstDropSec));
+  } else if (firstDropSec === null && log && Array.isArray(log.weight)) {
+    const idxDrop = log.weight.findIndex((w, idx) => idx >= 2 && Number(w) >= 0.3);
+    if (idxDrop >= 0) firstDropSec = roundTaste1(idxDrop * 0.5);
+  }
 
   const avgP = Number((stats && (stats.avgPMain || stats.avgPVal)) || 0);
   const avgFlow = Number((stats && stats.avgFlow) || 0);
@@ -95,7 +111,8 @@ function analizarFisicaShotParaSabor(log, stats, meta, fallbackTargetTemp) {
 
   return {
     startTempDrop,
-    coldStart: startTempDrop >= 1.8,
+    coldStart: startTempDrop >= 1.5,
+    firstDropSec,
     puckResistance,
     flowSpikeRatio,
     flowSurge: flowSpikeRatio >= 1.85
@@ -146,7 +163,10 @@ function buscarConvergenciaMultiShot(taste, currentRecipe, beanHistory) {
     oppRecipe: oppR,
     midTemp: Math.round(lerp(curR.temp, oppR.temp)),
     midRatio: roundTaste1(lerp(curR.ratio, oppR.ratio)),
-    midBMaxP: roundTaste1(lerp(curR.bMaxP, oppR.bMaxP))
+    midPre: Math.round(lerp(curR.pre, oppR.pre)),
+    midPausa: Math.round(lerp(curR.pausa, oppR.pausa)),
+    midExpTime: Math.round(lerp(curR.expTime, oppR.expTime)),
+    midGrind: roundTaste1(lerp(curR.grind, oppR.grind))
   };
 }
 
@@ -170,7 +190,8 @@ function calcularAjustePorSabor(rawTaste, ctx) {
   const espDiag = (ctx && ctx.espDiag) || {};
   const physics = (ctx && ctx.physics) || {
     startTempDrop: Number(tel.startTempDrop || 0),
-    coldStart: Number(tel.startTempDrop || 0) >= 1.8,
+    coldStart: Number(tel.startTempDrop || 0) >= 1.5,
+    firstDropSec: tel.firstDropSec !== undefined ? tel.firstDropSec : null,
     puckResistance: null,
     flowSpikeRatio: 1.0,
     flowSurge: false
@@ -183,33 +204,65 @@ function calcularAjustePorSabor(rawTaste, ctx) {
   const peakP = Number(tel.peakP || 0);
   const avgTemp = Number(tel.avgTemp || 0);
   const targetTemp = Number(tel.targetTemp || recipe.temp || 93);
+  const firstDropSec = (physics.firstDropSec !== null && physics.firstDropSec !== undefined)
+    ? Number(physics.firstDropSec)
+    : null;
   const { minT, maxT } = obtenerLimitesTempPorTueste(beanMeta);
 
-  const next = { ...recipe };
+  // Política fija solicitada: presión principal siempre en 9.0 bar y tope OPV digital en 9.5 bar
+  const next = {
+    ...recipe,
+    bMaxP: TASTE_FIXED_PRESSURE_BAR,
+    pLim: TASTE_FIXED_OPV_BAR,
+    bTailG: 0,
+    bTailP: TASTE_FIXED_PRESSURE_BAR,
+    bFlowL: 0
+  };
   const changes = [];
   const espGrindDelta = Number(espDiag.grindDelta || 0);
   const espAdjustedGrind = Boolean(espDiag.hasAdvice && Math.abs(espGrindDelta) >= 0.05);
+  const brewedGrind = clampTasteNum(roundTaste1(
+    (espDiag.brewGrind !== undefined && espDiag.brewGrind !== null)
+      ? espDiag.brewGrind
+      : (espAdjustedGrind && espDiag.prevGrind !== undefined ? espDiag.prevGrind : recipe.grind)
+  ), 0.0, 9.0);
+  next.grind = brewedGrind;
 
   let headline = '';
   let reason = '';
   let usedBisection = false;
   let grindAdvice = {
     action: 'keep',
-    from: recipe.grind,
-    to: recipe.grind,
+    from: brewedGrind,
+    to: brewedGrind,
     delta: 0,
     microns: 0,
     alreadyAppliedByEsp: false,
-    note: `Mantén la molienda DF54 en ${fmtTasteComma(recipe.grind)}.`
+    note: `Mantén la molienda DF54 en ${fmtTasteComma(brewedGrind)} (extracción fija 9,0b · OPV 9,5b).`
   };
 
   if (taste === 'balanced') {
+    if (dur >= 16 && dur <= 50 && Math.abs(dur - recipe.expTime) >= 1.5) {
+      next.expTime = clampTasteNum(Math.round(dur), 15, 55);
+      changes.push({ key: 'expTime', label: 'Tiempo Meta', from: `${recipe.expTime}s`, to: `${next.expTime}s`, autoApplied: true });
+    }
+    if (Math.abs(next.bMaxP - recipe.bMaxP) >= 0.05) {
+      changes.push({ key: 'bMaxP', label: 'Presión Fija', from: `${recipe.bMaxP.toFixed(1)}b`, to: `${next.bMaxP.toFixed(1)}b`, autoApplied: true });
+    }
+    if (Math.abs(next.pLim - recipe.pLim) >= 0.05) {
+      changes.push({ key: 'pLim', label: 'OPV Digital', from: `${recipe.pLim.toFixed(1)}b`, to: `${next.pLim.toFixed(1)}b`, autoApplied: true });
+    }
+    if (espAdjustedGrind && Math.abs(brewedGrind - recipe.grind) >= 0.05) {
+      grindAdvice.note = `Shot balanceado tal como se extrajo: fijamos DF54 en ${fmtTasteComma(brewedGrind)} (anulando auto-ajuste previo a ${fmtTasteComma(recipe.grind)}).`;
+    } else {
+      grindAdvice.note = `Mantén DF54 en ${fmtTasteComma(brewedGrind)}. Receta dulce y equilibrada guardada a 9,0b (OPV 9,5b).`;
+    }
     return {
       taste: 'balanced',
-      headline: '⚖️ ¡Espresso balanceado! Receta confirmada',
-      reason: 'Sin cambios pendientes: se fijan estos parámetros (incluyendo perfil BBW de 1ª gota, declinación y tope de caudal) para este grano.',
+      headline: '⚖️ ¡Espresso balanceado! Receta fija a 9,0 bar',
+      reason: 'Guardamos Temperatura, Ratio, Tiempo Meta, Pre-infusión, Bloom y DF54 exactos con presión principal fija en 9,0b y OPV en 9,5b.',
       nextRecipe: next,
-      changes: [],
+      changes,
       grindAdvice,
       waterAdvice: '',
       physics,
@@ -217,46 +270,44 @@ function calcularAjustePorSabor(rawTaste, ctx) {
     };
   }
 
-  const convergence = buscarConvergenciaMultiShot(taste, recipe, beanHistory);
+  const convergence = buscarConvergenciaMultiShot(taste, { ...recipe, grind: brewedGrind }, beanHistory);
 
   if (taste === 'chan_mixed') {
-    // Ácido + Amargo simultáneo = firma clásica de canalización: NO subir ratio ni afinar DF54
+    // Ácido + Amargo simultáneo = canalización: hidratar mejor sin tocar presión de 9.0 bar ni afinar en vano
     next.b1Drop = 1;
-    next.pre = clampTasteNum(recipe.pre + 2, 3, 8);
-    next.pausa = clampTasteNum(recipe.pausa + 1, 2, 6);
+    next.bPreM = 0;
+    next.bPreP = 2.5;
+    next.pre = clampTasteNum(recipe.pre + 2, 4, 10);
+    next.pausa = clampTasteNum(recipe.pausa + 2, 2, 6);
     if (dur > 4 && dur < expTime - 2) {
       next.expTime = clampTasteNum(recipe.expTime + 2, 18, 55);
     }
-    if (recipe.bMaxP > 7.5) {
-      next.bMaxP = clampTasteNum(roundTaste1(recipe.bMaxP - 0.8), 7.5, 12.0);
+    if (recipe.ratio > 2.2) {
+      next.ratio = clampTasteNum(roundTaste1(recipe.ratio - 0.1), 1.6, 2.6);
     }
-    if (recipe.bTailG < 6) {
-      next.bTailG = 8;
-      next.bTailP = clampTasteNum(Math.min(6.0, next.bMaxP - 1.5), 4.0, next.bMaxP);
-    }
-    const targetFlowCap = recipe.bFlowL > 0.2 ? roundTaste1(recipe.bFlowL - 0.2) : 2.1;
-    next.bFlowL = clampTasteNum(targetFlowCap, 1.7, 2.4);
 
     grindAdvice = {
       action: 'keep',
-      from: recipe.grind,
-      to: recipe.grind,
+      from: brewedGrind,
+      to: brewedGrind,
       delta: 0,
       microns: 0,
       alreadyAppliedByEsp: false,
-      note: `Mantén DF54 en ${fmtTasteComma(recipe.grind)} y mejora WDT/nivelado/tamp: ácido+amargo indica canalización, no falta de molienda.`
+      note: `Mantén DF54 en ${fmtTasteComma(brewedGrind)} y mejora WDT/nivelado/tamp: ácido+amargo indica canalización.`
     };
-    headline = '⚡ Ácido + Amargo → Corrección anti-canalización';
-    reason = `Bajamos la presión máxima, activamos pre-infusión por 1ª gota, declinación suave y limitamos el caudal a ${next.bFlowL.toFixed(1)} g/s para proteger la pastilla.`;
+    headline = '⚡ Ácido + Amargo → Hidratación suave a 9,0 bar';
+    reason = 'Presión principal fija en 9,0b (OPV 9,5b). Alargamos pre-infusión suave (2,5b + 1ª gota) y pausa Bloom para saturar parejo la pastilla sin canalizar.';
   } else if (esSaborAcido(taste)) {
     const isSevere = (taste === 'sour_high');
-    const isChannelingFast = (dur > 4 && dur < expTime - 4 && peakP < 5.0) || Boolean(physics.flowSurge && dur < expTime - 1);
-    const isFast = (dur > 4 && dur < expTime - 2.5 && !isChannelingFast);
+    const fastPreDrop = (firstDropSec !== null && firstDropSec > 0.5 && firstDropSec < 3.0);
+    const slowPreDrop = (firstDropSec !== null && firstDropSec >= 10.5);
+    const isChannelingFast = (dur > 4 && dur < expTime - 4 && peakP < 5.5) || Boolean(physics.flowSurge && dur < expTime - 1) || (fastPreDrop && dur < expTime - 2);
+    const isFast = (dur > 4 && dur < expTime - 2.0 && !isChannelingFast);
     const isSlowOrOnTime = !isChannelingFast && !isFast;
-    const coldAvg = (avgTemp > 20 && avgTemp < targetTemp - 1.5);
+    const coldAvg = (avgTemp > 20 && avgTemp < targetTemp - 1.2);
     const coldSag = Boolean(physics.coldStart);
 
-    // 1. Temperatura (con consideración de caída térmica inicial y bisección si hubo rebote previo)
+    // 1. Temperatura (respetando rango del tueste + caída térmica real)
     let tempStep = isSevere ? 2 : 1;
     if (!isSevere && (coldAvg || coldSag || recipe.temp <= 91)) tempStep = 2;
     let candTemp = clampTasteNum(recipe.temp + tempStep, minT, maxT);
@@ -264,129 +315,125 @@ function calcularAjustePorSabor(rawTaste, ctx) {
     // 2. Ratio BBW
     let candRatio = recipe.ratio;
     if (isSlowOrOnTime) {
-      candRatio = clampTasteNum(roundTaste1(recipe.ratio + (isSevere ? 0.2 : 0.1)), 1.5, 2.8);
-    } else if (isFast && recipe.ratio < 2.3) {
-      candRatio = clampTasteNum(roundTaste1(recipe.ratio + 0.1), 1.5, 2.5);
+      candRatio = clampTasteNum(roundTaste1(recipe.ratio + (isSevere ? 0.2 : 0.1)), 1.5, 2.7);
+    } else if (isFast && recipe.ratio < 2.2) {
+      candRatio = clampTasteNum(roundTaste1(recipe.ratio + 0.1), 1.5, 2.4);
     }
 
-    // 3. Presión máx
-    let candMaxP = recipe.bMaxP;
-    if ((isChannelingFast || (isSlowOrOnTime && isSevere)) && recipe.bMaxP > 8.0) {
-      const presFloor = isChannelingFast ? 8.0 : 8.2;
-      const steppedP = roundTaste1(recipe.bMaxP - 0.5);
-      candMaxP = steppedP >= presFloor ? steppedP : (recipe.bMaxP > 8.5 ? 8.5 : recipe.bMaxP);
+    // 3. Pre-infusión, Pausa Bloom y Tiempo Meta (presión siempre 9.0b)
+    let candPre = slowPreDrop
+      ? clampTasteNum(recipe.pre, 2, 8)
+      : clampTasteNum(recipe.pre + (isSevere ? 2 : 1), 2, 10);
+    let candPausa = clampTasteNum(recipe.pausa + 1, 1, 6);
+    let candExpTime = clampTasteNum(recipe.expTime + (isSevere ? 3 : 2), 18, 55);
+    let candGrind = brewedGrind;
+
+    if (isChannelingFast || isFast) {
+      const step = (brewedGrind >= 1.2 && ((expTime - dur) >= 4.0 || isSevere)) ? 0.2 : 0.1;
+      candGrind = clampTasteNum(roundTaste1(brewedGrind - step), 0.0, 9.0);
     }
 
-    // Si existe un shot opuesto (amargo) reciente para este grano, converger al punto medio
+    // Convergencia multi-shot (punto medio Ácido ↔ Amargo)
     if (convergence && isSlowOrOnTime) {
       if (convergence.midTemp !== recipe.temp) {
         candTemp = clampTasteNum(convergence.midTemp, minT, maxT);
         usedBisection = true;
       }
       if (Math.abs(convergence.midRatio - recipe.ratio) >= 0.05) {
-        candRatio = clampTasteNum(convergence.midRatio, 1.5, 2.8);
+        candRatio = clampTasteNum(convergence.midRatio, 1.5, 2.7);
         usedBisection = true;
       }
-      if (Math.abs(convergence.midBMaxP - recipe.bMaxP) >= 0.2) {
-        candMaxP = clampTasteNum(convergence.midBMaxP, 7.5, 10.0);
+      if (convergence.midPre !== recipe.pre) {
+        candPre = clampTasteNum(convergence.midPre, 1, 10);
+        usedBisection = true;
+      }
+      if (convergence.midPausa !== recipe.pausa) {
+        candPausa = clampTasteNum(convergence.midPausa, 0, 6);
+        usedBisection = true;
+      }
+      if (convergence.midExpTime !== recipe.expTime) {
+        candExpTime = clampTasteNum(convergence.midExpTime, 18, 55);
+        usedBisection = true;
+      }
+      if (Math.abs(convergence.midGrind - brewedGrind) >= 0.05) {
+        candGrind = clampTasteNum(convergence.midGrind, 0.0, 9.0);
         usedBisection = true;
       }
     }
 
     next.temp = candTemp;
     next.ratio = candRatio;
-    next.bMaxP = candMaxP;
-
-    // 4. Física BBW: pre-infusión por 1ª gota, bloom, tiempo meta, declinación al final y tope de caudal
     next.b1Drop = 1;
-    next.pre = clampTasteNum(recipe.pre + (isSevere ? 2 : 1), 2, 8);
-    next.pausa = clampTasteNum(recipe.pausa + 1, 1, 6);
-    next.expTime = clampTasteNum(recipe.expTime + (isSevere ? 4 : 2), 18, 55);
-    if (recipe.bPreM === 0 && isSlowOrOnTime && recipe.bPreP < 3.5) {
-      next.bPreP = clampTasteNum(roundTaste1(recipe.bPreP + 0.5), 1.5, 3.5);
-    }
-    // Activar declinación final si estaba apagada para poder alargar ratio sin arrastrar amargor
-    if (recipe.bTailG < 4) {
-      next.bTailG = 8;
-      next.bTailP = clampTasteNum(Math.min(6.0, next.bMaxP - 1.5), 4.0, next.bMaxP);
-    } else if (next.bTailP > next.bMaxP) {
-      next.bTailP = next.bMaxP;
-    }
-    if (isChannelingFast || physics.flowSurge) {
-      const targetCap = recipe.bFlowL > 0.2 ? roundTaste1(recipe.bFlowL - 0.2) : 2.2;
-      next.bFlowL = clampTasteNum(targetCap, 1.8, 2.5);
+    next.bPreM = 0;
+    next.pre = candPre;
+    next.pausa = candPausa;
+    next.expTime = candExpTime;
+    next.grind = candGrind;
+    if (isSlowOrOnTime && recipe.bPreP < 3.5) {
+      next.bPreP = clampTasteNum(roundTaste1(recipe.bPreP + 0.5), 2.0, 3.5);
+    } else if (isChannelingFast) {
+      next.bPreP = 2.5;
     }
 
-    // 5. Molienda DF54
-    if (espAdjustedGrind && espGrindDelta < -0.05) {
-      const prevG = Number(espDiag.prevGrind ?? recipe.grind);
-      const um = calcularMicrasDf54Js(prevG, recipe.grind);
+    const grindDiff = roundTaste1(candGrind - brewedGrind);
+    if (Math.abs(grindDiff) >= 0.05) {
+      const um = calcularMicrasDf54Js(brewedGrind, candGrind);
       grindAdvice = {
-        action: 'finer',
-        from: prevG,
-        to: recipe.grind,
-        delta: roundTaste1(recipe.grind - prevG),
+        action: grindDiff < 0 ? 'finer' : 'coarser',
+        from: brewedGrind,
+        to: candGrind,
+        delta: grindDiff,
         microns: um,
-        alreadyAppliedByEsp: true,
-        note: `Ajuste DF54 manual pendiente: gira el dial de ${fmtTasteComma(prevG)} a ${fmtTasteComma(recipe.grind)} (${um}µm) como indicó la cafetera.`
+        alreadyAppliedByEsp: false,
+        note: `Gira manualmente el dial del DF54 de ${fmtTasteComma(brewedGrind)} a ${fmtTasteComma(candGrind)} (${grindDiff > 0 ? '+' : ''}${fmtTasteComma(grindDiff)} / ${um > 0 ? '+' : ''}${um}µm)${isChannelingFast ? ' y mejora WDT/tamp.' : '.'}`
       };
-    } else if (isChannelingFast || isFast) {
-      const step = (recipe.grind >= 1.2 && ((expTime - dur) >= 4.0 || isSevere)) ? 0.2 : 0.1;
-      const newGrind = clampTasteNum(roundTaste1(recipe.grind - step), 0.0, 9.0);
-      next.grind = newGrind;
-      const um = calcularMicrasDf54Js(recipe.grind, newGrind);
-      if (Math.abs(newGrind - recipe.grind) >= 0.05) {
-        grindAdvice = {
-          action: 'finer',
-          from: recipe.grind,
-          to: newGrind,
-          delta: roundTaste1(newGrind - recipe.grind),
-          microns: um,
-          alreadyAppliedByEsp: false,
-          note: `Gira manualmente el dial del DF54 a ${fmtTasteComma(newGrind)} (${fmtTasteComma(newGrind - recipe.grind)} / ${um}µm)${isChannelingFast ? ' y revisa WDT/compactación.' : '.'}`
-        };
-      }
     } else {
       grindAdvice = {
         action: 'keep',
-        from: recipe.grind,
-        to: recipe.grind,
+        from: brewedGrind,
+        to: brewedGrind,
         delta: 0,
         microns: 0,
         alreadyAppliedByEsp: false,
-        note: `Mantén DF54 en ${fmtTasteComma(recipe.grind)}: el tiempo (${dur.toFixed(1)}s) ya está en rango; afinar más podría canalizar.`
+        note: `Mantén DF54 en ${fmtTasteComma(brewedGrind)}: el tiempo (${dur.toFixed(1)}s) ya está en rango; subimos extracción con Temperatura, Pre-infusión y Ratio a 9,0b.`
       };
     }
 
     if (usedBisection) {
-      headline = '🎯 Convergencia inteligente (punto medio Ácido ↔ Amargo)';
-      reason = `Combinamos este shot con tu extracción previa de este grano para converger al punto dulce exacto sin pasarnos de temperatura ni ratio.`;
+      headline = '🎯 Convergencia multi-shot (punto medio Ácido ↔ Amargo)';
+      reason = 'Interpolamos Temperatura, Ratio, Pre-infusión, Pausa y Tiempo Meta con tu shot amargo previo para caer en el punto dulce a 9,0b (OPV 9,5b).';
     } else if (isChannelingFast) {
-      headline = '🍋 Ácido por flujo rápido / posible canalización';
-      reason = `Salió rápido (${dur.toFixed(1)}s | Pico ${peakP.toFixed(1)}b${physics.flowSurge ? ` | Pico flujo ${physics.flowSpikeRatio}x` : ''}). Activamos tope de caudal, pre-infusión por 1ª gota y mayor energía térmica.`;
+      headline = '🍋 Ácido por flujo rápido / canalización (9,0b fijo)';
+      reason = `Salió rápido (${dur.toFixed(1)}s${firstDropSec !== null ? ` · 1ª gota ${firstDropSec.toFixed(1)}s` : ''} | Pico ${peakP.toFixed(1)}b). Subimos temperatura, pre-infusión suave + 1ª gota y afinamos DF54.`;
     } else if (isFast) {
       headline = isSevere ? '🍋 Muy ácido por sub-extracción rápida' : '🍊 Algo ácido por flujo rápido';
-      reason = `Terminó antes de la meta (${dur.toFixed(1)}s vs ${expTime}s). Subimos temperatura, hidratación por 1ª gota y afinamos DF54.`;
+      reason = `Terminó antes de la meta (${dur.toFixed(1)}s vs ${expTime}s). Subimos Temperatura, Tiempo Meta, Pre-infusión y afinamos DF54 manteniendo 9,0b (OPV 9,5b).`;
     } else {
       headline = isSevere
-        ? '🍋 Muy ácido con tiempo en rango → Boost completo sin atascar'
+        ? '🍋 Muy ácido con tiempo en rango → Boost térmico y pre-infusión'
         : '🍊 Algo ácido con tiempo en rango → Ajuste fino hacia dulzor';
-      const coldNote = coldSag ? ` Detectamos caída térmica inicial de ${physics.startTempDrop.toFixed(1)}°C.` : '';
-      reason = `Tiempo (${dur.toFixed(1)}s) y presión (${peakP.toFixed(1)}b) en rango.${coldNote} Subimos Ratio BBW + Temperatura con pre-infusión por 1ª gota y declinación final para extraer dulzor sin amargor.`;
+      const coldNote = coldSag ? ` Detectamos caída térmica inicial de -${physics.startTempDrop.toFixed(1)}°C.` : '';
+      reason = `Tiempo (${dur.toFixed(1)}s) y presión (${peakP.toFixed(1)}b) estables.${coldNote} Subimos Temperatura, Pre-infusión/Bloom y Ratio a 9,0b constantes para extraer dulzor sin amargor.`;
     }
   } else if (esSaborAmargo(taste)) {
     const isSevere = (taste === 'bitter_high');
-    const isSlowOrHighP = (dur > expTime + 2.5 || peakP >= 9.8);
+    const isSlowOrHighP = (dur > expTime + 2.0 || peakP >= 9.4 || (firstDropSec !== null && firstDropSec >= 11.0));
+    const coldAvg = (avgTemp > 20 && avgTemp < targetTemp - 1.5);
 
-    let tempStep = isSevere ? (recipe.temp >= 94 ? 2 : 1) : 1;
+    let tempStep = isSevere ? (recipe.temp >= 93 ? 2 : 1) : 1;
+    if (coldAvg && tempStep > 1) tempStep = 1;
     let candTemp = clampTasteNum(recipe.temp - tempStep, minT, maxT);
 
     const ratioStep = isSlowOrHighP ? 0.1 : (isSevere ? 0.2 : 0.1);
-    let candRatio = clampTasteNum(roundTaste1(recipe.ratio - ratioStep), 1.5, 2.8);
+    let candRatio = clampTasteNum(roundTaste1(recipe.ratio - ratioStep), 1.5, 2.7);
+    let candPre = clampTasteNum(recipe.pre - (isSevere ? 2 : 1), 1, 8);
+    let candPausa = clampTasteNum(recipe.pausa - (isSevere ? 2 : 1), 0, 6);
+    let candExpTime = clampTasteNum(recipe.expTime - (isSevere ? 4 : 2), 18, 55);
+    let candGrind = brewedGrind;
 
-    let candMaxP = recipe.bMaxP;
-    if (recipe.bMaxP > (isSevere ? 7.8 : 8.4)) {
-      candMaxP = clampTasteNum(roundTaste1(recipe.bMaxP - 0.5), 7.5, 12.0);
+    if (isSlowOrHighP) {
+      const step = (dur - expTime >= 4.0 || isSevere) ? 0.2 : 0.1;
+      candGrind = clampTasteNum(roundTaste1(brewedGrind + step), 0.0, 9.0);
     }
 
     if (convergence && !isSlowOrHighP) {
@@ -395,80 +442,68 @@ function calcularAjustePorSabor(rawTaste, ctx) {
         usedBisection = true;
       }
       if (Math.abs(convergence.midRatio - recipe.ratio) >= 0.05) {
-        candRatio = clampTasteNum(convergence.midRatio, 1.5, 2.8);
+        candRatio = clampTasteNum(convergence.midRatio, 1.5, 2.7);
         usedBisection = true;
       }
-      if (Math.abs(convergence.midBMaxP - recipe.bMaxP) >= 0.2) {
-        candMaxP = clampTasteNum(convergence.midBMaxP, 7.5, 10.0);
+      if (convergence.midPre !== recipe.pre) {
+        candPre = clampTasteNum(convergence.midPre, 1, 10);
+        usedBisection = true;
+      }
+      if (convergence.midPausa !== recipe.pausa) {
+        candPausa = clampTasteNum(convergence.midPausa, 0, 6);
+        usedBisection = true;
+      }
+      if (convergence.midExpTime !== recipe.expTime) {
+        candExpTime = clampTasteNum(convergence.midExpTime, 18, 55);
+        usedBisection = true;
+      }
+      if (Math.abs(convergence.midGrind - brewedGrind) >= 0.05) {
+        candGrind = clampTasteNum(convergence.midGrind, 0.0, 9.0);
         usedBisection = true;
       }
     }
 
     next.temp = candTemp;
     next.ratio = candRatio;
-    next.bMaxP = candMaxP;
-    next.pre = clampTasteNum(recipe.pre - (isSevere ? 2 : 1), 1, 8);
-    next.pausa = clampTasteNum(recipe.pausa - (isSevere ? 2 : 1), 0, 6);
-    next.expTime = clampTasteNum(recipe.expTime - (isSevere ? 4 : 2), 18, 55);
+    next.pre = candPre;
+    next.pausa = candPausa;
+    next.expTime = candExpTime;
+    next.grind = candGrind;
 
-    // Declinación final suaviza taninos amargos al cierre del shot
-    if (recipe.bTailG < 4) {
-      next.bTailG = 8;
-      next.bTailP = clampTasteNum(Math.min(5.5, next.bMaxP - 1.5), 4.0, next.bMaxP);
-    } else if (isSevere && recipe.bTailP > 5.0) {
-      next.bTailP = clampTasteNum(roundTaste1(recipe.bTailP - 0.5), 4.0, next.bMaxP);
-    }
-
-    if (espAdjustedGrind && espGrindDelta > 0.05) {
-      const prevG = Number(espDiag.prevGrind ?? recipe.grind);
-      const um = calcularMicrasDf54Js(prevG, recipe.grind);
+    const grindDiff = roundTaste1(candGrind - brewedGrind);
+    if (Math.abs(grindDiff) >= 0.05) {
+      const um = calcularMicrasDf54Js(brewedGrind, candGrind);
       grindAdvice = {
-        action: 'coarser',
-        from: prevG,
-        to: recipe.grind,
-        delta: roundTaste1(recipe.grind - prevG),
+        action: grindDiff > 0 ? 'coarser' : 'finer',
+        from: brewedGrind,
+        to: candGrind,
+        delta: grindDiff,
         microns: um,
-        alreadyAppliedByEsp: true,
-        note: `Ajuste DF54 manual pendiente: sube el dial de ${fmtTasteComma(prevG)} a ${fmtTasteComma(recipe.grind)} (+${um}µm) como indicó la cafetera.`
+        alreadyAppliedByEsp: false,
+        note: `Gira manualmente el dial del DF54 de ${fmtTasteComma(brewedGrind)} a ${fmtTasteComma(candGrind)} (${grindDiff > 0 ? '+' : ''}${fmtTasteComma(grindDiff)} / ${um > 0 ? '+' : ''}${um}µm).`
       };
-    } else if (isSlowOrHighP) {
-      const step = (dur - expTime >= 4.0 || isSevere) ? 0.2 : 0.1;
-      const newGrind = clampTasteNum(roundTaste1(recipe.grind + step), 0.0, 9.0);
-      next.grind = newGrind;
-      const um = calcularMicrasDf54Js(recipe.grind, newGrind);
-      if (Math.abs(newGrind - recipe.grind) >= 0.05) {
-        grindAdvice = {
-          action: 'coarser',
-          from: recipe.grind,
-          to: newGrind,
-          delta: roundTaste1(newGrind - recipe.grind),
-          microns: um,
-          alreadyAppliedByEsp: false,
-          note: `Gira manualmente el dial del DF54 a ${fmtTasteComma(newGrind)} (+${fmtTasteComma(newGrind - recipe.grind)} / +${um}µm).`
-        };
-      }
     } else {
       grindAdvice = {
         action: 'keep',
-        from: recipe.grind,
-        to: recipe.grind,
+        from: brewedGrind,
+        to: brewedGrind,
         delta: 0,
         microns: 0,
         alreadyAppliedByEsp: false,
-        note: `Mantén DF54 en ${fmtTasteComma(recipe.grind)}: recortamos Ratio, Temperatura y activamos declinación final para limpiar la cola amarga.`
+        note: `Mantén DF54 en ${fmtTasteComma(brewedGrind)}: recortamos Temperatura, Ratio, Pre-infusión y Tiempo Meta manteniendo 9,0b (OPV 9,5b).`
       };
     }
 
     if (usedBisection) {
-      headline = '🎯 Convergencia inteligente (punto medio Amargo ↔ Ácido)';
-      reason = `Interpolamos entre este shot y tu shot ácido previo para caer justo en el punto balanceado de este grano.`;
+      headline = '🎯 Convergencia multi-shot (punto medio Amargo ↔ Ácido)';
+      reason = 'Interpolamos Temperatura, Ratio, Pre-infusión, Pausa y Tiempo Meta con tu shot ácido previo manteniendo 9,0b (OPV 9,5b).';
     } else {
       headline = isSlowOrHighP
-        ? '🪵 Amargo por sobre-extracción lenta / presión alta'
-        : (isSevere ? '🪵 Muy amargo → Recorte fuerte de cola y temperatura' : '🍫 Algo amargo → Suavizado final de extracción');
+        ? '🪵 Amargo por sobre-extracción lenta (9,0b fijo)'
+        : (isSevere ? '🪵 Muy amargo → Recorte de Temp, Pre-infusión y Ratio' : '🍫 Algo amargo → Ajuste fino de cola y temperatura');
       reason = isSlowOrHighP
-        ? `Extracción exigida (${dur.toFixed(1)}s | Pico ${peakP.toFixed(1)} bar). Bajamos temperatura, acortamos ratio, activamos declinación y engrosamos molienda.`
-        : `Tiempo en rango (${dur.toFixed(1)}s). Acortamos ratio, bajamos temperatura y declinamos presión al final para eliminar astringencia.`;
+        ? `Extracción lenta (${dur.toFixed(1)}s vs ${expTime}s | Pico ${peakP.toFixed(1)}b). Bajamos Temperatura, acortamos Pre-infusión/Ratio/Meta y engrosamos DF54 a 9,0b constantes.`
+        : `Tiempo en rango (${dur.toFixed(1)}s). Bajamos Temperatura, acortamos Ratio, Pre-infusión y Tiempo Meta manteniendo 9,0b (OPV 9,5b) para limpiar la astringencia.`;
     }
   }
 
@@ -478,40 +513,29 @@ function calcularAjustePorSabor(rawTaste, ctx) {
   if (Math.abs(next.ratio - recipe.ratio) >= 0.05) {
     changes.push({ key: 'ratio', label: 'Ratio BBW', from: `1:${recipe.ratio.toFixed(1)}`, to: `1:${next.ratio.toFixed(1)}`, autoApplied: true });
   }
-  if (next.b1Drop !== recipe.b1Drop) {
-    changes.push({ key: 'b1Drop', label: 'Pre-inf 1ª Gota', from: recipe.b1Drop ? 'ON' : 'OFF', to: next.b1Drop ? 'ON' : 'OFF', autoApplied: true });
+  if (next.expTime !== recipe.expTime) {
+    changes.push({ key: 'expTime', label: 'Tiempo Meta', from: `${recipe.expTime}s`, to: `${next.expTime}s`, autoApplied: true });
   }
   if (next.pre !== recipe.pre) {
-    changes.push({ key: 'pre', label: 'Pre-infusión máx', from: `${recipe.pre}s`, to: `${next.pre}s`, autoApplied: true });
+    changes.push({ key: 'pre', label: 'Pre-infusión', from: `${recipe.pre}s`, to: `${next.pre}s`, autoApplied: true });
   }
   if (next.pausa !== recipe.pausa) {
     changes.push({ key: 'pausa', label: 'Pausa Bloom', from: `${recipe.pausa}s`, to: `${next.pausa}s`, autoApplied: true });
   }
-  if (next.expTime !== recipe.expTime) {
-    changes.push({ key: 'expTime', label: 'Tiempo Meta', from: `${recipe.expTime}s`, to: `${next.expTime}s`, autoApplied: true });
+  if (next.b1Drop !== recipe.b1Drop) {
+    changes.push({ key: 'b1Drop', label: 'Pre-inf 1ª Gota', from: recipe.b1Drop ? 'ON' : 'OFF', to: next.b1Drop ? 'ON' : 'OFF', autoApplied: true });
   }
   if (Math.abs(next.bPreP - recipe.bPreP) >= 0.05) {
     changes.push({ key: 'bPreP', label: 'Pres. Pre-inf', from: `${recipe.bPreP.toFixed(1)}b`, to: `${next.bPreP.toFixed(1)}b`, autoApplied: true });
   }
   if (Math.abs(next.bMaxP - recipe.bMaxP) >= 0.05) {
-    changes.push({ key: 'bMaxP', label: 'Límite Presión', from: `${recipe.bMaxP.toFixed(1)}b`, to: `${next.bMaxP.toFixed(1)}b`, autoApplied: true });
+    changes.push({ key: 'bMaxP', label: 'Presión Fija', from: `${recipe.bMaxP.toFixed(1)}b`, to: `${next.bMaxP.toFixed(1)}b`, autoApplied: true });
   }
-  if (Math.abs(next.bTailG - recipe.bTailG) >= 0.1 || Math.abs(next.bTailP - recipe.bTailP) >= 0.05) {
-    const fromTail = recipe.bTailG > 0.1 ? `${recipe.bTailP.toFixed(1)}b (-${recipe.bTailG.toFixed(0)}g)` : 'OFF';
-    const toTail = next.bTailG > 0.1 ? `${next.bTailP.toFixed(1)}b (-${next.bTailG.toFixed(0)}g)` : 'OFF';
-    if (fromTail !== toTail) {
-      changes.push({ key: 'bTail', label: 'Declinación', from: fromTail, to: toTail, autoApplied: true });
-    }
+  if (Math.abs(next.pLim - recipe.pLim) >= 0.05) {
+    changes.push({ key: 'pLim', label: 'OPV Digital', from: `${recipe.pLim.toFixed(1)}b`, to: `${next.pLim.toFixed(1)}b`, autoApplied: true });
   }
-  if (Math.abs(next.bFlowL - recipe.bFlowL) >= 0.05) {
-    const fromFlw = recipe.bFlowL > 0.2 ? `${recipe.bFlowL.toFixed(1)} g/s` : 'OFF';
-    const toFlw = next.bFlowL > 0.2 ? `${next.bFlowL.toFixed(1)} g/s` : 'OFF';
-    if (fromFlw !== toFlw) {
-      changes.push({ key: 'bFlowL', label: 'Tope Caudal', from: fromFlw, to: toFlw, autoApplied: true });
-    }
-  }
-  if (Math.abs(next.grind - recipe.grind) >= 0.05) {
-    changes.push({ key: 'grind', label: 'DF54 (Manual)', from: fmtTasteComma(recipe.grind), to: fmtTasteComma(next.grind), autoApplied: false });
+  if (Math.abs(next.grind - brewedGrind) >= 0.05) {
+    changes.push({ key: 'grind', label: 'DF54 (Manual)', from: fmtTasteComma(brewedGrind), to: fmtTasteComma(next.grind), autoApplied: false });
   }
 
   return {
@@ -566,12 +590,13 @@ function obtenerRecetaActualParaSabor(meta) {
     pausa: m.pausa ?? ls.pausa ?? prof.pausa ?? 3,
     bPreM: m.bPreM ?? ls.bPreM ?? prof.bPreM ?? pc.bPreM ?? 0,
     bPreP: m.bPreP ?? ls.bPreP ?? prof.bPreP ?? pc.bPreP ?? 3.0,
-    bMaxP: m.bMaxP ?? ls.bMaxP ?? prof.bMaxP ?? pc.bMaxP ?? 9.0,
+    bMaxP: m.bMaxP ?? ls.bMaxP ?? prof.bMaxP ?? pc.bMaxP ?? TASTE_FIXED_PRESSURE_BAR,
+    pLim: m.pLim ?? ls.pLim ?? pc.pLim ?? TASTE_FIXED_OPV_BAR,
     b1Drop: m.b1Drop ?? ls.b1Drop ?? prof.b1Drop ?? pc.b1Drop ?? 1,
-    bTailP: m.bTailP ?? ls.bTailP ?? prof.bTailP ?? pc.bTailP ?? 6.0,
-    bTailG: m.bTailG ?? ls.bTailG ?? prof.bTailG ?? pc.bTailG ?? 8.0,
-    bFlowL: m.bFlowL ?? ls.bFlowL ?? prof.bFlowL ?? pc.bFlowL ?? 2.4,
-    grind: m.grind ?? ls.grind ?? prof.grind ?? 2.5,
+    bTailP: m.bTailP ?? ls.bTailP ?? prof.bTailP ?? pc.bTailP ?? TASTE_FIXED_PRESSURE_BAR,
+    bTailG: m.bTailG ?? ls.bTailG ?? prof.bTailG ?? pc.bTailG ?? 0.0,
+    bFlowL: m.bFlowL ?? ls.bFlowL ?? prof.bFlowL ?? pc.bFlowL ?? 0.0,
+    grind: m.brewGrind ?? m.grind ?? ls.grind ?? prof.grind ?? 2.5,
     expTime: m.expTime ?? ls.expTime ?? prof.expTime ?? 30
   });
 }
@@ -595,6 +620,7 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
     pressureCfg.bPreM = norm.bPreM;
     pressureCfg.bPreP = norm.bPreP;
     pressureCfg.bMaxP = norm.bMaxP;
+    pressureCfg.pLim = norm.pLim;
     pressureCfg.b1Drop = norm.b1Drop;
     pressureCfg.bTailP = norm.bTailP;
     pressureCfg.bTailG = norm.bTailG;
@@ -632,6 +658,7 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
       bPreM: norm.bPreM,
       bPreP: norm.bPreP,
       bMaxP: norm.bMaxP,
+      pLim: norm.pLim,
       b1Drop: norm.b1Drop,
       bTailP: norm.bTailP,
       bTailG: norm.bTailG,
@@ -649,6 +676,7 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
       expTime: norm.expTime,
       bPreP: norm.bPreP,
       bMaxP: norm.bMaxP,
+      pLim: norm.pLim,
       grind: norm.grind
     });
     if (typeof renderHmiUi === 'function' && typeof isHmiPreviewOpen === 'function' && isHmiPreviewOpen()) {
@@ -664,6 +692,7 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
   setVal('wGrind', norm.grind.toFixed(1));
   setVal('wBbwPreP', norm.bPreP.toFixed(1));
   setVal('wBbwMaxP', norm.bMaxP.toFixed(1));
+  setVal('maqPresLim', norm.pLim.toFixed(1));
   setVal('wBbwTailP', norm.bTailP.toFixed(1));
   setVal('wBbwTailG', Math.round(norm.bTailG));
   setVal('wBbwFlowL', norm.bFlowL.toFixed(1));
@@ -689,7 +718,7 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
   if (typeof state === 'undefined' || !state.stm) {
     osterJobs.push(fetchWithTimeout(`http://192.168.1.68/setTemp?val=${norm.temp}`));
   }
-  const q = `extMode=1&pre=${norm.pre}&pausa=${norm.pausa}&expTime=${norm.expTime}&tRatio=${norm.ratio.toFixed(1)}&useRatio=1&bPreM=${norm.bPreM}&bPreP=${norm.bPreP.toFixed(1)}&bMaxP=${norm.bMaxP.toFixed(1)}&b1Drop=${norm.b1Drop}&bTailP=${norm.bTailP.toFixed(1)}&bTailG=${norm.bTailG.toFixed(1)}&bFlowL=${norm.bFlowL.toFixed(1)}&grind=${norm.grind.toFixed(1)}`;
+  const q = `extMode=1&pre=${norm.pre}&pausa=${norm.pausa}&expTime=${norm.expTime}&tRatio=${norm.ratio.toFixed(1)}&useRatio=1&bPreM=${norm.bPreM}&bPreP=${norm.bPreP.toFixed(1)}&bMaxP=${norm.bMaxP.toFixed(1)}&pLim=${norm.pLim.toFixed(1)}&b1Drop=${norm.b1Drop}&bTailP=${norm.bTailP.toFixed(1)}&bTailG=${norm.bTailG.toFixed(1)}&bFlowL=${norm.bFlowL.toFixed(1)}&grind=${norm.grind.toFixed(1)}`;
   osterJobs.push(fetchWithTimeout(`http://192.168.1.68/setSettings?${q}`));
 
   try {
@@ -839,15 +868,18 @@ function renderizarPanelSaborModal(cfg) {
   if (telPillsEl) {
     telPillsEl.innerHTML = '';
     const ph = existingTf.physics || null;
-    if (ph && !existingTf.reverted) {
-      const mPills = [];
-      if (ph.puckResistance !== null && ph.puckResistance !== undefined) {
+    if (!existingTf.reverted) {
+      const mPills = ['🔒 Presión 9,0b · OPV 9,5b'];
+      if (ph && ph.firstDropSec !== null && ph.firstDropSec !== undefined) {
+        mPills.push(`1ª gota: ${Number(ph.firstDropSec).toFixed(1)}s`);
+      }
+      if (ph && ph.puckResistance !== null && ph.puckResistance !== undefined) {
         mPills.push(`Resistencia pastilla: ${Number(ph.puckResistance).toFixed(1)} bar/(g/s)²`);
       }
-      if (ph.startTempDrop >= 0.5) {
+      if (ph && ph.startTempDrop >= 0.5) {
         mPills.push(`Caída térmica inicio: -${Number(ph.startTempDrop).toFixed(1)}°C`);
       }
-      if (ph.flowSpikeRatio >= 1.5) {
+      if (ph && ph.flowSpikeRatio >= 1.5) {
         mPills.push(`Pico/Prom flujo: ${Number(ph.flowSpikeRatio).toFixed(1)}x${ph.flowSurge ? ' (Canalización)' : ''}`);
       }
       telPillsEl.hidden = mPills.length === 0;
@@ -904,6 +936,35 @@ function renderizarPanelSaborModal(cfg) {
     }
   }
 
+  const tunerEl = document.getElementById('chartTasteTunerGrid');
+  if (tunerEl) {
+    if (!existingTf.reverted && existingTf.after) {
+      const a = normalizarRecetaSabor(existingTf.after);
+      tunerEl.hidden = false;
+      const items = [
+        { key: 'temp', label: 'Temp', val: `${a.temp}°C`, step: 1 },
+        { key: 'ratio', label: 'Ratio', val: `1:${a.ratio.toFixed(1)}`, step: 0.1 },
+        { key: 'expTime', label: 'Tiempo Meta', val: `${a.expTime}s`, step: 1 },
+        { key: 'pre', label: 'Pre-infusión', val: `${a.pre}s`, step: 1 },
+        { key: 'pausa', label: 'Pausa Bloom', val: `${a.pausa}s`, step: 1 },
+        { key: 'grind', label: 'DF54', val: fmtTasteComma(a.grind), step: 0.1 }
+      ];
+      tunerEl.innerHTML = items.map((it) => `
+        <div class="taste-tuner-tile">
+          <span class="taste-tuner-lbl">${it.label}</span>
+          <div class="taste-tuner-ctrl">
+            <button type="button" aria-label="Bajar ${it.label}" onclick="ajustarParametroSaborDirecto('${it.key}', -${it.step})">−</button>
+            <b>${it.val}</b>
+            <button type="button" aria-label="Subir ${it.label}" onclick="ajustarParametroSaborDirecto('${it.key}', ${it.step})">+</button>
+          </div>
+        </div>
+      `).join('');
+    } else {
+      tunerEl.hidden = true;
+      tunerEl.innerHTML = '';
+    }
+  }
+
   if (undoBtn) {
     const canUndo = !existingTf.reverted && Array.isArray(existingTf.changes) && existingTf.changes.length > 0;
     undoBtn.hidden = !canUndo;
@@ -951,6 +1012,7 @@ async function registrarSaborShot(rawTaste) {
     hasAdvice: Boolean(meta && meta.espHasAdvice),
     grindDelta: Number((meta && meta.espGrindDelta) || 0),
     prevGrind: (meta && meta.espPrevGrind !== undefined) ? Number(meta.espPrevGrind) : baselineRecipe.grind,
+    brewGrind: (meta && meta.brewGrind !== undefined) ? Number(meta.brewGrind) : ((meta && meta.espPrevGrind !== undefined) ? Number(meta.espPrevGrind) : baselineRecipe.grind),
     grindReason: (meta && meta.espGrindReason) || ''
   };
 
@@ -960,8 +1022,9 @@ async function registrarSaborShot(rawTaste) {
       dur: shownDur,
       expTime: Number((meta && meta.expTime) || baselineRecipe.expTime || 30),
       peakP: Number(stats.peakPVal || log.maxP || 0),
-      avgTemp: Number(stats.avgTVal || 0),
+      avgTemp: Number((meta && meta.sAvgT > 20 ? meta.sAvgT : stats.avgTVal) || 0),
       targetTemp: targetTempRef,
+      firstDropSec: physics.firstDropSec,
       dosis,
       peso: Number(stats.maxW || 0)
     },
@@ -1023,6 +1086,49 @@ async function registrarSaborShot(rawTaste) {
       : `🎯 Ajuste aplicado (${plan.changes.length} cambio${plan.changes.length === 1 ? '' : 's'}) ✔`;
     mostrarToast(msg, taste === 'balanced' ? '#10b981' : '#f59e0b', 3200);
   }
+}
+
+async function ajustarParametroSaborDirecto(key, delta) {
+  if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+  const { idx, log, meta } = obtenerContextoShotActivoParaSabor();
+  const tf = meta && meta.tasteFeedback;
+  if (!tf || tf.reverted || !tf.after) return;
+
+  const after = normalizarRecetaSabor(tf.after);
+  if (key === 'temp') after.temp = clampTasteNum(Math.round(after.temp + delta), 80, 105);
+  else if (key === 'ratio') after.ratio = clampTasteNum(roundTaste1(after.ratio + delta), 1.0, 4.0);
+  else if (key === 'expTime') after.expTime = clampTasteNum(Math.round(after.expTime + delta), 10, 90);
+  else if (key === 'pre') after.pre = clampTasteNum(Math.round(after.pre + delta), 0, 15);
+  else if (key === 'pausa') after.pausa = clampTasteNum(Math.round(after.pausa + delta), 0, 15);
+  else if (key === 'grind') after.grind = clampTasteNum(roundTaste1(after.grind + delta), 0.0, 9.0);
+  after.bMaxP = TASTE_FIXED_PRESSURE_BAR;
+  after.pLim = TASTE_FIXED_OPV_BAR;
+  after.bTailG = 0;
+  after.bTailP = TASTE_FIXED_PRESSURE_BAR;
+
+  const before = normalizarRecetaSabor(tf.before || after);
+  const nextChanges = [];
+  if (after.temp !== before.temp) nextChanges.push({ key: 'temp', label: 'Temperatura', from: `${before.temp}°C`, to: `${after.temp}°C`, autoApplied: true });
+  if (Math.abs(after.ratio - before.ratio) >= 0.05) nextChanges.push({ key: 'ratio', label: 'Ratio BBW', from: `1:${before.ratio.toFixed(1)}`, to: `1:${after.ratio.toFixed(1)}`, autoApplied: true });
+  if (after.expTime !== before.expTime) nextChanges.push({ key: 'expTime', label: 'Tiempo Meta', from: `${before.expTime}s`, to: `${after.expTime}s`, autoApplied: true });
+  if (after.pre !== before.pre) nextChanges.push({ key: 'pre', label: 'Pre-infusión', from: `${before.pre}s`, to: `${after.pre}s`, autoApplied: true });
+  if (after.pausa !== before.pausa) nextChanges.push({ key: 'pausa', label: 'Pausa Bloom', from: `${before.pausa}s`, to: `${after.pausa}s`, autoApplied: true });
+  if (Math.abs(after.grind - before.grind) >= 0.05) nextChanges.push({ key: 'grind', label: 'DF54 (Manual)', from: fmtTasteComma(before.grind), to: fmtTasteComma(after.grind), autoApplied: false });
+
+  const syncRes = await aplicarRecetaSaborEnHardware(after, meta);
+  const nextTf = {
+    ...tf,
+    after,
+    changes: nextChanges,
+    syncStatusText: construirTextoEstadoSyncSabor(syncRes, false, tf.taste)
+  };
+  const updatedMeta = guardarTasteFeedbackEnShot(idx, meta, nextTf);
+  renderizarPanelSaborModal({
+    mode: typeof chartModalMode !== 'undefined' ? chartModalMode : 'post_shot',
+    log,
+    meta: updatedMeta,
+    diag: updatedMeta.diag || null
+  });
 }
 
 async function deshacerAjusteSaborShot() {

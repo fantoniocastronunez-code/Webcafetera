@@ -769,17 +769,17 @@
           </div>
           <div class="setting-group">
             <label for="wBbwTailP">Declinación final BBW (bar)</label>
-            <input type="number" id="wBbwTailP" step="0.5" min="2.0" max="12.0" value="6.0"
+            <input type="number" id="wBbwTailP" step="0.5" min="2.0" max="12.0" value="9.0"
               oninput="actualizarResumenPresionBbw()">
           </div>
           <div class="setting-group">
             <label for="wBbwTailG">Declinar últimos gramos (0=off)</label>
-            <input type="number" id="wBbwTailG" step="1" min="0" max="30" value="8"
+            <input type="number" id="wBbwTailG" step="1" min="0" max="30" value="0"
               oninput="actualizarResumenPresionBbw()">
           </div>
           <div class="setting-group">
             <label for="wBbwFlowL">Tope caudal anti-canal (g/s, 0=off)</label>
-            <input type="number" id="wBbwFlowL" step="0.1" min="0" max="5.0" value="2.4"
+            <input type="number" id="wBbwFlowL" step="0.1" min="0" max="5.0" value="0"
               oninput="actualizarResumenPresionBbw()">
           </div>
         </fieldset>
@@ -846,7 +846,7 @@
           </div>
           <div class="setting-group">
             <label for="maqPresLim">Tope OPV Digital (bar)</label>
-            <input type="number" id="maqPresLim" min="3.0" max="15.0" step="0.1" value="10.0">
+            <input type="number" id="maqPresLim" min="3.0" max="15.0" step="0.1" value="9.5">
           </div>
           <div
             style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#94a3b8; margin:6px 0 12px;">
@@ -1056,9 +1056,9 @@
         <div class="taste-head">
           <div class="taste-title-wrap">
             <span class="taste-title">☕ ¿CÓMO ESTUVO EL SABOR?</span>
-            <span id="chartTasteModeChip" class="taste-mode-chip">BBW · Auto-Balance</span>
+            <span id="chartTasteModeChip" class="taste-mode-chip">BBW · 9,0b (OPV 9,5b)</span>
           </div>
-          <span id="chartTasteHint" class="taste-sub">Elige tu percepción en taza para ajustar automáticamente la próxima extracción.</span>
+          <span id="chartTasteHint" class="taste-sub">Ajusta Temperatura, Ratio, Tiempo Meta, Pre-infusión, Bloom y DF54 manteniendo presión fija en 9,0 bar (OPV 9,5 bar).</span>
         </div>
         <div class="taste-btn-grid">
           <button type="button" id="btnTasteSourHigh" class="taste-btn is-sour" onclick="registrarSaborShot('sour_high')">
@@ -1112,6 +1112,7 @@
           <div id="chartTasteTelemetryPills" class="taste-diff-list" hidden></div>
           <div id="chartTasteResultReason" class="taste-result-reason"></div>
           <div id="chartTasteDiffList" class="taste-diff-list"></div>
+          <div id="chartTasteTunerGrid" class="taste-tuner-grid" hidden></div>
           <div id="chartTasteGrindNote" class="taste-grind-note" hidden></div>
           <div id="chartTasteWaterNote" class="taste-water-note" hidden></div>
           <div id="chartTasteSyncStatus" class="taste-sync-status"></div>
@@ -1731,7 +1732,7 @@
                     </div>
                     <div class="hmi-param-tile"><span>Tope OPV</span>
                       <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pLim',-0.5)">-</button><b
-                          id="hmiCfgPLim">10.0b</b><button type="button" onclick="hmiEditCfg('pLim',0.5)">+</button>
+                          id="hmiCfgPLim">9.5b</b><button type="button" onclick="hmiEditCfg('pLim',0.5)">+</button>
                       </div>
                     </div>
                   </div>

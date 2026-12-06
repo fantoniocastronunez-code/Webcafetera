@@ -950,6 +950,80 @@ dialog.report-dialog::backdrop {
   color: #e2e8f0;
 }
 
+.taste-tuner-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 2px;
+}
+
+@media (max-width: 760px) {
+  .taste-tuner-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 460px) {
+  .taste-tuner-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.taste-tuner-grid[hidden] {
+  display: none;
+}
+
+.taste-tuner-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 5px;
+  background: #0b1220;
+  border: 1px solid #26354d;
+  border-radius: 8px;
+}
+
+.taste-tuner-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.taste-tuner-ctrl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  inline-size: 100%;
+}
+
+.taste-tuner-ctrl b {
+  font-size: 12.5px;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.taste-tuner-ctrl button {
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #172133;
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.taste-tuner-ctrl button:hover {
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+
 .history-taste-chip.is-chan {
   border-color: rgba(167, 139, 250, 0.55);
   background: rgba(139, 92, 246, 0.16);

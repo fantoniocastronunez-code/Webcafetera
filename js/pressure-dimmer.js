@@ -3,7 +3,7 @@
 // ==========================================
 let pressureCfg = {
   dMin: 60,
-  pLim: 10.0,
+  pLim: 9.5,
   pProf: true,
   pMan: 9.0,
   pStg1: 3.5,
@@ -15,9 +15,9 @@ let pressureCfg = {
   bPreP: 3.0,
   bMaxP: 9.0,
   b1Drop: 1,
-  bTailP: 6.0,
-  bTailG: 8.0,
-  bFlowL: 2.4,
+  bTailP: 9.0,
+  bTailG: 0.0,
+  bFlowL: 0.0,
   bFlowCap: 0,
   pTarget: 9.0,
   pStage: 0,
@@ -67,9 +67,9 @@ function actualizarResumenPresionBbw() {
   const preP = parseFloat(String(document.getElementById('wBbwPreP')?.value || pressureCfg.bPreP || 3.0).replace(',', '.')) || 3.0;
   const maxP = parseFloat(String(document.getElementById('wBbwMaxP')?.value || pressureCfg.bMaxP || 9.0).replace(',', '.')) || 9.0;
   const firstDrop = document.getElementById('wBbwFirstDrop')?.checked ?? (pressureCfg.b1Drop !== 0);
-  const tailP = parseFloat(String(document.getElementById('wBbwTailP')?.value || pressureCfg.bTailP || 6.0).replace(',', '.')) || 6.0;
-  const tailG = Math.max(0, parseFloat(String(document.getElementById('wBbwTailG')?.value ?? pressureCfg.bTailG ?? 8).replace(',', '.')) || 0);
-  const flowL = Math.max(0, parseFloat(String(document.getElementById('wBbwFlowL')?.value ?? pressureCfg.bFlowL ?? 2.4).replace(',', '.')) || 0);
+  const tailP = parseFloat(String(document.getElementById('wBbwTailP')?.value || pressureCfg.bTailP || 9.0).replace(',', '.')) || 9.0;
+  const tailG = Math.max(0, parseFloat(String(document.getElementById('wBbwTailG')?.value ?? pressureCfg.bTailG ?? 0).replace(',', '.')) || 0);
+  const flowL = Math.max(0, parseFloat(String(document.getElementById('wBbwFlowL')?.value ?? pressureCfg.bFlowL ?? 0).replace(',', '.')) || 0);
 
   const preRow = document.getElementById('wBbwPrePRow');
   const preInp = document.getElementById('wBbwPreP');
@@ -84,18 +84,19 @@ function actualizarResumenPresionBbw() {
   const pauLabel = pauSec > 0 ? ` → Pausa ${pauSec}s (0%)` : '';
   const tailLabel = tailG > 0.1 ? ` → Declina a ${Math.min(tailP, maxP).toFixed(1)}b (-${tailG.toFixed(0)}g)` : '';
   const flowLabel = flowL > 0.2 ? ` · Tope ${flowL.toFixed(1)}g/s` : '';
+  const opvLabel = ` (OPV ${Number(pressureCfg.pLim || 9.5).toFixed(1)}b)`;
   const tasteOn = document.getElementById('wTasteAssist')?.checked ?? (typeof isAsistenteSaborBbwActivo === 'function' ? isAsistenteSaborBbwActivo() : true);
   const tasteLabel = tasteOn ? ' · 🎯 Sabor ON' : '';
-  el.innerText = `Secuencia BBW: ${preLabel}${pauLabel} → Máx ${maxP.toFixed(1)}b${tailLabel}${flowLabel}${tasteLabel}`;
+  el.innerText = `Secuencia BBW: ${preLabel}${pauLabel} → Fija ${maxP.toFixed(1)}b${opvLabel}${tailLabel}${flowLabel}${tasteLabel}`;
 }
 
 function enviarPresionRapida(val, immediate = false) {
   const isBbw = isModoBbwActivo();
   const numVal = Math.round(Number(val) * 10) / 10;
   let minVal = 0.0;
-  let maxVal = Number(pressureCfg.pLim || 10.0);
+  let maxVal = Number(pressureCfg.pLim || 9.5);
   if (state.pmp) {
-    maxVal = isBbw ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
+    maxVal = isBbw ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 9.5);
   } else if (isBbw) {
     minVal = 4.0;
     maxVal = 12.0;

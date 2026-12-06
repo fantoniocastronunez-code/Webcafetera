@@ -16,7 +16,7 @@ let hmiState = {
   tiempo: 0.0, peso: 0.0, flow: 0.0, ble: 0, bat: 0, cooldown: 0,
   extMode: 0, tWeight: 36.0, effWeight: 36.0, tRatio: 2.0, dose: 18.0, bean: '',
   tank: 1000, tEmpty: 0, dMin: 60, offset: -5.0,
-  pStg1: 3.5, tStg1: 5.0, pStg2: 9.0, pStg3: 6.0, pTailG: 10.0, pLim: 10.0,
+  pStg1: 3.5, tStg1: 5.0, pStg2: 9.0, pStg3: 6.0, pTailG: 10.0, pLim: 9.5,
   pre: 3, pausa: 3, bPreP: 3.0, bMaxP: 9.0, grind: 2.5, recGrind: 2.5,
   prevGrind: 2.5, grindDelta: 0.0, grindUm: 0, grindReason: 'OK',
   sTemp: 0, sPres: 0, peakP: 0.0, hasAdvice: 0
@@ -525,7 +525,7 @@ function renderHmiUi() {
   setTxt('hmiCfgPStg2', `${Number(d.pStg2 ?? 9.0).toFixed(1)}b`);
   setTxt('hmiCfgPStg3', `${Number(d.pStg3 ?? 6.0).toFixed(1)}b`);
   setTxt('hmiCfgPTailG', `${Math.round(d.pTailG ?? 10)}g`);
-  setTxt('hmiCfgPLim', `${Number(d.pLim ?? 10.0).toFixed(1)}b`);
+  setTxt('hmiCfgPLim', `${Number(d.pLim ?? 9.5).toFixed(1)}b`);
   setTxt('hmiCfgPre', `${Math.round(d.pre ?? 3)}s`);
   setTxt('hmiCfgPausa', `${Math.round(d.pausa ?? 3)}s`);
   setTxt('hmiCfgBPreP', `${Number(d.bPreP ?? 3.0).toFixed(1)}b`);

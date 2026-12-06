@@ -199,7 +199,7 @@ function abrirAjustesMaquina(tabId = 't-maq') {
   const dm = document.getElementById('maqDimMin');
   if (dm) dm.value = Math.max(5, Math.min(90, Math.round(Number(pressureCfg.dMin || 60))));
   const pl = document.getElementById('maqPresLim');
-  if (pl) pl.value = Number(pressureCfg.pLim || 10.0).toFixed(1);
+  if (pl) pl.value = Number(pressureCfg.pLim || 9.5).toFixed(1);
   const zs = document.getElementById('maqZeroSensVal');
   if (zs) zs.innerText = `${Number(pressureCfg.pZeroV ?? 0.5).toFixed(3)} V = 0.0 bar`;
   actualizarHintVacMaquina();
@@ -315,14 +315,14 @@ function aplicarEstadoModoVisual(isBbwMode) {
     const qs = document.getElementById('quickPresSlider');
     if (qs) {
       qs.min = isBbwMode ? '4.0' : '0';
-      qs.max = isBbwMode ? '12.0' : Number(pressureCfg.pLim || 10.0).toFixed(1);
+      qs.max = isBbwMode ? Number(pressureCfg.pLim || 9.5).toFixed(1) : Number(pressureCfg.pLim || 9.5).toFixed(1);
       qs.value = activeBar.toFixed(1);
       syncPresSlider(qs);
     }
     const qv = document.getElementById('valQuickPresBar');
     if (qv) qv.innerText = `${activeBar.toFixed(1)} bar`;
     const dimBadge = document.getElementById('valDimmerBadge');
-    const activeCeil = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
+    const activeCeil = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 9.5);
     if (dimBadge) dimBadge.innerText = `${pressureCfg.dimmer}% · Tope ${activeCeil.toFixed(1)}b`;
   }
 }
@@ -479,9 +479,9 @@ function cargarPerfil(num, aplicarEnEsp32 = true) {
   if (prePEl) prePEl.value = bPreP.toFixed(1);
   if (maxPEl) maxPEl.value = bMaxP.toFixed(1);
   const b1Drop = Number(p.b1Drop !== undefined ? p.b1Drop : pressureCfg.b1Drop ?? 1) !== 0;
-  const bTailP = Number(p.bTailP !== undefined ? p.bTailP : pressureCfg.bTailP ?? 6.0);
-  const bTailG = Number(p.bTailG !== undefined ? p.bTailG : pressureCfg.bTailG ?? 8.0);
-  const bFlowL = Number(p.bFlowL !== undefined ? p.bFlowL : pressureCfg.bFlowL ?? 2.4);
+  const bTailP = Number(p.bTailP !== undefined ? p.bTailP : pressureCfg.bTailP ?? 9.0);
+  const bTailG = Number(p.bTailG !== undefined ? p.bTailG : pressureCfg.bTailG ?? 0.0);
+  const bFlowL = Number(p.bFlowL !== undefined ? p.bFlowL : pressureCfg.bFlowL ?? 0.0);
   const b1DropEl = document.getElementById('wBbwFirstDrop');
   const bTailPEl = document.getElementById('wBbwTailP');
   const bTailGEl = document.getElementById('wBbwTailG');
@@ -532,7 +532,7 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
   const bPreP = Math.max(1.0, Math.min(9.5, parseFloat(valNum('wBbwPreP')) || 3.0));
   const bMaxP = Math.max(4.0, Math.min(12.0, parseFloat(valNum('wBbwMaxP')) || 9.0));
   const b1Drop = document.getElementById('wBbwFirstDrop')?.checked ? 1 : 0;
-  const bTailP = Math.max(2.0, Math.min(bMaxP, parseFloat(valNum('wBbwTailP')) || 6.0));
+  const bTailP = Math.max(2.0, Math.min(bMaxP, parseFloat(valNum('wBbwTailP')) || 9.0));
   const bTailG = Math.max(0, Math.min(30, Math.round((parseFloat(valNum('wBbwTailG')) || 0) * 2) / 2));
   const bFlowL = Math.max(0, Math.min(5.0, Math.round((parseFloat(valNum('wBbwFlowL')) || 0) * 10) / 10));
   const tasteAssistChk = document.getElementById('wTasteAssist');
@@ -659,7 +659,7 @@ function saveSettings() {
   lockInputsUntil = Date.now() + 2500;
   lockPresSliderUntil = Date.now() + 2500;
   const dMin = Math.max(5, Math.min(90, Math.round(parseFloat(valNum('maqDimMin')) || 60)));
-  const pLim = Math.max(3.0, Math.min(15.0, parseFloat(valNum('maqPresLim')) || 10.0));
+  const pLim = Math.max(3.0, Math.min(15.0, parseFloat(valNum('maqPresLim')) || 9.5));
   const ffGain = Math.max(0, Math.min(25, parseFloat(valNum('maqFfGain')) || 6.0));
   const fTgtEn = document.getElementById('maqFlowTgtEn')?.checked ? 1 : 0;
   const fTgt = Math.max(0.5, Math.min(4.5, parseFloat(valNum('maqFlowTgt')) || 2.0));
