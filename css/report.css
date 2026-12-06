@@ -595,6 +595,7 @@ dialog.report-dialog::backdrop {
   border-radius: 10px;
   padding: 10px 14px;
   inline-size: 100%;
+  flex-shrink: 0;
   text-align: left;
   color: var(--text);
   font-size: 12px;
