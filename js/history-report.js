@@ -27,6 +27,19 @@ let pendingShotMeta = null;
 let historyRetryTimer = null;
 let metaPorShot = JSON.parse(localStorage.getItem('shot_meta_historial')) || {};
 
+function isSameShotRecord(a, b) {
+  if (!a || !b) return false;
+  if (Number(a.id || 0) > 0 && Number(b.id || 0) > 0 && Number(a.id) === Number(b.id)) return true;
+  const sa = calcHistorySig(a);
+  const sb = calcHistorySig(b);
+  if (sa && sb && sa === sb) return true;
+  if (Boolean(a.isSteam) !== Boolean(b.isSteam)) return false;
+  if (Math.abs(Number(a.duration || 0) - Number(b.duration || 0)) > 0.6) return false;
+  if (Math.abs(Number(a.maxP || 0) - Number(b.maxP || 0)) > 0.5) return false;
+  if (Math.abs(Number(a.maxT || 0) - Number(b.maxT || 0)) > 0.8) return false;
+  return true;
+}
+
 function calcHistorySig(log) {
   if (!log) return '';
   if (log.sig) return String(log.sig);
@@ -619,8 +632,12 @@ function fetchAndRenderHistory() {
         for (let i = 0; i < logs.length; i++) {
           const s = calcHistorySig(logs[i]);
           if (cachedTopSig && s === cachedTopSig) break;
-          if (!existingBySig.has(s)) {
-            const clone = { ...logs[i], sig: s, recordedAt: nowIso };
+          const dup = existingBySig.has(s) || globalHistory.some((ex) => isSameShotRecord(ex, logs[i]));
+          if (!dup) {
+            const shotIso = (logs[i].ts && Number(logs[i].ts) > 1700000000)
+              ? new Date(Number(logs[i].ts) * 1000).toISOString()
+              : nowIso;
+            const clone = { ...logs[i], sig: s, recordedAt: shotIso };
             if (!clone.isSteam && Number(clone.dose || 0) > 0) {
               clone.savedDose = Number(clone.dose).toFixed(1);
             }
@@ -642,10 +659,14 @@ function fetchAndRenderHistory() {
         for (let i = 0; i < logs.length; i++) {
           const s = calcHistorySig(logs[i]);
           if (s === lastTopHistorySig || s === cachedTopSig) break;
+          if (globalHistory.some((ex) => isSameShotRecord(ex, logs[i]))) continue;
+          const shotIso = (logs[i].ts && Number(logs[i].ts) > 1700000000)
+            ? new Date(Number(logs[i].ts) * 1000).toISOString()
+            : ((i === 0 && pendingShotMeta && pendingShotMeta.recordedAt) ? pendingShotMeta.recordedAt : nowIso);
           const entry = {
             ...logs[i],
             sig: s,
-            recordedAt: (i === 0 && pendingShotMeta && pendingShotMeta.recordedAt) ? pendingShotMeta.recordedAt : nowIso
+            recordedAt: shotIso
           };
           if (i === 0) {
             if (pendingLinkDose && !entry.isSteam && ultimaDosisPesada > 0) {
