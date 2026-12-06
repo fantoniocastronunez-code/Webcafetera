@@ -549,7 +549,7 @@ function renderHistoryCards() {
 
     infoDiv.innerHTML = `
       <div class="history-card-top">
-        <b style="color:var(--accent);">#${originalIndex + 1} · ${tipo}</b>
+        <b style="color:var(--accent);">#${globalHistory.length - originalIndex} · ${tipo}</b>
         ${fechaCorta ? `<span style="color:var(--muted); font-size:11px;">🕒 ${escapeHtmlSafe(fechaCorta)}</span>` : ''}
         ${beanLabel ? `<span style="color:var(--gold); font-size:11px; font-weight:600;">🫘 ${escapeHtmlSafe(beanLabel)}</span>` : ''}
         ${tasteChipHtml}
@@ -1140,7 +1140,7 @@ function generarCsvAjustesPid() {
       const grindStr = (meta && meta.grind !== undefined) ? ` | DF54:${Number(meta.grind).toFixed(1)}` : '';
       rows.push([
         'Historial_Reciente',
-        `Extraccion #${idx + 1}${dtTxt ? ` (${dtTxt})` : ''}`,
+        `Extraccion #${globalHistory.length - idx}${dtTxt ? ` (${dtTxt})` : ''}`,
         `shot_${idx + 1}`,
         `${Number(log.duration || 0).toFixed(1)}s | ${doseRatioStr}${grindStr} | T:${stats.minTVal.toFixed(1)}-${stats.maxTVal.toFixed(1)}C (Prom ${stats.avgTVal.toFixed(1)}C) | P.Max:${Number(log.maxP || 0).toFixed(1)}b`,
         'resumen',
@@ -1263,7 +1263,7 @@ function renderReportCanvas(log, stats, dosis, options = {}) {
     cmpLog = globalHistory[compareShotIndex];
     const cmpDose = parseFloat(dosisPorShot[compareShotIndex] || cmpLog.dose || 0) || 0;
     cmpStats = calcularAnalisisShot(cmpLog, cmpDose);
-    cmpLabel = `#${compareShotIndex + 1}`;
+    cmpLabel = `#${globalHistory.length - compareShotIndex}`;
   }
 
   let w = 0, h = 0;
@@ -1768,7 +1768,7 @@ function syncChartNavAndCompareControls(mode, currentLog) {
         const dtShort = formatearFechaHoraShot(item.recordedAt || (item.savedMeta && item.savedMeta.recordedAt), true);
         const bean = (!item.isSteam && ((metaPorShot[idx] && metaPorShot[idx].bean) || item.bean)) || '';
         const kind = item.isSteam ? 'Vapor' : `${Number(item.duration || 0).toFixed(0)}s`;
-        opt.textContent = `#${idx + 1}${dtShort ? ` · ${dtShort}` : ''}${bean ? ` · ${bean}` : ` · ${kind}`}`;
+        opt.textContent = `#${globalHistory.length - idx}${dtShort ? ` · ${dtShort}` : ''}${bean ? ` · ${bean}` : ` · ${kind}`}`;
         if (idx === activeIdx) opt.selected = true;
         shotSelect.appendChild(opt);
       });
@@ -1798,7 +1798,7 @@ function syncChartNavAndCompareControls(mode, currentLog) {
         opt.value = String(idx);
         const dtShort = formatearFechaHoraShot(item.recordedAt || (item.savedMeta && item.savedMeta.recordedAt), true);
         const bean = ((metaPorShot[idx] && metaPorShot[idx].bean) || item.bean) || '';
-        opt.textContent = `#${idx + 1}${dtShort ? ` · ${dtShort}` : ''}${bean ? ` · ${bean}` : ` (${Number(item.duration || 0).toFixed(0)}s)`}`;
+        opt.textContent = `#${globalHistory.length - idx}${dtShort ? ` · ${dtShort}` : ''}${bean ? ` · ${bean}` : ` (${Number(item.duration || 0).toFixed(0)}s)`}`;
         if (compareShotIndex === idx) opt.selected = true;
         cmpSelect.appendChild(opt);
       });
@@ -2090,7 +2090,7 @@ function verGraficoHistorial(index) {
 
   renderReportModalView({
     mode: 'history',
-    title: `INFORME: ${tipo} #${index + 1}`,
+    title: `INFORME: ${tipo} #${globalHistory.length - index}`,
     log,
     stats,
     dosis,
