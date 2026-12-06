@@ -605,6 +605,41 @@ function scheduleHistorySyncAfterShot(expectSavedGraph) {
   historyRetryTimer = setTimeout(attempt, 600);
 }
 
+function aplicarTasteRemotoEnEntry(entry, rawTaste) {
+  if (!entry || entry.isSteam) return false;
+  const cleanRaw = String(rawTaste || '').trim();
+  if (!cleanRaw || cleanRaw === 'none' || cleanRaw === 'reverted') return false;
+  const tasteKey = (typeof normalizarClaveSabor === 'function') ? normalizarClaveSabor(cleanRaw) : cleanRaw;
+  const curMeta = entry.savedMeta ? { ...entry.savedMeta } : {};
+  if (curMeta.tasteFeedback && !curMeta.tasteFeedback.reverted) {
+    const existingKey = (typeof normalizarClaveSabor === 'function')
+      ? normalizarClaveSabor(curMeta.tasteFeedback.taste)
+      : curMeta.tasteFeedback.taste;
+    if (existingKey === tasteKey) return false;
+  }
+  const labelMap = {
+    sour_high: '🍋 Muy Ácido — Registrado en HMI',
+    sour_low: '🍊 Algo Ácido — Registrado en HMI',
+    chan_mixed: '⚡ Ácido + Amargo (Canalización) — Registrado en HMI',
+    balanced: '⚖️ Equilibrado — Receta Confirmada en HMI',
+    bitter_low: '🍫 Algo Amargo — Registrado en HMI',
+    bitter_high: '🪵 Muy Amargo — Registrado en HMI'
+  };
+  curMeta.tasteFeedback = {
+    taste: tasteKey,
+    headline: labelMap[tasteKey] || `🎯 Sabor (${tasteKey}) — Registrado en HMI`,
+    reason: 'Calificado directamente desde la pantalla táctil HMI 7" / cafetera (.68).',
+    changes: [],
+    after: (typeof obtenerRecetaActualParaSabor === 'function') ? obtenerRecetaActualParaSabor(curMeta) : undefined,
+    reverted: false,
+    syncedFromEsp: true,
+    syncStatusText: '📱 Sincronizado desde HMI 7" / ESP32 (.68).',
+    ratedAt: new Date().toISOString()
+  };
+  entry.savedMeta = curMeta;
+  return true;
+}
+
 let historyFetchInFlight = null;
 function fetchAndRenderHistory() {
   if (historyFetchInFlight) return historyFetchInFlight;
@@ -646,6 +681,7 @@ function fetchAndRenderHistory() {
               clone.savedDose = ultimaDosisPesada.toFixed(1);
               pendingLinkDose = false;
             }
+            if (logs[i].taste) aplicarTasteRemotoEnEntry(clone, logs[i].taste);
             newFromEsp.push(clone);
           }
         }
@@ -682,6 +718,7 @@ function fetchAndRenderHistory() {
           } else if (!entry.isSteam && Number(entry.dose || 0) > 0) {
             entry.savedDose = Number(entry.dose).toFixed(1);
           }
+          if (logs[i].taste) aplicarTasteRemotoEnEntry(entry, logs[i].taste);
           newEntries.push(entry);
         }
         if (newEntries.length > 0) {
@@ -692,6 +729,28 @@ function fetchAndRenderHistory() {
           pendingShotMeta = null;
         }
       }
+      let remoteTasteUpdated = false;
+      for (let i = 0; i < logs.length; i++) {
+        if (!logs[i] || logs[i].isSteam || !logs[i].taste) continue;
+        const matchIdx = globalHistory.findIndex((ex) => isSameShotRecord(ex, logs[i]));
+        if (matchIdx >= 0 && aplicarTasteRemotoEnEntry(globalHistory[matchIdx], logs[i].taste)) {
+          if (typeof metaPorShot !== 'undefined') metaPorShot[matchIdx] = globalHistory[matchIdx].savedMeta;
+          remoteTasteUpdated = true;
+          if (typeof currentChartId !== 'undefined' && currentChartId === matchIdx) {
+            activeReportMeta = globalHistory[matchIdx].savedMeta;
+            const modalOpenEl = document.getElementById('chartModal');
+            if (modalOpenEl && modalOpenEl.open && typeof renderizarPanelSaborModal === 'function') {
+              renderizarPanelSaborModal({
+                mode: typeof chartModalMode !== 'undefined' ? chartModalMode : 'history',
+                log: globalHistory[matchIdx],
+                meta: activeReportMeta,
+                diag: activeReportMeta ? activeReportMeta.diag : null
+              });
+            }
+          }
+        }
+      }
+      if (remoteTasteUpdated) persistirHistorialLocal();
       lastTopHistorySig = topSig;
       initialHistoryLoaded = true;
     }

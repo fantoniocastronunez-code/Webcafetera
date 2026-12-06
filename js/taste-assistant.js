@@ -601,7 +601,7 @@ function obtenerRecetaActualParaSabor(meta) {
   });
 }
 
-async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
+async function aplicarRecetaSaborEnHardware(recipe, targetMeta, tasteOpt = null) {
   const norm = normalizarRecetaSabor(recipe);
   const osterJobs = [];
   let osterOk = false;
@@ -721,8 +721,20 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta) {
   const q = `extMode=1&pre=${norm.pre}&pausa=${norm.pausa}&expTime=${norm.expTime}&tRatio=${norm.ratio.toFixed(1)}&useRatio=1&bPreM=${norm.bPreM}&bPreP=${norm.bPreP.toFixed(1)}&bMaxP=${norm.bMaxP.toFixed(1)}&pLim=${norm.pLim.toFixed(1)}&b1Drop=${norm.b1Drop}&bTailP=${norm.bTailP.toFixed(1)}&bTailG=${norm.bTailG.toFixed(1)}&bFlowL=${norm.bFlowL.toFixed(1)}&grind=${norm.grind.toFixed(1)}`;
   osterJobs.push(fetchWithTimeout(`http://192.168.1.68/setSettings?${q}`));
 
+  let tasteSyncPromise = Promise.resolve(false);
+  if (tasteOpt && tasteOpt.taste) {
+    const tq = new URLSearchParams({
+      taste: String(tasteOpt.taste),
+      shotId: String(tasteOpt.shotId || 0),
+      bean: String(tasteOpt.bean || '')
+    }).toString();
+    tasteSyncPromise = fetchWithTimeout(`http://192.168.1.68/setTaste?${tq}`)
+      .then((r) => Boolean(r && r.ok))
+      .catch(() => false);
+  }
+
   try {
-    const results = await Promise.all(osterJobs);
+    const [results] = await Promise.all([Promise.all(osterJobs), tasteSyncPromise]);
     osterOk = results.every((r) => r && r.ok);
   } catch {
     osterOk = false;
@@ -1038,7 +1050,11 @@ async function registrarSaborShot(rawTaste) {
     waterChem
   });
 
-  const syncRes = await aplicarRecetaSaborEnHardware(plan.nextRecipe, meta);
+  const syncRes = await aplicarRecetaSaborEnHardware(plan.nextRecipe, meta, {
+    taste,
+    shotId: Number((log && log.id) || 0),
+    bean: beanName
+  });
   const syncStatusText = construirTextoEstadoSyncSabor(syncRes, false, taste);
 
   const tasteFeedback = {
@@ -1115,7 +1131,11 @@ async function ajustarParametroSaborDirecto(key, delta) {
   if (after.pausa !== before.pausa) nextChanges.push({ key: 'pausa', label: 'Pausa Bloom', from: `${before.pausa}s`, to: `${after.pausa}s`, autoApplied: true });
   if (Math.abs(after.grind - before.grind) >= 0.05) nextChanges.push({ key: 'grind', label: 'DF54 (Manual)', from: fmtTasteComma(before.grind), to: fmtTasteComma(after.grind), autoApplied: false });
 
-  const syncRes = await aplicarRecetaSaborEnHardware(after, meta);
+  const syncRes = await aplicarRecetaSaborEnHardware(after, meta, {
+    taste: tf.taste,
+    shotId: Number((log && log.id) || 0),
+    bean: (meta && meta.bean) || ''
+  });
   const nextTf = {
     ...tf,
     after,
@@ -1157,6 +1177,8 @@ async function deshacerAjusteSaborShot() {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    TASTE_FIXED_PRESSURE_BAR,
+    TASTE_FIXED_OPV_BAR,
     calcularMicrasDf54Js,
     normalizarClaveSabor,
     normalizarRecetaSabor,

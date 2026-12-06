@@ -618,7 +618,7 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
     });
   }
 
-  const q = `pre=${preSec}&pausa=${pausaSec}&expTime=${expSec}&tWeight=${tWeightNum.toFixed(1)}&tRatio=${tRatioNum.toFixed(1)}&grind=${grindNum.toFixed(1)}&useRatio=${useRatioChecked ? '1' : '0'}&bPreM=${bPreM}&bPreP=${bPreP.toFixed(1)}&bMaxP=${bMaxP.toFixed(1)}&b1Drop=${b1Drop}&bTailP=${bTailP.toFixed(1)}&bTailG=${bTailG.toFixed(1)}&bFlowL=${bFlowL.toFixed(1)}&bean=${encodeURIComponent(beanVal)}`;
+  const q = `pre=${preSec}&pausa=${pausaSec}&expTime=${expSec}&tWeight=${tWeightNum.toFixed(1)}&tRatio=${tRatioNum.toFixed(1)}&grind=${grindNum.toFixed(1)}&useRatio=${useRatioChecked ? '1' : '0'}&bPreM=${bPreM}&bPreP=${bPreP.toFixed(1)}&bMaxP=${bMaxP.toFixed(1)}&b1Drop=${b1Drop}&bTailP=${bTailP.toFixed(1)}&bTailG=${bTailG.toFixed(1)}&bFlowL=${bFlowL.toFixed(1)}&tasteAssist=${tasteAssistOn ? 1 : 0}&bean=${encodeURIComponent(beanVal)}`;
 
   const btnSave = document.getElementById('btnSaveBbw');
   const prevBtnTxt = btnSave ? btnSave.textContent : '';
@@ -680,4 +680,44 @@ function saveSettings() {
   fetch('http://192.168.1.68/setSettings?' + q).then(() => {
     mostrarToast("Ajustes Guardados!", "#10b981", 3000);
   });
+}
+
+function lanzarPreFlushWeb(sec = 4) {
+  const flushSec = Math.max(2, Math.min(8, Math.round(Number(sec) || 4)));
+  const btn = document.getElementById('btnPreFlushWeb');
+  const badge = document.getElementById('groupWarmBadge');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = `💧 PURGANDO ${flushSec}s...`;
+  }
+  if (badge) {
+    badge.textContent = '💧 PURGANDO...';
+    badge.style.color = '#38bdf8';
+    badge.style.borderColor = 'rgba(56,189,248,0.55)';
+    badge.style.background = 'rgba(56,189,248,0.12)';
+  }
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), 3500);
+  fetch(`http://192.168.1.68/preFlush?sec=${flushSec}`, { signal: ctrl.signal })
+    .then((r) => {
+      clearTimeout(tid);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json().catch(() => ({}));
+    })
+    .then(() => {
+      if (typeof mostrarToast === 'function') {
+        mostrarToast(`💧 Pre-flush guiado (${flushSec}s) iniciado para templar grupo y ducha`, '#38bdf8', 3200);
+      }
+      if (typeof pedirDatos === 'function') setTimeout(pedirDatos, 200);
+    })
+    .catch(() => {
+      clearTimeout(tid);
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '💧 PRE-FLUSH 4s';
+      }
+      if (typeof mostrarToast === 'function') {
+        mostrarToast('⚠️ No se pudo iniciar Pre-flush en .68', '#ef4444', 3200);
+      }
+    });
 }

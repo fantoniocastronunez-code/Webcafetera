@@ -210,6 +210,21 @@ function procesarStatusOster(d, source = 'http') {
       if (d.calPct !== undefined && Date.now() >= lockCalSliderUntil) pressureCfg.calPct = Number(d.calPct);
     }
 
+    if (d.tasteAssist !== undefined && Date.now() >= lockInputsUntil &&
+        document.getElementById('modalBbw')?.style.display !== 'flex' &&
+        typeof setAsistenteSaborBbw === 'function' &&
+        typeof bbwTasteAssistEnabled !== 'undefined' &&
+        Number(d.tasteAssist) !== (bbwTasteAssistEnabled ? 1 : 0)) {
+      setAsistenteSaborBbw(Number(d.tasteAssist) === 1);
+    }
+
+    if (d.tasteSeq !== undefined && Number(d.tasteSeq) > 0 && Number(d.tasteSeq) !== window._lastEspTasteSeq) {
+      window._lastEspTasteSeq = Number(d.tasteSeq);
+      if (typeof initialHistoryLoaded !== 'undefined' && initialHistoryLoaded && typeof fetchAndRenderHistory === 'function') {
+        fetchAndRenderHistory();
+      }
+    }
+
     const cDlgOpen = document.getElementById('calibDialog')?.open;
     if (cDlgOpen) {
       const calSld = document.getElementById('calDimmerSlider');
@@ -429,6 +444,32 @@ function procesarStatusOster(d, source = 'http') {
     const btnPumpEl = document.getElementById('btnPump');
     btnPumpEl.className = 'btn btn-hero-pump' + (state.pmp ? ' active-pump' : '');
     btnPumpEl.innerText = state.pmp ? '⏹ DETENER EXTRACCIÓN' : '▶ EXTRAER';
+    const btnPf = document.getElementById('btnPreFlushWeb');
+    const warmBadge = document.getElementById('groupWarmBadge');
+    const pfActive = (d.preFlush == 1);
+    const grpWarm = (d.groupWarm == 1);
+    if (btnPf) {
+      btnPf.disabled = pfActive || (state.pmp && !pfActive);
+      btnPf.textContent = pfActive ? '💧 PURGANDO...' : '💧 PRE-FLUSH 4s';
+    }
+    if (warmBadge) {
+      if (pfActive) {
+        warmBadge.textContent = '💧 PURGANDO...';
+        warmBadge.style.color = '#38bdf8';
+        warmBadge.style.borderColor = 'rgba(56,189,248,0.55)';
+        warmBadge.style.background = 'rgba(56,189,248,0.12)';
+      } else if (grpWarm) {
+        warmBadge.textContent = '✔ Grupo Templado';
+        warmBadge.style.color = '#34d399';
+        warmBadge.style.borderColor = 'rgba(16,185,129,0.45)';
+        warmBadge.style.background = 'rgba(16,185,129,0.10)';
+      } else {
+        warmBadge.textContent = '🌡️ Grupo Frío';
+        warmBadge.style.color = '#fcd34d';
+        warmBadge.style.borderColor = 'rgba(245,158,11,0.35)';
+        warmBadge.style.background = 'rgba(245,158,11,0.08)';
+      }
+    }
     document.getElementById('relayLed').style.background = (d.rele == 1) ? '#ef4444' : '#3a2f28';
     document.getElementById('relayLed').style.boxShadow = (d.rele == 1) ? '0 0 10px #ef4444' : 'none';
 
@@ -624,7 +665,8 @@ function procesarStatusOster(d, source = 'http') {
                   if (typeof registrarExtraccionRealGrano === 'function') registrarExtraccionRealGrano(beanHint);
                 });
             }, 1600);
-            if (d.extMode == 1 && d.hasAdvice == 1 && d.grind !== undefined) {
+            const assistActive = (typeof isAsistenteSaborBbwActivo === 'function' && isAsistenteSaborBbwActivo());
+            if (!assistActive && d.extMode == 1 && d.hasAdvice == 1 && d.grind !== undefined) {
               fetch('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(d.grind)).catch(() => { });
             }
           } else if (typeof registrarExtraccionRealGrano === 'function') {
