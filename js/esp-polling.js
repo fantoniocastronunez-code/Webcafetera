@@ -5,6 +5,44 @@ let espMixedBlocked = false;
 let espPollTimer = null;
 let espPollInFlight = false;
 let espHistorySyncScheduled = false;
+let osterWs = null;
+let osterWsConnected = false;
+let osterWsRetryTimer = null;
+
+function connectOsterWS() {
+  if (osterWs && (osterWs.readyState === WebSocket.OPEN || osterWs.readyState === WebSocket.CONNECTING)) return;
+  if (espMixedBlocked || espAutoPaused) return;
+  try {
+    const ws = new WebSocket('ws://192.168.1.68:81/');
+    osterWs = ws;
+    ws.onopen = () => {
+      osterWsConnected = true;
+      espPollFailCount = 0;
+      actualizarPillRedHeader();
+    };
+    ws.onmessage = (ev) => {
+      try {
+        const d = JSON.parse(ev.data);
+        if (d && d.actual !== undefined) {
+          procesarStatusOster(d, 'ws');
+        }
+      } catch {}
+    };
+    ws.onclose = () => {
+      osterWsConnected = false;
+      osterWs = null;
+      if (!espAutoPaused && !espMixedBlocked && !document.hidden) {
+        if (osterWsRetryTimer) clearTimeout(osterWsRetryTimer);
+        osterWsRetryTimer = setTimeout(connectOsterWS, 4000);
+      }
+    };
+    ws.onerror = () => {
+      osterWsConnected = false;
+    };
+  } catch {
+    osterWsConnected = false;
+  }
+}
 
 function actualizarPillRedHeader() {
   const pill = document.getElementById('headerNetPill');
@@ -77,6 +115,39 @@ function pedirDatos() {
     return r.json();
   }).then(d => {
     espPollInFlight = false;
+    procesarStatusOster(d, 'http');
+    if (!osterWsConnected && !osterWs) connectOsterWS();
+    const nextPollMs = document.hidden
+      ? 2500
+      : (osterWsConnected ? 2500 : ((d.bomba == 1 || d.calAct == 1 || d.vapor == 1) ? 150 : 400));
+    espPollTimer = setTimeout(pedirDatos, nextPollMs);
+  }).catch(() => {
+    clearTimeout(timeoutId);
+    espPollInFlight = false;
+    const elapsedMs = Date.now() - startedAt;
+    espPollFailCount = espPollFailCount + 1;
+    if (location.protocol === 'https:' && elapsedMs < 120 && (typeof lnaLocalState === 'undefined' || lnaLocalState !== 'granted')) {
+      espFastFailCount = espFastFailCount + 1;
+    } else {
+      espFastFailCount = 0;
+    }
+    if ((typeof lnaLocalState !== 'undefined' && lnaLocalState === 'denied') || espFastFailCount >= 3) {
+      espMixedBlocked = true;
+    }
+    if (espMixedBlocked && typeof lnaLocalState !== 'undefined' && lnaLocalState === 'denied') {
+      espAutoPaused = true;
+      actualizarPillRedHeader();
+      return;
+    }
+    actualizarPillRedHeader();
+    const retryMs = espMixedBlocked
+      ? 10000
+      : (espPollFailCount < 3 ? 1500 : (espPollFailCount < 6 ? 3000 : 5000));
+    espPollTimer = setTimeout(pedirDatos, retryMs);
+  });
+}
+
+function procesarStatusOster(d, source = 'http') {
     espPollFailCount = 0;
     espFastFailCount = 0;
     espAutoPaused = false;
@@ -87,7 +158,7 @@ function pedirDatos() {
       espHistorySyncScheduled = true;
       setTimeout(() => { fetchAndRenderHistory().finally(() => { espHistorySyncScheduled = false; }); }, 150);
     }
-    if (typeof hmiOnLiveStatus === 'function') hmiOnLiveStatus(d, 'http');
+    if (typeof hmiOnLiveStatus === 'function') hmiOnLiveStatus(d, source);
     const pidSnapshot = {
       objetivo: d.objetivo, offset: d.offset, extMode: d.extMode,
       sTemp: d.sTemp, sPres: d.sPres, tiempo: d.tiempo, peakP: d.peakP,
@@ -675,6 +746,17 @@ function pedirDatos() {
     safeUpdate('offset', d.offset);
     if (d.dMin !== undefined) safeUpdate('maqDimMin', d.dMin);
     if (d.pLim !== undefined) safeUpdate('maqPresLim', Number(d.pLim).toFixed(1));
+    if (d.ffGain !== undefined) safeUpdate('maqFfGain', Number(d.ffGain).toFixed(1));
+    if (d.fTgt !== undefined) safeUpdate('maqFlowTgt', Number(d.fTgt).toFixed(1));
+    if (!modalAbierto && Date.now() >= lockInputsUntil && d.fTgtEn !== undefined) {
+      const fEnEl = document.getElementById('maqFlowTgtEn');
+      if (fEnEl && document.activeElement !== fEnEl) fEnEl.checked = (d.fTgtEn == 1);
+    }
+    const calStEl = document.getElementById('maqAutoCalibStatus');
+    if (calStEl && d.calMsg !== undefined) {
+      calStEl.textContent = d.calAuto > 0 ? `⏳ ${d.calMsg}` : d.calMsg;
+      calStEl.style.color = d.calAuto > 0 ? '#fbbf24' : (String(d.calMsg).startsWith('OK') ? '#10b981' : '#94a3b8');
+    }
     if (!modalAbierto && Date.now() >= lockInputsUntil) {
       actualizarHintVacMaquina();
       const zsEl = document.getElementById('maqZeroSensVal');
@@ -776,33 +858,44 @@ function pedirDatos() {
         window.updateGraphCursor(d.gCursor); // Mueve el cursor táctil si existe
       }
     }
+}
 
-    const nextPollMs = document.hidden
-      ? 1500
-      : ((d.bomba == 1 || d.calAct == 1 || d.vapor == 1) ? 150 : 400);
-    espPollTimer = setTimeout(pedirDatos, nextPollMs);
-  }).catch(() => {
-    clearTimeout(timeoutId);
-    espPollInFlight = false;
-    const elapsedMs = Date.now() - startedAt;
-    espPollFailCount = espPollFailCount + 1;
-    if (location.protocol === 'https:' && elapsedMs < 120 && (typeof lnaLocalState === 'undefined' || lnaLocalState !== 'granted')) {
-      espFastFailCount = espFastFailCount + 1;
-    } else {
-      espFastFailCount = 0;
+function iniciarAutoCalibOster() {
+  fetch('http://192.168.1.68/autoCalib?action=start')
+    .then(r => r.json())
+    .then(res => {
+      if (res.ok) {
+        mostrarToast('Autocalibración iniciada (~8s)...', '#fbbf24', 3500);
+      } else {
+        mostrarToast('No se puede autocalibrar ahora: ' + (res.err || 'ocupado'), '#ef4444', 3000);
+      }
+    })
+    .catch(() => mostrarToast('Error al conectar con Oster (.68)', '#ef4444', 2500));
+}
+
+async function refrescarDiagnosticoNodos() {
+  const box = document.getElementById('sysNodesDiag');
+  if (!box) return;
+  box.innerHTML = 'Consultando nodos...';
+  const nodes = [
+    { name: 'Oster (.68)', url: 'http://192.168.1.68/sysInfo' },
+    { name: 'IKAPE (.190)', url: 'http://192.168.1.190/sysInfo' },
+    { name: 'HMI 7" (mDNS)', url: 'http://oster-hmi.local/sysInfo' }
+  ];
+  const rows = await Promise.all(nodes.map(async n => {
+    try {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 1800);
+      const r = await fetch(n.url, { signal: ctrl.signal });
+      clearTimeout(tid);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      const heapKb = Math.round((d.heap || 0) / 1024);
+      const upMin = Math.round((d.uptime || 0) / 60);
+      return `<div><b style="color:#10b981;">● ${n.name}</b> · v${d.fw || '?'} · ${d.ip || ''} (${d.host || ''}) · RSSI ${d.rssi ?? '--'} dBm · Heap ${heapKb}KB · Up ${upMin}m · NTP ${d.ntpOk ? '✅' : '⏳'}</div>`;
+    } catch {
+      return `<div><b style="color:#64748b;">○ ${n.name}</b> · Sin respuesta</div>`;
     }
-    if ((typeof lnaLocalState !== 'undefined' && lnaLocalState === 'denied') || espFastFailCount >= 3) {
-      espMixedBlocked = true;
-    }
-    if (espMixedBlocked && typeof lnaLocalState !== 'undefined' && lnaLocalState === 'denied') {
-      espAutoPaused = true;
-      actualizarPillRedHeader();
-      return;
-    }
-    actualizarPillRedHeader();
-    const retryMs = espMixedBlocked
-      ? 10000
-      : (espPollFailCount < 3 ? 1500 : (espPollFailCount < 6 ? 3000 : 5000));
-    espPollTimer = setTimeout(pedirDatos, retryMs);
-  });
+  }));
+  box.innerHTML = rows.join('');
 }

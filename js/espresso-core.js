@@ -660,6 +660,9 @@ function saveSettings() {
   lockPresSliderUntil = Date.now() + 2500;
   const dMin = Math.max(5, Math.min(90, Math.round(parseFloat(valNum('maqDimMin')) || 60)));
   const pLim = Math.max(3.0, Math.min(15.0, parseFloat(valNum('maqPresLim')) || 10.0));
+  const ffGain = Math.max(0, Math.min(25, parseFloat(valNum('maqFfGain')) || 6.0));
+  const fTgtEn = document.getElementById('maqFlowTgtEn')?.checked ? 1 : 0;
+  const fTgt = Math.max(0.5, Math.min(4.5, parseFloat(valNum('maqFlowTgt')) || 2.0));
   pressureCfg.dMin = dMin;
   pressureCfg.pLim = pLim;
 
@@ -673,7 +676,7 @@ function saveSettings() {
     ['pwrr', 'pwrr'], ['pwrb', 'pwrb'], ['pwrf', 'pwrf'], ['blow', 'blow'],
     ['offset', 'offset']
   ]);
-  q += `&dMin=${dMin}&pLim=${pLim.toFixed(1)}`;
+  q += `&dMin=${dMin}&pLim=${pLim.toFixed(1)}&ffGain=${ffGain.toFixed(1)}&fTgtEn=${fTgtEn}&fTgt=${fTgt.toFixed(1)}`;
   fetch('http://192.168.1.68/setSettings?' + q).then(() => {
     mostrarToast("Ajustes Guardados!", "#10b981", 3000);
   });
