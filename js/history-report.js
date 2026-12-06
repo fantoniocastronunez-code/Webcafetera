@@ -630,6 +630,7 @@ function fetchAndRenderHistory() {
 
         const newFromEsp = [];
         for (let i = 0; i < logs.length; i++) {
+          if (!logs[i].isSteam && (Number(logs[i].duration || 0) < 14 || Number(logs[i].maxP || 0) < 4.5)) continue;
           const s = calcHistorySig(logs[i]);
           if (cachedTopSig && s === cachedTopSig) break;
           const dup = existingBySig.has(s) || globalHistory.some((ex) => isSameShotRecord(ex, logs[i]));
@@ -657,6 +658,7 @@ function fetchAndRenderHistory() {
         // Nueva(s) extracción(es) detectada(s) en vivo en la ESP32
         const newEntries = [];
         for (let i = 0; i < logs.length; i++) {
+          if (!logs[i].isSteam && (Number(logs[i].duration || 0) < 14 || Number(logs[i].maxP || 0) < 4.5)) continue;
           const s = calcHistorySig(logs[i]);
           if (s === lastTopHistorySig || s === cachedTopSig) break;
           if (globalHistory.some((ex) => isSameShotRecord(ex, logs[i]))) continue;
@@ -2422,7 +2424,8 @@ function sincronizarHistorialConHmi7B(manual = false) {
           const nuevosDesdeHmi = [];
           hmiList.forEach((h) => {
             if (!h || Number(h.count || 0) <= 0) return;
-            const dup = globalHistory.some((g) => esMismoShotApprox(g, h));
+            if (!h.isSteam && (Number(h.duration || 0) < 14 || Number(h.maxP || 0) < 4.5)) return;
+            const dup = globalHistory.some((g) => isSameShotRecord(g, h) || esMismoShotApprox(g, h));
             if (!dup) {
               const entry = {
                 isSteam: Boolean(h.isSteam),
