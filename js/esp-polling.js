@@ -232,7 +232,7 @@ function procesarStatusOster(d, source = 'http') {
     }
     const isBbwMode = (effExtMode == 1);
     const stageLabels = {
-      1: isBbwMode ? (pressureCfg.b1Drop ? 'BBW PRE (1ª GOTA)' : 'BBW PRE-INF') : (pressureCfg.b1Drop ? 'E1 PRE (1ª GOTA)' : 'E1 PRE-INF'),
+      1: pressureCfg.b1Drop ? 'E1 PRE (1ª GOTA)' : 'E1 PRE-INF',
       2: isBbwMode ? (pressureCfg.bFlowCap ? '🛡️ TOPE CAUDAL' : 'EXTRACCIÓN BBW') : 'E2 PRINCIPAL',
       3: isBbwMode ? `DECLINACIÓN -${Number(pressureCfg.bTailG || 8).toFixed(0)}g` : `E3 -${Number(pressureCfg.pTailG).toFixed(0)}g`,
       4: (!isBbwMode && pressureCfg.pProf) ? 'MANUAL VIVO' : 'FIJA',
