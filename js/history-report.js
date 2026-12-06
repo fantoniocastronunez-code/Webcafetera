@@ -637,7 +637,7 @@ function fetchAndRenderHistory() {
           if (!dup) {
             const shotIso = (logs[i].ts && Number(logs[i].ts) > 1700000000)
               ? new Date(Number(logs[i].ts) * 1000).toISOString()
-              : nowIso;
+              : '';
             const clone = { ...logs[i], sig: s, recordedAt: shotIso };
             if (!clone.isSteam && Number(clone.dose || 0) > 0) {
               clone.savedDose = Number(clone.dose).toFixed(1);
@@ -2390,7 +2390,10 @@ function serializarShotParaHmi(log, idx) {
   const meta = (log.savedMeta || metaPorShot[idx] || {});
   const doseVal = Number(log.savedDose || log.dose || dosisPorShot[idx] || 0) || 0;
   const beanName = String(log.bean || meta.bean || '').trim().slice(0, 31);
+  const tsSec = log.recordedAt ? Math.floor(new Date(log.recordedAt).getTime() / 1000) : Number(log.ts || 0);
   return {
+    id: Number(log.id || 0),
+    ts: Number.isFinite(tsSec) && tsSec > 1700000000 ? tsSec : 0,
     isSteam: Boolean(log.isSteam),
     duration: Number(Number(log.duration || 0).toFixed(1)),
     dose: Number(doseVal.toFixed(1)),
@@ -2427,7 +2430,10 @@ function sincronizarHistorialConHmi7B(manual = false) {
             if (!h.isSteam && (Number(h.duration || 0) < 14 || Number(h.maxP || 0) < 4.5)) return;
             const dup = globalHistory.some((g) => isSameShotRecord(g, h) || esMismoShotApprox(g, h));
             if (!dup) {
+              const hTs = Number(h.ts || 0);
               const entry = {
+                id: Number(h.id || 0),
+                ts: hTs,
                 isSteam: Boolean(h.isSteam),
                 duration: Number(Number(h.duration || 0).toFixed(1)),
                 maxT: Number(Number(h.maxT || 0).toFixed(1)),
@@ -2438,7 +2444,7 @@ function sincronizarHistorialConHmi7B(manual = false) {
                 temp: Array.isArray(h.temp) ? h.temp : [],
                 pres: Array.isArray(h.pres) ? h.pres : [],
                 weight: Array.isArray(h.weight) ? h.weight : [],
-                recordedAt: new Date().toISOString()
+                recordedAt: (hTs > 1700000000) ? new Date(hTs * 1000).toISOString() : ''
               };
               if (!entry.isSteam && entry.dose > 0) entry.savedDose = entry.dose.toFixed(1);
               entry.sig = calcHistorySig(entry);
