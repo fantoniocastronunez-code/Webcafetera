@@ -1343,7 +1343,9 @@ function renderizarVistaPourover(d) {
   document.getElementById('poValTimeSub').innerText = st === 1 ? '🎯 Esperando 1er chorro...' : (st === 2 ? '● En extracción' : (st === 3 ? '✔ Finalizado' : 'En espera'));
   document.getElementById('poValFlow').innerText = `${curF.toFixed(1)} g/s`;
   document.getElementById('poValFlowSub').innerText = `Pico: ${Number(d.peakFlow || 0).toFixed(1)} g/s · Prom: ${Number(d.avgFlow || 0).toFixed(1)} g/s`;
-  actualizarEntrenadorVertidos(curF, st);
+  if (document.getElementById('poTrainerDialog')?.open) {
+    actualizarEntrenadorVertidos(curF, curW, true);
+  }
   document.getElementById('poValRatio').innerText = split.iced
     ? `1:${((curW + split.iceWater) / Math.max(1, dose)).toFixed(1)}`
     : `1:${(curW / Math.max(1, dose)).toFixed(1)}`;
@@ -1591,8 +1593,9 @@ function descargarCsvPourover() {
 }
 
 // ==========================================
-// ENTRENADOR DE VERTIDOS (CONTROL DE CAUDAL)
+// ENTRENADOR DE VERTIDOS (MODAL + AGUJA IKAPE)
 // ==========================================
+let poTrainerPollTimer = null;
 const poTrainer = {
   min: 2.0,
   max: 3.5,
@@ -1623,14 +1626,70 @@ const poTrainer = {
   sincronizarZonaEntrenadorUi();
 })();
 
+function abrirEntrenadorVertidos() {
+  const dlg = document.getElementById('poTrainerDialog');
+  if (!dlg) return;
+  sincronizarZonaEntrenadorUi();
+  if (!dlg.open) dlg.showModal();
+  if (poTrainerPollTimer) { clearTimeout(poTrainerPollTimer); poTrainerPollTimer = null; }
+  pollIkapeTrainerLoop();
+}
+
+function cerrarEntrenadorVertidos() {
+  if (poTrainerPollTimer) { clearTimeout(poTrainerPollTimer); poTrainerPollTimer = null; }
+  const dlg = document.getElementById('poTrainerDialog');
+  if (dlg && dlg.open) dlg.close();
+}
+
+function tararIkapeDesdeEntrenador() {
+  if (typeof poLocal !== 'undefined' && poLocal.bleConnected && typeof tararBalanzaPourover === 'function') {
+    tararBalanzaPourover();
+  }
+  fetch('http://192.168.1.190/tare')
+    .then(() => { if (typeof mostrarToast === 'function') mostrarToast('IKAPE Tarada (0.0 g)', '#10b981', 1800); })
+    .catch(() => {});
+}
+
+async function pollIkapeTrainerLoop() {
+  const dlg = document.getElementById('poTrainerDialog');
+  if (!dlg || !dlg.open) return;
+
+  if (typeof poLocal !== 'undefined' && poLocal.bleConnected) {
+    actualizarEntrenadorVertidos(Math.max(0, Number(poLocal.smoothFlow || 0)), Number(poLocal.weight || 0), true, 'BLE Directo');
+    poTrainerPollTimer = setTimeout(pollIkapeTrainerLoop, 180);
+    return;
+  }
+
+  try {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 1400);
+    const r = await fetch('http://192.168.1.190/status', { signal: ctrl.signal });
+    clearTimeout(tid);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    const flow = Math.max(0, Number(d.flow || 0));
+    const weight = Number(d.weight || 0);
+    const bleOk = (d.ble == 1);
+    actualizarEntrenadorVertidos(flow, weight, bleOk, bleOk ? 'IKAPE BLE (.190)' : 'IKAPE sin balanza');
+  } catch {
+    actualizarEntrenadorVertidos(0, 0, false, 'Sin conexión (.190)');
+  }
+  if (dlg.open) {
+    poTrainerPollTimer = setTimeout(pollIkapeTrainerLoop, 220);
+  }
+}
+
 function sincronizarZonaEntrenadorUi() {
   const maxScale = 6.0;
-  const leftPct = Math.max(0, Math.min(100, (poTrainer.min / maxScale) * 100));
-  const rightPct = Math.max(leftPct + 2, Math.min(100, (poTrainer.max / maxScale) * 100));
-  const zoneEl = document.getElementById('poTrainerZone');
-  if (zoneEl) {
-    zoneEl.style.left = `${leftPct.toFixed(1)}%`;
-    zoneEl.style.width = `${(rightPct - leftPct).toFixed(1)}%`;
+  const arcLen = Math.PI * 96; // ~301.59 px para radio 96
+  const fMin = Math.max(0, Math.min(1, poTrainer.min / maxScale));
+  const fMax = Math.max(fMin + 0.03, Math.min(1, poTrainer.max / maxScale));
+  const startLen = fMin * arcLen;
+  const zoneLen = (fMax - fMin) * arcLen;
+  const svgZone = document.getElementById('poTrainerSvgZone');
+  if (svgZone) {
+    svgZone.setAttribute('stroke-dasharray', `${zoneLen.toFixed(1)} ${(arcLen + 20).toFixed(1)}`);
+    svgZone.setAttribute('stroke-dashoffset', `${(-startLen).toFixed(1)}`);
   }
   const echoEl = document.getElementById('poTrainerTargetEcho');
   if (echoEl) {
@@ -1700,30 +1759,43 @@ function beepExcesoCaudal() {
   } catch {}
 }
 
-function actualizarEntrenadorVertidos(curF, poState) {
+function actualizarEntrenadorVertidos(curF, curW = 0, bleOk = true, connLabel = '') {
   const valEl = document.getElementById('poTrainerFlowVal');
+  const wEl = document.getElementById('poTrainerWeightVal');
+  const pillEl = document.getElementById('poTrainerConnPill');
   const coachEl = document.getElementById('poTrainerCoach');
-  const needleEl = document.getElementById('poTrainerNeedle');
+  const needleEl = document.getElementById('poTrainerSvgNeedle');
   const stabEl = document.getElementById('poTrainerStability');
   const peakEl = document.getElementById('poTrainerPeak');
   if (!valEl || !coachEl || !needleEl) return;
 
-  valEl.innerHTML = `${curF.toFixed(1)} <span style="font-size:12px; color:var(--muted);">g/s</span>`;
-  const pct = Math.max(0, Math.min(100, (curF / 6.0) * 100));
-  needleEl.style.left = `${pct.toFixed(1)}%`;
-
-  if (curF > poTrainer.sessionPeak) {
-    poTrainer.sessionPeak = curF;
+  if (pillEl && connLabel) {
+    pillEl.textContent = connLabel;
+    pillEl.className = bleOk ? 'phase-badge is-good' : 'phase-badge is-adjust';
   }
+  if (wEl) wEl.textContent = `${Number(curW || 0).toFixed(1)} g`;
+  valEl.innerHTML = `${curF.toFixed(1)} <span style="font-size:12px; color:var(--muted);">g/s</span>`;
+
+  const deg = -90 + (Math.max(0, Math.min(6.0, curF)) / 6.0) * 180;
+  needleEl.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+
+  if (curF > poTrainer.sessionPeak) poTrainer.sessionPeak = curF;
   if (peakEl) {
     peakEl.textContent = `${poTrainer.sessionPeak.toFixed(1)} g/s`;
     peakEl.style.color = poTrainer.sessionPeak > poTrainer.max ? '#f87171' : '#fbbf24';
   }
 
+  if (!bleOk) {
+    poTrainer.highStreak = 0;
+    coachEl.className = 'po-trainer-coach is-idle';
+    coachEl.textContent = '🔌 Enciende la balanza IKAPE para medir el caudal en vivo';
+    return;
+  }
+
   if (curF < 0.25) {
     poTrainer.highStreak = 0;
     coachEl.className = 'po-trainer-coach is-idle';
-    coachEl.textContent = poState === 1 ? '🎯 Listo: empieza a verter suave' : '⏸️ En pausa / Esperando vertido...';
+    coachEl.textContent = '⏸️ Listo: empieza a verter agua sobre la taza';
     return;
   }
 
