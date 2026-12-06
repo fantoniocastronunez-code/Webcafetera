@@ -386,3 +386,122 @@ input[type="checkbox"][switch]:focus-visible,
   background: rgba(16, 185, 129, 0.08);
   color: #6ee7b7;
 }
+
+/* --- ENTRENADOR DE VERTIDOS --- */
+.po-trainer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.po-trainer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.po-trainer-presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.po-trainer-meter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.po-trainer-live-val {
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  min-inline-size: 96px;
+}
+
+.po-trainer-coach {
+  flex: 1 1 220px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: #14110f;
+  color: var(--muted);
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.po-trainer-coach.is-low {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.po-trainer-coach.is-ok {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #6ee7b7;
+}
+
+.po-trainer-coach.is-high {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fca5a5;
+}
+
+.po-trainer-track {
+  position: relative;
+  block-size: 18px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(245,158,11,0.22) 0%, rgba(245,158,11,0.22) 33%, rgba(239,68,68,0.24) 65%, rgba(239,68,68,0.35) 100%);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.po-trainer-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(16, 185, 129, 0.42);
+  border-left: 2px solid #34d399;
+  border-right: 2px solid #34d399;
+  transition: left 0.15s, width 0.15s;
+}
+
+.po-trainer-needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  margin-left: -2.5px;
+  background: #f8fafc;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.85);
+  border-radius: 3px;
+  transition: left 0.12s linear;
+}
+
+.po-trainer-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin-top: -4px;
+}
+
+.po-trainer-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}

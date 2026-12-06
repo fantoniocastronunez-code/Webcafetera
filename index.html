@@ -452,6 +452,58 @@
             Enjuaga el filtro, agrega el café molido, pulsa «ARMAR AUTO-INICIO + TARE» y comienza el Bloom.
           </div>
 
+          <!-- ENTRENADOR DE VERTIDOS (CONTROL DE CAUDAL EN VIVO) -->
+          <div id="poFlowTrainerPanel" class="panel po-trainer-card">
+            <div class="po-trainer-head">
+              <div>
+                <div class="panel-title" style="margin-bottom:2px;">🎯 ENTRENADOR DE VERTIDOS (TETERA)</div>
+                <div style="font-size:11px; color:var(--muted);">Mantén el chorro dentro de la zona verde para evitar turbulencia y sobre-extracción</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <label style="display:flex; align-items:center; gap:5px; font-size:11px; color:#cbd5e1; cursor:pointer;">
+                  <input type="checkbox" id="poTrainerSound" style="width:auto;" onchange="guardarConfigEntrenador()">
+                  <span>🔔 Alerta si excede</span>
+                </label>
+                <button type="button" class="ikape-mini-btn" style="padding:4px 9px; font-size:11px;"
+                  onclick="resetearEntrenadorVertidos()">↺ Reiniciar</button>
+              </div>
+            </div>
+
+            <div class="po-trainer-presets">
+              <button type="button" class="ikape-mini-btn" onclick="aplicarPresetEntrenador(1.5, 2.5)">🌿 Suave 1.5–2.5 g/s</button>
+              <button type="button" class="ikape-mini-btn" onclick="aplicarPresetEntrenador(2.0, 3.5)">⚖️ Balanceado 2.0–3.5 g/s</button>
+              <button type="button" class="ikape-mini-btn" onclick="aplicarPresetEntrenador(3.0, 4.5)">🫖 Clásico 3.0–4.5 g/s</button>
+              <div style="display:flex; align-items:center; gap:5px; margin-left:auto; font-size:11px; color:#cbd5e1;">
+                <span>Meta:</span>
+                <input type="number" id="poTrainerMin" min="0.5" max="6.0" step="0.1" value="2.0"
+                  style="width:58px; padding:4px 6px; font-size:12px;" oninput="guardarConfigEntrenador()">
+                <span>–</span>
+                <input type="number" id="poTrainerMax" min="1.0" max="8.0" step="0.1" value="3.5"
+                  style="width:58px; padding:4px 6px; font-size:12px;" oninput="guardarConfigEntrenador()">
+                <span>g/s</span>
+              </div>
+            </div>
+
+            <div class="po-trainer-meter-row">
+              <div class="po-trainer-live-val" id="poTrainerFlowVal">0.0 <span style="font-size:12px; color:var(--muted);">g/s</span></div>
+              <div id="poTrainerCoach" class="po-trainer-coach is-idle">⏸️ Esperando vertido en la balanza...</div>
+            </div>
+
+            <div class="po-trainer-track" aria-label="Medidor de caudal de vertido">
+              <div id="poTrainerZone" class="po-trainer-zone"></div>
+              <div id="poTrainerNeedle" class="po-trainer-needle" style="left:0%;"></div>
+            </div>
+            <div class="po-trainer-scale">
+              <span>0 g/s</span><span>1.5</span><span>3.0</span><span>4.5</span><span>6.0+ g/s</span>
+            </div>
+
+            <div class="po-trainer-stats">
+              <span>En zona: <b id="poTrainerStability" style="color:#34d399;">--%</b></span>
+              <span>Pico sesión: <b id="poTrainerPeak" style="color:#fbbf24;">0.0 g/s</b></span>
+              <span id="poTrainerTargetEcho" style="color:var(--muted);">Zona objetivo: 2.0 – 3.5 g/s</span>
+            </div>
+          </div>
+
           <div id="poStagesGrid" class="po-stage-list"></div>
 
           <div class="panel">

@@ -1343,6 +1343,7 @@ function renderizarVistaPourover(d) {
   document.getElementById('poValTimeSub').innerText = st === 1 ? '🎯 Esperando 1er chorro...' : (st === 2 ? '● En extracción' : (st === 3 ? '✔ Finalizado' : 'En espera'));
   document.getElementById('poValFlow').innerText = `${curF.toFixed(1)} g/s`;
   document.getElementById('poValFlowSub').innerText = `Pico: ${Number(d.peakFlow || 0).toFixed(1)} g/s · Prom: ${Number(d.avgFlow || 0).toFixed(1)} g/s`;
+  actualizarEntrenadorVertidos(curF, st);
   document.getElementById('poValRatio').innerText = split.iced
     ? `1:${((curW + split.iceWater) / Math.max(1, dose)).toFixed(1)}`
     : `1:${(curW / Math.max(1, dose)).toFixed(1)}`;
@@ -1587,4 +1588,165 @@ function descargarCsvPourover() {
   const beanTag = beanCtx.name ? `_${beanCtx.name.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 20)}` : '';
   const iceTag = split.iced ? '_ICE' : '';
   descargarArchivoCsv(rows.join('\n') + '\n', `Filtrado_${method}${iceTag}${beanTag}_${dose.toFixed(0)}g.csv`);
+}
+
+// ==========================================
+// ENTRENADOR DE VERTIDOS (CONTROL DE CAUDAL)
+// ==========================================
+const poTrainer = {
+  min: 2.0,
+  max: 3.5,
+  sound: false,
+  totalActiveSamples: 0,
+  inZoneSamples: 0,
+  sessionPeak: 0,
+  highStreak: 0,
+  lastBeepMs: 0,
+  audioCtx: null
+};
+
+(function initEntrenadorVertidos() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('po_flow_trainer_cfg') || 'null');
+    if (saved) {
+      if (saved.min >= 0.5 && saved.min <= 6.0) poTrainer.min = Number(saved.min);
+      if (saved.max >= 1.0 && saved.max <= 8.0) poTrainer.max = Math.max(poTrainer.min + 0.3, Number(saved.max));
+      poTrainer.sound = !!saved.sound;
+    }
+  } catch {}
+  const minEl = document.getElementById('poTrainerMin');
+  const maxEl = document.getElementById('poTrainerMax');
+  const sndEl = document.getElementById('poTrainerSound');
+  if (minEl) minEl.value = poTrainer.min.toFixed(1);
+  if (maxEl) maxEl.value = poTrainer.max.toFixed(1);
+  if (sndEl) sndEl.checked = poTrainer.sound;
+  sincronizarZonaEntrenadorUi();
+})();
+
+function sincronizarZonaEntrenadorUi() {
+  const maxScale = 6.0;
+  const leftPct = Math.max(0, Math.min(100, (poTrainer.min / maxScale) * 100));
+  const rightPct = Math.max(leftPct + 2, Math.min(100, (poTrainer.max / maxScale) * 100));
+  const zoneEl = document.getElementById('poTrainerZone');
+  if (zoneEl) {
+    zoneEl.style.left = `${leftPct.toFixed(1)}%`;
+    zoneEl.style.width = `${(rightPct - leftPct).toFixed(1)}%`;
+  }
+  const echoEl = document.getElementById('poTrainerTargetEcho');
+  if (echoEl) {
+    echoEl.textContent = `Zona objetivo: ${poTrainer.min.toFixed(1)} – ${poTrainer.max.toFixed(1)} g/s`;
+  }
+}
+
+function guardarConfigEntrenador() {
+  const minEl = document.getElementById('poTrainerMin');
+  const maxEl = document.getElementById('poTrainerMax');
+  const sndEl = document.getElementById('poTrainerSound');
+  const rawMin = Math.max(0.5, Math.min(6.0, parseFloat(minEl?.value || '2.0') || 2.0));
+  const rawMax = Math.max(rawMin + 0.3, Math.min(8.0, parseFloat(maxEl?.value || '3.5') || 3.5));
+  poTrainer.min = Number(rawMin.toFixed(1));
+  poTrainer.max = Number(rawMax.toFixed(1));
+  poTrainer.sound = !!sndEl?.checked;
+  if (minEl) minEl.value = poTrainer.min.toFixed(1);
+  if (maxEl) maxEl.value = poTrainer.max.toFixed(1);
+  localStorage.setItem('po_flow_trainer_cfg', JSON.stringify({
+    min: poTrainer.min,
+    max: poTrainer.max,
+    sound: poTrainer.sound
+  }));
+  sincronizarZonaEntrenadorUi();
+}
+
+function aplicarPresetEntrenador(minVal, maxVal) {
+  const minEl = document.getElementById('poTrainerMin');
+  const maxEl = document.getElementById('poTrainerMax');
+  if (minEl) minEl.value = Number(minVal).toFixed(1);
+  if (maxEl) maxEl.value = Number(maxVal).toFixed(1);
+  guardarConfigEntrenador();
+}
+
+function resetearEntrenadorVertidos() {
+  poTrainer.totalActiveSamples = 0;
+  poTrainer.inZoneSamples = 0;
+  poTrainer.sessionPeak = 0;
+  poTrainer.highStreak = 0;
+  const stabEl = document.getElementById('poTrainerStability');
+  const peakEl = document.getElementById('poTrainerPeak');
+  if (stabEl) stabEl.textContent = '--%';
+  if (peakEl) peakEl.textContent = '0.0 g/s';
+}
+
+function beepExcesoCaudal() {
+  const now = Date.now();
+  if (!poTrainer.sound || (now - poTrainer.lastBeepMs < 1500)) return;
+  poTrainer.lastBeepMs = now;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!poTrainer.audioCtx) poTrainer.audioCtx = new AudioCtx();
+    const ctx = poTrainer.audioCtx;
+    if (ctx.state === 'suspended') ctx.resume();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(740, ctx.currentTime);
+    osc.frequency.setValueAtTime(580, ctx.currentTime + 0.09);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.23);
+  } catch {}
+}
+
+function actualizarEntrenadorVertidos(curF, poState) {
+  const valEl = document.getElementById('poTrainerFlowVal');
+  const coachEl = document.getElementById('poTrainerCoach');
+  const needleEl = document.getElementById('poTrainerNeedle');
+  const stabEl = document.getElementById('poTrainerStability');
+  const peakEl = document.getElementById('poTrainerPeak');
+  if (!valEl || !coachEl || !needleEl) return;
+
+  valEl.innerHTML = `${curF.toFixed(1)} <span style="font-size:12px; color:var(--muted);">g/s</span>`;
+  const pct = Math.max(0, Math.min(100, (curF / 6.0) * 100));
+  needleEl.style.left = `${pct.toFixed(1)}%`;
+
+  if (curF > poTrainer.sessionPeak) {
+    poTrainer.sessionPeak = curF;
+  }
+  if (peakEl) {
+    peakEl.textContent = `${poTrainer.sessionPeak.toFixed(1)} g/s`;
+    peakEl.style.color = poTrainer.sessionPeak > poTrainer.max ? '#f87171' : '#fbbf24';
+  }
+
+  if (curF < 0.25) {
+    poTrainer.highStreak = 0;
+    coachEl.className = 'po-trainer-coach is-idle';
+    coachEl.textContent = poState === 1 ? '🎯 Listo: empieza a verter suave' : '⏸️ En pausa / Esperando vertido...';
+    return;
+  }
+
+  poTrainer.totalActiveSamples++;
+  if (curF >= poTrainer.min && curF <= poTrainer.max) {
+    poTrainer.inZoneSamples++;
+    poTrainer.highStreak = 0;
+    coachEl.className = 'po-trainer-coach is-ok';
+    coachEl.textContent = '✅ ¡Ritmo perfecto! Mantén la altura de la tetera';
+  } else if (curF < poTrainer.min) {
+    poTrainer.highStreak = 0;
+    coachEl.className = 'po-trainer-coach is-low';
+    coachEl.textContent = `⬆️ Muy suave (${curF.toFixed(1)} g/s) — abre un poco más el chorro`;
+  } else {
+    poTrainer.highStreak++;
+    coachEl.className = 'po-trainer-coach is-high';
+    coachEl.textContent = `⬇️ ¡Muy rápido (${curF.toFixed(1)} g/s)! Baja o inclina menos la tetera`;
+    if (poTrainer.highStreak >= 2) beepExcesoCaudal();
+  }
+
+  if (stabEl && poTrainer.totalActiveSamples > 0) {
+    const pctZone = Math.round((poTrainer.inZoneSamples / poTrainer.totalActiveSamples) * 100);
+    stabEl.textContent = `${pctZone}%`;
+    stabEl.style.color = pctZone >= 70 ? '#34d399' : (pctZone >= 45 ? '#fbbf24' : '#f87171');
+  }
 }
