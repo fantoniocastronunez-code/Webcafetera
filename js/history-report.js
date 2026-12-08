@@ -510,6 +510,9 @@ function renderHistoryCards() {
   }
   container.innerHTML = '';
   globalHistory.forEach((log, originalIndex) => {
+    const row = document.createElement('div');
+    row.className = 'history-row';
+
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'history-card';
@@ -559,6 +562,7 @@ function renderHistoryCards() {
       bitter_high: '<span class="history-taste-chip is-bitter">🪵 Muy Amargo</span>'
     };
     const tasteChipHtml = (tasteMeta && tasteChipMap[tasteMeta.taste]) ? tasteChipMap[tasteMeta.taste] : '';
+    const hasGemini = Boolean(!log.isSteam && meta && meta.geminiAnalysis);
 
     infoDiv.innerHTML = `
       <div class="history-card-top">
@@ -581,7 +585,26 @@ function renderHistoryCards() {
     card.appendChild(infoDiv);
     card.appendChild(sparkDiv);
     card.appendChild(verdictEl);
-    container.appendChild(card);
+    row.appendChild(card);
+
+    if (!log.isSteam) {
+      const gemBtn = document.createElement('button');
+      gemBtn.type = 'button';
+      gemBtn.className = 'history-gemini-btn' + (hasGemini ? ' is-cached' : '');
+      gemBtn.setAttribute('aria-label', `Analizar extracción #${globalHistory.length - originalIndex} con Gemini`);
+      gemBtn.title = hasGemini ? 'Ver análisis de Gemini guardado' : 'Analizar esta extracción con Gemini';
+      gemBtn.textContent = hasGemini ? '✨ IA ✔' : '✨ Gemini';
+      gemBtn.addEventListener('click', () => {
+        if (typeof analizarShotDesdeHistorial === 'function') {
+          analizarShotDesdeHistorial(originalIndex);
+        } else {
+          verGraficoHistorial(originalIndex);
+        }
+      });
+      row.appendChild(gemBtn);
+    }
+
+    container.appendChild(row);
   });
 }
 
@@ -2065,6 +2088,9 @@ function renderReportModalView(cfg) {
   aplicarBannerDiagnostico(diag, liveHint);
   if (typeof renderizarPanelSaborModal === 'function') {
     renderizarPanelSaborModal({ mode, log, meta, diag });
+  }
+  if (typeof renderizarPanelGeminiModal === 'function') {
+    renderizarPanelGeminiModal({ mode, log, meta, diag });
   }
 
   // Renderizar hitos clave del shot

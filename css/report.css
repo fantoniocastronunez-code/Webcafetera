@@ -201,6 +201,18 @@ dialog.report-dialog::backdrop {
   color: #fff;
 }
 
+.report-header-btn.is-gemini {
+  border-color: rgba(167, 139, 250, 0.55);
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(56, 189, 248, 0.16));
+  color: #e9d5ff;
+}
+
+.report-header-btn.is-gemini:hover {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.34), rgba(56, 189, 248, 0.24));
+  border-color: rgba(196, 181, 253, 0.85);
+  color: #fff;
+}
+
 .report-header-btn[hidden] {
   display: none;
 }
@@ -589,13 +601,21 @@ dialog.report-dialog::backdrop {
   touch-action: none;
 }
 
+.history-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  inline-size: 100%;
+  flex-shrink: 0;
+}
+
 .history-card {
   background: #171210;
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 14px;
-  inline-size: 100%;
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-inline-size: 0;
   text-align: left;
   color: var(--text);
   font-size: 12px;
@@ -608,9 +628,56 @@ dialog.report-dialog::backdrop {
   transition: border-color 0.15s, background 0.15s;
 }
 
+.history-gemini-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 12px;
+  min-block-size: var(--target-size);
+  min-inline-size: 82px;
+  border-radius: 10px;
+  border: 1px solid rgba(167, 139, 250, 0.48);
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.16), rgba(56, 189, 248, 0.12));
+  color: #ddd6fe;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.12s;
+}
+
+.history-gemini-btn:hover {
+  border-color: #c4b5fd;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(56, 189, 248, 0.20));
+  color: #fff;
+}
+
+.history-gemini-btn.is-cached {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+}
+
+.history-gemini-btn:focus-visible,
+.history-card:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
 @media (max-width: 640px) {
   .history-card {
     grid-template-columns: 1fr auto;
+    padding: 9px 10px;
+    gap: 8px;
+  }
+
+  .history-gemini-btn {
+    min-inline-size: 70px;
+    padding: 0 9px;
+    font-size: 11px;
   }
 
   .history-spark-wrap {
@@ -1091,4 +1158,466 @@ dialog.report-dialog::backdrop {
   visibility: visible;
   opacity: 1;
   bottom: 40px;
+}
+
+/* --- ANALISTA BARISTA GEMINI --- */
+.report-gemini-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.10) 0%, #111622 100%);
+}
+
+.report-gemini-panel[hidden] {
+  display: none;
+}
+
+.gemini-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gemini-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gemini-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f5f3ff;
+  letter-spacing: 0.02em;
+}
+
+.gemini-status-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid #475569;
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+}
+
+.gemini-status-pill.is-ready {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+}
+
+.gemini-status-pill.is-nokey {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+}
+
+.gemini-note-row input {
+  inline-size: 100%;
+  background: #0b1019;
+  border: 1px solid #303a4d;
+  color: #f8fafc;
+  border-radius: 8px;
+  padding: 8px 11px;
+  font-family: inherit;
+  font-size: max(13px, 0.85rem);
+  min-block-size: 38px;
+}
+
+.gemini-note-row input:focus-visible,
+.gemini-field input:focus-visible,
+.gemini-field select:focus-visible,
+.gemini-btn:focus-visible,
+.gemini-apply-btn:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+.gemini-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.gemini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 38px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #161b26;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.gemini-btn[hidden] {
+  display: none;
+}
+
+.gemini-btn:hover:not(:disabled) {
+  border-color: #64748b;
+  background: #1e2534;
+}
+
+.gemini-btn.is-primary {
+  border-color: rgba(167, 139, 250, 0.65);
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(56, 189, 248, 0.22));
+  color: #f5f3ff;
+}
+
+.gemini-btn.is-primary:hover:not(:disabled) {
+  border-color: #c4b5fd;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.38), rgba(56, 189, 248, 0.30));
+}
+
+.gemini-btn.is-web {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+}
+
+.gemini-btn.is-web:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.24);
+  color: #fff;
+}
+
+.gemini-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.gemini-config-details {
+  background: #0d111a;
+  border: 1px solid #263144;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.gemini-config-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #cbd5e1;
+  user-select: none;
+}
+
+.gemini-config-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #263144;
+}
+
+.gemini-config-help {
+  font-size: 11.5px;
+  color: #94a3b8;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.gemini-config-help a {
+  color: #7dd3fc;
+  font-weight: 700;
+}
+
+.gemini-config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.gemini-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gemini-field label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.gemini-field input,
+.gemini-field select {
+  background: #090d13;
+  border: 1px solid #334155;
+  color: #f8fafc;
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: max(13px, 0.85rem);
+  min-block-size: 38px;
+  inline-size: 100%;
+}
+
+.gemini-key-input-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.gemini-key-input-row input {
+  flex: 1 1 auto;
+}
+
+.gemini-prompt-preview textarea {
+  inline-size: 100%;
+  background: #090d13;
+  border: 1px solid #263144;
+  color: #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.gemini-info-banner {
+  font-size: 12px;
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 8px;
+  padding: 8px 11px;
+}
+
+.gemini-loading-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #ddd6fe;
+  background: rgba(139, 92, 246, 0.12);
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+
+.gemini-loading-box[hidden],
+.gemini-info-banner[hidden],
+.gemini-error-banner[hidden],
+.gemini-result-box[hidden],
+.gemini-prompt-preview[hidden] {
+  display: none;
+}
+
+.gemini-loading-box progress {
+  inline-size: 130px;
+  accent-color: #a78bfa;
+}
+
+.gemini-error-banner {
+  font-size: 12px;
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  border-radius: 8px;
+  padding: 8px 11px;
+}
+
+.gemini-result-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #0b1019;
+  border: 1px solid #2a364d;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.gemini-res-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gemini-res-title {
+  font-size: 14px;
+  color: #f8fafc;
+}
+
+.gemini-res-meta {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.gemini-score-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 800;
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #475569;
+}
+
+.gemini-score-badge.is-good {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.gemini-score-badge.is-adjust {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+}
+
+.gemini-score-badge.is-bad {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
+.gemini-res-summary {
+  margin: 0;
+  font-size: 12.5px;
+  color: #e2e8f0;
+  line-height: 1.48;
+  text-wrap: pretty;
+}
+
+.gemini-res-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.gemini-res-block {
+  background: #0f1623;
+  border: 1px solid #222d40;
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+
+.gemini-res-block[hidden] {
+  display: none;
+}
+
+.gemini-res-block h3 {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #c4b5fd;
+  margin: 0 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.gemini-res-block ul {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.gemini-tips-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.gemini-tips-row[hidden] {
+  display: none;
+}
+
+.gemini-tip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  color: #e2e8f0;
+  line-height: 1.4;
+}
+
+.gemini-tip-card strong {
+  color: #7dd3fc;
+  font-size: 11px;
+}
+
+.gemini-recipe-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.07);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.gemini-recipe-wrap[hidden] {
+  display: none;
+}
+
+.gemini-recipe-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: #6ee7b7;
+}
+
+.gemini-apply-btn {
+  background: #10b981;
+  color: #052e16;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 12px;
+  min-block-size: 34px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gemini-apply-btn:hover {
+  background: #34d399;
+}
+
+.gemini-apply-btn[hidden] {
+  display: none;
+}
+
+.gemini-raw-fallback {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 12.5px;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+
+.gemini-raw-fallback[hidden] {
+  display: none;
 }

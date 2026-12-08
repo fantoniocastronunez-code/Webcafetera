@@ -290,9 +290,15 @@ function actualizarTipRecetaFiltrado(method, split = null) {
   const rec = POUROVER_RECIPES[method] || POUROVER_RECIPES.v60;
   const s = split || obtenerBalanceHieloPourover(method);
   actualizarResumenHieloPourover(s);
+  const grindSnippet = (typeof obtenerResumenMoliendaPouroverParaTip === 'function')
+    ? ` · ⚙️ ${obtenerResumenMoliendaPouroverParaTip(method, s.iced)}`
+    : '';
   tipEl.textContent = s.iced
-    ? `${rec.metaTip} · 🧊 Flash Brew (${s.pourWater}g cal. + ${s.iceWater}g hielo · muele -15–20% más fino)`
-    : rec.metaTip;
+    ? `${rec.metaTip}${grindSnippet} · 🧊 Flash Brew (${s.pourWater}g cal. + ${s.iceWater}g hielo · muele -16% más fino)`
+    : `${rec.metaTip}${grindSnippet}`;
+  if (typeof renderizarMoliendaPourover === 'function') {
+    renderizarMoliendaPourover();
+  }
 }
 
 function formatearMinSeg(sec) {
@@ -527,6 +533,11 @@ function poblarSelectorGranosPourover() {
 
   sel.value = (poSelectedBeanId !== null) ? String(poSelectedBeanId) : '';
   actualizarPreviewDescuentoPourover();
+  if (typeof renderizarMoliendaPourover === 'function') {
+    renderizarMoliendaPourover();
+  }
+  const activeMethod = document.getElementById('poMethodSel')?.value || 'v60';
+  actualizarTipRecetaFiltrado(activeMethod);
 }
 
 function seleccionarGranoPourover() {
@@ -539,6 +550,11 @@ function seleccionarGranoPourover() {
     localStorage.removeItem('po_selected_bean_id');
   }
   actualizarPreviewDescuentoPourover();
+  if (typeof renderizarMoliendaPourover === 'function') {
+    renderizarMoliendaPourover();
+  }
+  const activeMethod = document.getElementById('poMethodSel')?.value || 'v60';
+  actualizarTipRecetaFiltrado(activeMethod);
 }
 
 function actualizarPreviewDescuentoPourover() {
@@ -1551,16 +1567,24 @@ function descargarCsvPourover() {
   if (beanCtx.name && !beanCtx.brewTypeLabel) beanCtx.brewTypeLabel = 'Filtrados';
   const beanVals = construirValoresGranoCsv(beanCtx);
   const waterChem = calcularGotasAguaHervidor();
+  const activeGrindTxt = (typeof obtenerResumenMoliendaPouroverParaTip === 'function')
+    ? obtenerResumenMoliendaPouroverParaTip(method, split.iced)
+    : '';
+  const activeGrinderObj = (typeof obtenerMolinilloActivoPo === 'function' && typeof PO_GRINDERS !== 'undefined')
+    ? PO_GRINDERS[obtenerMolinilloActivoPo()]
+    : null;
 
   const headerCols = [
     'Tiempo(s)', 'Agua_Vertida(g)', 'Caudal_Tetera(g/s)', 'Ratio(1:X)', 'Metodo', 'Cafe(g)',
-    'Fecha_Hora', 'Modo_Hielo', 'Agua_Caliente_Meta_g', 'Hielo_g', 'Agua_Final_Vertida_g', 'Agua_Total_Con_Hielo_g',
+    'Fecha_Hora', 'Molino_PourOver', 'Molienda_PourOver', 'Modo_Hielo', 'Agua_Caliente_Meta_g', 'Hielo_g', 'Agua_Final_Vertida_g', 'Agua_Total_Con_Hielo_g',
     'Ratio_Final_Vertido', 'Ratio_Final_Con_Hielo', 'Duracion_s', 'Caudal_Pico_g_s', 'Caudal_Prom_g_s',
     'Agua_Perfil', 'Hervidor_ml', 'Gotas_Bicarbonato_A', 'Gotas_Epsom_B', 'KH_Aprox_ppm', 'GH_Aprox_ppm', 'TDS_Anadido_ppm',
     ...CSV_BEAN_HEADERS
   ];
   const staticTail = [
     dtTxt,
+    activeGrinderObj ? activeGrinderObj.name : '',
+    activeGrindTxt,
     split.iced ? `Si (${split.icePct}% hielo)` : 'No',
     targetW.toFixed(0),
     split.iceWater.toFixed(0),

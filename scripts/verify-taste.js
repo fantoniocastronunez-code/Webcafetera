@@ -31,7 +31,15 @@ const requiredIds = [
   'chartTastePanel',
   'chartTasteTunerGrid',
   'btnUndoTasteAdjust',
-  'wTasteAssist'
+  'wTasteAssist',
+  'btnAnalyzeShotGemini',
+  'chartGeminiPanel',
+  'btnRunGeminiApi',
+  'btnOpenGeminiProWeb',
+  'poGrinderSel',
+  'poRoastOverrideSel',
+  'poActiveGrindVal',
+  'poGrindersTableBody'
 ];
 for (const id of requiredIds) {
   assert(html.includes(`id="${id}"`), `Falta id="${id}" en index.html`);
@@ -170,4 +178,80 @@ console.log('   ✔ Convergencia multi-shot por bisección verificada');
   assert.equal(umCoarse, 19);
 }
 console.log('   ✔ Física de shot y cálculo de micras DF54 verificados');
+
+console.log('4) Ejecutando pruebas unitarias de js/gemini-analyzer.js...');
+const gem = require(path.join(jsDir, 'gemini-analyzer.js'));
+{
+  assert.equal(gem.GEMINI_DEFAULT_MODEL, 'gemini-4-hydrogen');
+  assert.equal(gem.sanitizeGeminiModel('gemini-4-carbon'), 'gemini-4-carbon');
+  assert.equal(gem.sanitizeGeminiModel('gemini-1.5-pro'), 'gemini-4-hydrogen');
+
+  const prompt = gem.construirPromptAnalisisExtraccion({
+    shotLabel: '#7',
+    dateTimeStr: '07/12/2026 10:15:00',
+    log: { duration: 28.5, maxP: 9.1, maxT: 93.4, temp: [93.0, 92.2, 93.1], pres: [2.5, 8.9, 9.1], weight: [0.0, 4.2, 36.2] },
+    stats: { n: 3, temps: [93.0, 92.2, 93.1], press: [2.5, 8.9, 9.1], weights: [0.0, 4.2, 36.2], flowArr: [0, 1.4, 2.1], maxW: 36.2, endW: 36.2, finalRatio: 2.01, ebfPct: 49.7, avgTVal: 92.8, minTVal: 92.2, maxTVal: 93.1, deltaTVal: 0.9, peakPVal: 9.1, avgPMain: 9.0, mainPresSec: 20, avgFlow: 1.7, peakFlow: 2.1, firstDropSec: 6.5 },
+    meta: { extMode: 1, grind: 2.4, sTemp: 94, sPres: 92 },
+    dosis: 18.0,
+    recipe: { temp: 93, ratio: 2.0, expTime: 30, pre: 3, pausa: 3, bPreP: 3.0, bMaxP: 9.0, pLim: 9.5, grind: 2.4 },
+    beanCtx: { name: 'Colombia Huila', roaster: 'Origen', roastLevel: 'Medio-Claro', origin: 'Huila' },
+    waterChem: { profileLabel: 'Espresso RO', baseKh: 0, baseGh: 0, actualKh: 45, actualGh: 65, approxTds: 110, dropsA: 12, dropsB: 18, volMl: 800 }
+  });
+  assert(prompt.includes('Molino DF54: 2,4 en escala web (equivale a 24 en dial físico 0–90)'), 'Prompt debe incluir DF54 en ambas escalas');
+  assert(prompt.includes('CURVA TEMPORAL COMPLETA'), 'Prompt debe incluir curva temporal');
+  assert(prompt.includes('Colombia Huila'), 'Prompt debe incluir datos del grano');
+
+  const extracted = gem.extractInteractionOutputText({
+    status: 'completed',
+    steps: [
+      { type: 'thought', summary: 'reasoning' },
+      { type: 'model_output', content: [{ type: 'text', text: '{"verdict_title":"Shot equilibrado","score_overall":91}' }] }
+    ]
+  });
+  const parsed = gem.parseGeminiAnalysisPayload(extracted);
+  assert.equal(parsed.structured, true);
+  assert.equal(parsed.data.score_overall, 91);
+
+  const diffs = gem.calcularCambiosSugeridosGemini(
+    { temp: 93, ratio: 2.0, expTime: 30, pre: 3, pausa: 3, bPreP: 3.0, bMaxP: 9.0, pLim: 9.5, grind: 2.5 },
+    { temp: 95, ratio: 2.1, expTime: 32, pre: 4, pausa: 3, bPreP: 3.0, bMaxP: 9.0, pLim: 9.5, grind: 2.3 }
+  );
+  assert(diffs.changes.some((c) => c.label === 'Temp' && c.to === '95°C'));
+  assert(diffs.changes.some((c) => c.label.includes('DF54') && c.to.includes('2,3 (23)')));
+}
+console.log('   ✔ Prompt, parseo Interactions API y diff de receta Gemini verificados');
+
+console.log('5) Ejecutando pruebas unitarias de js/pourover-grinders.js...');
+const poGr = require(path.join(jsDir, 'pourover-grinders.js'));
+{
+  assert.deepEqual(poGr.PO_GRINDER_ORDER, ['df54', 'm40', 'r3', 'whirly']);
+  const fDf = poGr.formatearValorMolinilloPo('df54', 58);
+  assert.equal(fDf.primary, '58');
+  assert(fDf.secondary.includes('5,8'));
+
+  const fM40 = poGr.formatearValorMolinilloPo('m40', 48);
+  assert.equal(fM40.primary, '48 clicks');
+  assert(fM40.secondary.includes('2v+0'));
+
+  const fR3 = poGr.formatearValorMolinilloPo('r3', 95);
+  assert.equal(fR3.primary, '95 clicks');
+  assert(fR3.secondary.includes('1v + 35') && fR3.secondary.includes('#7'));
+
+  const fWh = poGr.formatearValorMolinilloPo('whirly', 48);
+  assert.equal(fWh.primary, '1.6');
+  assert(fWh.secondary.includes('48 clicks'));
+
+  const med = poGr.calcularAjustesMolinillosPourover({ method: 'v60', iced: false, roastLevel: 'Medio' });
+  const light = poGr.calcularAjustesMolinillosPourover({ method: 'v60', iced: false, roastLevel: 'Claro' });
+  const dark = poGr.calcularAjustesMolinillosPourover({ method: 'v60', iced: false, roastLevel: 'Oscuro' });
+  const iced = poGr.calcularAjustesMolinillosPourover({ method: 'v60', iced: true, roastLevel: 'Medio' });
+  for (const gId of poGr.PO_GRINDER_ORDER) {
+    assert(light.grinders[gId].adjBase < med.grinders[gId].adjBase, `${gId} claro debe ser más fino que medio`);
+    assert(dark.grinders[gId].adjBase > med.grinders[gId].adjBase, `${gId} oscuro debe ser más grueso que medio`);
+    assert(iced.grinders[gId].adjBase < med.grinders[gId].adjBase, `${gId} flash brew hielo debe ser más fino`);
+  }
+  const apIce = poGr.calcularAjustesMolinillosPourover({ method: 'ap_ice', iced: true, roastLevel: 'Medio' });
+  assert.equal(apIce.icedApplied, false, 'ap_ice ya viene calibrado para hielo');
+}
+console.log('   ✔ 4 molinillos Pour-Over y ajustes por tueste/hielo verificados');
 console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');

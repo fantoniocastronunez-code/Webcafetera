@@ -480,6 +480,30 @@
                 style="display:block; inline-size:100%; block-size:100%; margin-top:0; background:#120e0c; border:1px solid var(--border); border-radius:10px;"></canvas>
             </div>
           </div>
+
+          <!-- TABLA COMPARATIVA DE MOLIENDA (4 MOLINILLOS) -->
+          <div id="poGrindersTablePanel" class="panel" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="panel-title" style="margin-bottom:0; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span id="poGrindersTableHeading">⚙️ AJUSTES DE MOLIENDA · MIS 4 MOLINILLOS</span>
+              <span id="poGrindersTableSub" style="font-size:11px; color:var(--muted); text-transform:none; letter-spacing:0; font-weight:600;">DF54 · Mischief M40 RedClix · MHW-3BOMBER R3 · Timemore Whirly 01S</span>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="poGrindersTableHeading" class="table-wrapper">
+              <table class="po-grinder-table">
+                <caption class="visually-hidden">Ajustes de molienda recomendados por método para tus 4 molinillos</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Molinillo</th>
+                    <th scope="col">Ajuste Sugerido</th>
+                    <th scope="col">Rango Receta</th>
+                    <th scope="col">Equivalencia / Dial</th>
+                    <th scope="col">Resolución / Cero</th>
+                    <th scope="col">Calibrar</th>
+                  </tr>
+                </thead>
+                <tbody id="poGrindersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <div class="atelier-side-col">
@@ -589,6 +613,47 @@
                 <div id="poIcedSplitInfo" hidden
                   style="font-size:11px; color:#e0f2fe; line-height:1.4; border-top:1px dashed rgba(56,189,248,0.25); padding-top:5px;">
                 </div>
+              </div>
+            </div>
+
+            <!-- MOLINILLO ACTIVO & CALIBRACIÓN POUR-OVER -->
+            <div id="poGrinderBox" class="po-grinder-box">
+              <div class="po-field-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+                <div class="po-field">
+                  <label for="poGrinderSel">⚙️ Tu Molinillo</label>
+                  <select id="poGrinderSel" name="poGrinder">
+                    <option value="df54">Turin DF54 (0–90)</option>
+                    <option value="m40">Mischief M40 RedClix</option>
+                    <option value="r3">MHW-3BOMBER R3</option>
+                    <option value="whirly">Timemore Whirly 01S</option>
+                  </select>
+                </div>
+                <div class="po-field">
+                  <label for="poRoastOverrideSel">🔥 Tueste Grano</label>
+                  <select id="poRoastOverrideSel" name="poRoastOverride">
+                    <option value="auto">Auto (según bolsa)</option>
+                    <option value="Claro">Claro (-6% fino)</option>
+                    <option value="Medio">Medio (base)</option>
+                    <option value="Oscuro">Oscuro (+8% grueso)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="po-grind-hero">
+                <div style="min-inline-size:0;">
+                  <div id="poActiveGrindVal" class="po-grind-hero-val">58</div>
+                  <div id="poActiveGrindEq" class="po-grind-hero-eq">5,8 en escala 0,0–9,0</div>
+                  <div id="poActiveGrindRange" class="po-grind-hero-range">Rango: 54–64</div>
+                </div>
+                <div class="po-grind-hero-ctrl">
+                  <button type="button" id="btnPoGrindMinus" class="ikape-mini-btn" aria-label="Ajustar molienda más fina">− Fino</button>
+                  <button type="button" id="btnPoGrindPlus" class="ikape-mini-btn" aria-label="Ajustar molienda más gruesa">+ Grueso</button>
+                  <button type="button" id="btnPoResetGrindOffset" class="ikape-mini-btn" hidden title="Restaurar ajuste sugerido base">↺</button>
+                </div>
+              </div>
+              <div id="poGrindAdjustTags" class="po-grind-tags"></div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span id="poActiveGrindMeta" style="font-size:10.5px; color:var(--muted);">Planas 54 mm · ~8–11 µm/pt</span>
+                <span id="poGrindOffsetBadge" class="po-offset-chip" hidden></span>
               </div>
             </div>
 
@@ -995,6 +1060,8 @@
               aria-label="Extracción anterior">▶</button>
           </div>
           <button type="button" id="btnKeepChartOpen" class="chart-keep-btn" hidden>📌 Mantener abierto</button>
+          <button type="button" id="btnAnalyzeShotGemini" class="report-header-btn is-gemini" hidden
+            title="Analizar esta extracción con Gemini (API directa o Gemini Pro web)">✨ Analizar con Gemini</button>
           <button type="button" id="btnDownloadCsv" class="report-header-btn is-csv"
             title="Descargar curvas completas en CSV">📥 CSV</button>
           <button type="button" id="btnCloseChartHeader" class="chart-close-btn"
@@ -1125,6 +1192,112 @@
           <div id="chartTasteGrindNote" class="taste-grind-note" hidden></div>
           <div id="chartTasteWaterNote" class="taste-water-note" hidden></div>
           <div id="chartTasteSyncStatus" class="taste-sync-status"></div>
+        </div>
+      </section>
+
+      <section id="chartGeminiPanel" class="report-gemini-panel" hidden aria-label="Análisis de extracción con Gemini">
+        <div class="gemini-panel-head">
+          <div class="gemini-title-wrap">
+            <span class="gemini-title">✨ ANALISTA BARISTA GEMINI</span>
+            <span id="geminiConfigBadge" class="gemini-status-pill is-nokey">⚠️ Sin API Key</span>
+          </div>
+          <button type="button" id="btnCloseGeminiPanel" class="taste-undo-btn" aria-label="Ocultar panel Gemini">Ocultar</button>
+        </div>
+
+        <div class="gemini-note-row">
+          <label for="geminiUserNoteInp" class="visually-hidden">Nota sensorial u observación adicional para Gemini</label>
+          <input type="text" id="geminiUserNoteInp" name="geminiUserNote" maxlength="200"
+            placeholder="Nota opcional para Gemini (ej. sentí acidez seca al final, tueste hace 10 días, filtro de papel)">
+        </div>
+
+        <div class="gemini-action-row">
+          <button type="button" id="btnRunGeminiApi" class="gemini-btn is-primary">✨ Analizar directo con API</button>
+          <button type="button" id="btnOpenGeminiProWeb" class="gemini-btn is-web">📋 Copiar y Abrir Gemini Pro</button>
+          <button type="button" id="btnShareGeminiPro" class="gemini-btn" hidden>📤 App Gemini</button>
+          <button type="button" id="btnToggleGeminiPrompt" class="gemini-btn">👁️ Ver prompt</button>
+        </div>
+
+        <div id="geminiWebShortcutStatus" class="gemini-info-banner" role="status" aria-live="polite" hidden></div>
+
+        <details id="geminiApiConfigDetails" class="gemini-config-details">
+          <summary>⚙️ Configurar Gemini API Key (Google AI Studio) &amp; Modelo</summary>
+          <form id="geminiConfigForm" class="gemini-config-form">
+            <p class="gemini-config-help">
+              Tu plan <b>Gemini Pro</b> (gemini.google.com) usa el botón <b>«Copiar y Abrir Gemini Pro»</b> sin clave.
+              Para analizar directo aquí dentro y aplicar ajustes con 1 clic, pega tu API Key gratuita o de pago desde
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>
+              (se guarda solo en este navegador).
+            </p>
+            <div class="gemini-config-grid">
+              <div class="gemini-field">
+                <label for="geminiModelSel">Modelo Gemini</label>
+                <select id="geminiModelSel" name="geminiModel"></select>
+              </div>
+              <div class="gemini-field">
+                <label for="geminiApiKeyInp">Gemini API Key (AI Studio)</label>
+                <div class="gemini-key-input-row">
+                  <input type="password" id="geminiApiKeyInp" name="geminiApiKey" autocomplete="off"
+                    autocorrect="off" autocapitalize="none" spellcheck="false"
+                    placeholder="AIza...">
+                  <button type="button" id="btnToggleGeminiKeyVis" class="ikape-mini-btn" aria-pressed="false">👁️ Mostrar</button>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="submit" class="ikape-mini-btn" style="border-color:#10b981; color:#6ee7b7; padding:6px 14px;">💾 Guardar API Key</button>
+              <button type="button" id="btnClearGeminiKey" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" hidden>🗑️ Borrar Key</button>
+            </div>
+          </form>
+        </details>
+
+        <div id="geminiPromptPreviewWrap" class="gemini-prompt-preview" hidden>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+            <label for="geminiPromptPreviewText" style="font-size:11px; font-weight:700; color:#94a3b8;">Prompt completo con curva 0.5s, grano, agua y PID</label>
+            <button type="button" id="btnCopyGeminiPromptOnly" class="ikape-mini-btn">📋 Copiar texto</button>
+          </div>
+          <textarea id="geminiPromptPreviewText" readonly rows="7"></textarea>
+        </div>
+
+        <div id="geminiLoadingBox" class="gemini-loading-box" hidden>
+          <progress aria-label="Analizando extracción con Gemini"></progress>
+          <span>Analizando curva 0.5s, estabilidad térmica, caudal y grano con Gemini...</span>
+        </div>
+
+        <div id="geminiErrorBanner" class="gemini-error-banner" role="alert" hidden></div>
+
+        <div id="geminiResultBox" class="gemini-result-box" hidden>
+          <div class="gemini-res-head">
+            <div>
+              <strong id="geminiResTitle" class="gemini-res-title"></strong>
+              <div id="geminiResMeta" class="gemini-res-meta"></div>
+            </div>
+            <span id="geminiResScore" class="gemini-score-badge" hidden></span>
+          </div>
+          <p id="geminiResSummary" class="gemini-res-summary"></p>
+          <div class="gemini-res-columns">
+            <div class="gemini-res-block">
+              <h3>🔎 Hallazgos en la curva</h3>
+              <ul id="geminiResFindings"></ul>
+            </div>
+            <div class="gemini-res-block">
+              <h3>🎯 Recomendaciones para mejorar la taza</h3>
+              <ul id="geminiResRecs"></ul>
+            </div>
+          </div>
+          <div id="geminiResTips" class="gemini-tips-row" hidden></div>
+          <div id="geminiSuggestedRecipeWrap" class="gemini-recipe-wrap" hidden>
+            <div class="gemini-recipe-head">
+              <strong>⚙️ Ajustes sugeridos para el próximo shot</strong>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" id="btnApplyGeminiRecipe" class="gemini-apply-btn" hidden>⚡ Aplicar ajustes sugeridos a Oster &amp; Bóveda</button>
+                <button type="button" id="btnRevertGeminiRecipe" class="taste-undo-btn" hidden>↩ Revertir</button>
+              </div>
+            </div>
+            <div id="geminiSuggestedDiffs" class="taste-diff-list"></div>
+            <div id="geminiSuggestedRationale" class="taste-result-reason"></div>
+            <div id="geminiApplyStatus" class="taste-sync-status"></div>
+          </div>
+          <pre id="geminiResRawFallback" class="gemini-raw-fallback" hidden></pre>
         </div>
       </section>
 
@@ -1971,9 +2144,11 @@
   <script defer src="js/espresso-core.js"></script>
   <script defer src="js/pressure-dimmer.js"></script>
   <script defer src="js/taste-assistant.js"></script>
+  <script defer src="js/gemini-analyzer.js"></script>
   <script defer src="js/history-report.js"></script>
   <script defer src="js/esp-polling.js"></script>
   <script defer src="js/ikape-vault.js"></script>
+  <script defer src="js/pourover-grinders.js"></script>
   <script defer src="js/pourover.js"></script>
   <script defer src="js/ikape-oled.js"></script>
   <script defer src="js/hmi7-preview.js"></script>
