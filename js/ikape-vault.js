@@ -410,6 +410,9 @@ function actualizarResumenGranoActivoDashboard(beanNameFromStatus, beanRemFromSt
   if (typeof isHmiPreviewOpen === 'function' && isHmiPreviewOpen() && typeof renderHmiUi === 'function') {
     renderHmiUi();
   }
+  if (typeof actualizarUiMoliendaGlobal === 'function') {
+    actualizarUiMoliendaGlobal();
+  }
 }
 actualizarResumenGranoActivoDashboard();
 
@@ -962,8 +965,29 @@ function activarBolsaEnSistema(id, nombre) {
     .then(res => {
       vaultActiveBeanId = Number(res.activeId);
       localStorage.setItem('ikape_active_bean_id', String(vaultActiveBeanId));
+      const nextGrind = Number(res.newGrind ?? 2.5);
+      if (typeof lockInputsUntil !== 'undefined') lockInputsUntil = Date.now() + 3500;
+      if (typeof perfilesBbw !== 'undefined' && typeof perfilActivo !== 'undefined' && perfilesBbw[perfilActivo]) {
+        perfilesBbw[perfilActivo].grind = nextGrind.toFixed(1);
+        perfilesBbw[perfilActivo].bean = nombre;
+        perfilesBbw[perfilActivo]._saved = true;
+        localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
+      }
+      if (typeof lastStatusData !== 'undefined' && lastStatusData) {
+        Object.assign(lastStatusData, {
+          bean: nombre,
+          grind: nextGrind,
+          prevGrind: nextGrind,
+          recGrind: nextGrind,
+          grindDelta: 0,
+          grindUm: 0,
+          grindReason: 'OK',
+          hasAdvice: 0
+        });
+      }
       renderizarTarjetasBoveda();
       actualizarResumenGranoActivoDashboard();
+      if (typeof actualizarUiMoliendaGlobal === 'function') actualizarUiMoliendaGlobal();
 
       const banner = document.getElementById('beanSwitchBanner');
       const delta = Number(res.grindDelta || 0);
@@ -1239,6 +1263,44 @@ document.getElementById('beanVaultForm')?.addEventListener('submit', (e) => {
 
   // Guardado instantáneo en Bóveda local (<1ms) para que la UI refleje los cambios sin esperar red
   const savedLocalEntry = guardarBolsaEnCacheLocal(localBeanSnapshot, rawId, isFilter, extPayload);
+  const isEditingActiveEspressoBean = !isFilter && (Number(savedLocalEntry.id) === Number(vaultActiveBeanId) || parsedId === Number(vaultActiveBeanId));
+  if (isEditingActiveEspressoBean) {
+    if (typeof lockInputsUntil !== 'undefined') lockInputsUntil = Date.now() + 4500;
+    if (typeof perfilesBbw !== 'undefined' && typeof perfilActivo !== 'undefined' && perfilesBbw[perfilActivo]) {
+      Object.assign(perfilesBbw[perfilActivo], {
+        bean: rawName,
+        grind: grindVal.toFixed(1),
+        tRatio: ratioVal.toFixed(1),
+        pre: String(preVal),
+        pausa: String(pauseVal),
+        expTime: String(expVal),
+        _saved: true
+      });
+      localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
+    }
+    if (typeof lastStatusData !== 'undefined' && lastStatusData) {
+      Object.assign(lastStatusData, {
+        bean: rawName,
+        objetivo: tempVal,
+        grind: grindVal,
+        prevGrind: grindVal,
+        recGrind: grindVal,
+        grindDelta: 0,
+        grindUm: 0,
+        grindReason: 'OK',
+        hasAdvice: 0,
+        tRatio: ratioVal,
+        pre: preVal,
+        pausa: pauseVal,
+        expTime: expVal
+      });
+    }
+    fetch(`http://192.168.1.68/setSettings?grind=${encodeURIComponent(grindVal.toFixed(1))}&tRatio=${encodeURIComponent(ratioVal.toFixed(1))}&pre=${preVal}&pausa=${pauseVal}&expTime=${expVal}&bean=${encodeURIComponent(rawName)}`).catch(() => { });
+    if (typeof state === 'undefined' || !state.stm) {
+      fetch(`http://192.168.1.68/setTemp?val=${Math.round(tempVal)}`).catch(() => { });
+    }
+    if (typeof actualizarUiMoliendaGlobal === 'function') actualizarUiMoliendaGlobal();
+  }
   const syncKey = claveGranoTazas(savedLocalEntry) || `name_${rawName.toLowerCase()}`;
   const queryStr = params.toString();
   encolarSyncBolsaIkape(syncKey, queryStr, isFilter, extPayload, rawName, initGramsVal);

@@ -593,6 +593,12 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
       tRatio: tRatioNum,
       useRatio: useRatioChecked ? 1 : 0,
       grind: grindNum,
+      prevGrind: grindNum,
+      recGrind: grindNum,
+      grindDelta: 0,
+      grindUm: 0,
+      grindReason: 'OK',
+      hasAdvice: 0,
       bPreM,
       bPreP,
       bMaxP,
@@ -612,11 +618,19 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
       tRatio: tRatioNum,
       useRatio: useRatioChecked ? 1 : 0,
       grind: grindNum,
+      prevGrind: grindNum,
+      recGrind: grindNum,
+      grindDelta: 0,
+      grindUm: 0,
+      grindReason: 'OK',
+      hasAdvice: 0,
       bPreM,
       bPreP,
       bMaxP
     });
   }
+  sincronizarGranoActivoLocalMolienda(grindNum);
+  actualizarUiMoliendaGlobal();
 
   const q = `pre=${preSec}&pausa=${pausaSec}&expTime=${expSec}&tWeight=${tWeightNum.toFixed(1)}&tRatio=${tRatioNum.toFixed(1)}&grind=${grindNum.toFixed(1)}&useRatio=${useRatioChecked ? '1' : '0'}&bPreM=${bPreM}&bPreP=${bPreP.toFixed(1)}&bMaxP=${bMaxP.toFixed(1)}&b1Drop=${b1Drop}&bTailP=${bTailP.toFixed(1)}&bTailG=${bTailG.toFixed(1)}&bFlowL=${bFlowL.toFixed(1)}&tasteAssist=${tasteAssistOn ? 1 : 0}&bean=${encodeURIComponent(beanVal)}`;
 
@@ -627,33 +641,36 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
     btnSave.textContent = 'GUARDANDO...';
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 3500);
-  fetch('http://192.168.1.68/setSettings?' + q, { signal: controller.signal })
-    .then((r) => {
-      clearTimeout(timeoutId);
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      if (cerrarAlGuardar) {
-        document.getElementById('modalBbw').style.display = 'none';
+  const fetchCtrl = (url) => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3500);
+    return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timeoutId));
+  };
+
+  Promise.allSettled([
+    fetchCtrl('http://192.168.1.68/setSettings?' + q),
+    fetchCtrl('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(grindNum.toFixed(1)))
+  ]).then((results) => {
+    const osterRes = results[0].status === 'fulfilled' ? results[0].value : null;
+    if (!osterRes || !osterRes.ok) throw new Error('OSTER_OFF');
+    if (cerrarAlGuardar) {
+      document.getElementById('modalBbw').style.display = 'none';
+    }
+    if (!silencioso) {
+      mostrarToast("Perfil " + (perfilActivo === 1 ? "IKAPE" : "ALIKISS") + " Guardado ✔", "#10b981", 3000);
+      const grindTitleEl = document.getElementById('valGrindCard')?.previousElementSibling;
+      if (grindTitleEl) {
+        grindTitleEl.innerText = beanVal !== "" ? "MOLIENDA (" + beanVal.substring(0, 8).toUpperCase() + ")" : "MOLIENDA DF54";
       }
-      if (!silencioso) {
-        mostrarToast("Perfil " + (perfilActivo === 1 ? "IKAPE" : "ALIKISS") + " Guardado ✔", "#10b981", 3000);
-        const grindTitleEl = document.getElementById('valGrindCard')?.previousElementSibling;
-        if (grindTitleEl) {
-          grindTitleEl.innerText = beanVal !== "" ? "MOLIENDA (" + beanVal.substring(0, 8).toUpperCase() + ")" : "MOLIENDA DF54";
-        }
-      }
-    })
-    .catch(() => {
-      clearTimeout(timeoutId);
-      mostrarToast("⚠️ Guardado en navegador, pero sin respuesta de la cafetera (.68)", "#e74c3c", 3500);
-    })
-    .finally(() => {
-      if (btnSave && !silencioso) {
-        btnSave.disabled = false;
-        btnSave.textContent = prevBtnTxt || 'GUARDAR Y APLICAR PERFIL';
-      }
-    });
+    }
+  }).catch(() => {
+    mostrarToast("⚠️ Guardado en navegador, pero sin respuesta de la cafetera (.68)", "#e74c3c", 3500);
+  }).finally(() => {
+    if (btnSave && !silencioso) {
+      btnSave.disabled = false;
+      btnSave.textContent = prevBtnTxt || 'GUARDAR Y APLICAR PERFIL';
+    }
+  });
 }
 function saveSettings() {
   lockInputsUntil = Date.now() + 2500;
@@ -720,4 +737,284 @@ function lanzarPreFlushWeb(sec = 4) {
         mostrarToast('⚠️ No se pudo iniciar Pre-flush en .68', '#ef4444', 3200);
       }
     });
+}
+
+// ==========================================
+// CONTROL MANUAL Y SINCRONIZACIÓN DF54
+// ==========================================
+function normalizarMoliendaDf54(val) {
+  const num = parseFloat(String(val ?? '').replace(',', '.').trim());
+  if (!Number.isFinite(num)) return null;
+  return Math.max(0.0, Math.min(9.0, Math.round(num * 10) / 10));
+}
+
+function obtenerGranoEspressoActivoMolienda() {
+  if (typeof vaultBeansCache === 'undefined' || !Array.isArray(vaultBeansCache) || vaultBeansCache.length === 0) {
+    return null;
+  }
+  const active = (typeof vaultActiveBeanId !== 'undefined')
+    ? vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId))
+    : null;
+  if (!active) return null;
+  const info = (typeof parsearProcesoYTipoGrano === 'function') ? parsearProcesoYTipoGrano(active) : { isFilter: false };
+  return info.isFilter ? null : active;
+}
+
+function sincronizarGranoActivoLocalMolienda(grindNum) {
+  const activeBean = obtenerGranoEspressoActivoMolienda();
+  if (!activeBean) return null;
+  activeBean.grindDf54 = grindNum;
+  try {
+    localStorage.setItem('ikape_beans_vault_cache', JSON.stringify(vaultBeansCache));
+  } catch { }
+  return activeBean;
+}
+
+function obtenerMoliendaReferenciaWeb() {
+  const lsG = (typeof lastStatusData !== 'undefined' && lastStatusData && lastStatusData.grind !== undefined)
+    ? normalizarMoliendaDf54(lastStatusData.grind)
+    : null;
+  const activeBean = obtenerGranoEspressoActivoMolienda();
+  const beanG = activeBean && activeBean.grindDf54 !== undefined
+    ? normalizarMoliendaDf54(activeBean.grindDf54)
+    : null;
+  const profG = (typeof perfilesBbw !== 'undefined' && perfilesBbw[perfilActivo] && perfilesBbw[perfilActivo].grind !== undefined)
+    ? normalizarMoliendaDf54(perfilesBbw[perfilActivo].grind)
+    : null;
+  const cur = lsG ?? beanG ?? profG ?? 2.5;
+  return { cur, osterGrind: lsG, beanGrind: beanG, activeBean, profGrind: profG };
+}
+
+function actualizarUiMoliendaGlobal() {
+  if (typeof document === 'undefined') return;
+  const ref = obtenerMoliendaReferenciaWeb();
+  const cur = ref.cur;
+  const fmtC = (n) => Number(n).toFixed(1).replace('.', ',');
+  const dial90 = Math.round(cur * 10);
+
+  const badgeEl = document.getElementById('quickGrindDialBadge');
+  if (badgeEl) badgeEl.textContent = `Dial ${dial90}`;
+
+  const modalAbierto = document.getElementById('modalEng')?.style.display === 'flex' ||
+    document.getElementById('modalBbw')?.style.display === 'flex';
+  const locked = Date.now() < lockInputsUntil;
+
+  const quickInp = document.getElementById('quickGrindInp');
+  if (quickInp && !locked && document.activeElement !== quickInp) {
+    quickInp.value = cur.toFixed(1);
+  }
+  const wGrindInp = document.getElementById('wGrind');
+  if (wGrindInp && !modalAbierto && !locked && document.activeElement !== wGrindInp) {
+    wGrindInp.value = cur.toFixed(1);
+  }
+  const hmiCfgEl = document.getElementById('hmiCfgGrind');
+  if (hmiCfgEl && (typeof hmiDemoActive === 'undefined' || !hmiDemoActive)) {
+    hmiCfgEl.textContent = fmtC(cur);
+  }
+
+  const cardEl = document.getElementById('valGrindCard');
+  if (cardEl && (ref.osterGrind === null || locked)) {
+    cardEl.textContent = fmtC(cur);
+    cardEl.style.color = '#10b981';
+  }
+
+  const hintEl = document.getElementById('quickGrindSyncHint');
+  if (!hintEl) return;
+
+  const hasMismatch = (ref.beanGrind !== null && Math.abs(ref.beanGrind - cur) >= 0.05);
+  const d = (typeof lastStatusData !== 'undefined' && lastStatusData) ? lastStatusData : null;
+  const dDelta = d ? Number(d.grindDelta || 0) : 0;
+  const hasShotAdvice = Boolean(d && d.extMode == 1 && d.hasAdvice == 1 && Math.abs(dDelta) >= 0.05 && d.recGrind !== undefined);
+
+  if (hasMismatch) {
+    hintEl.hidden = false;
+    hintEl.innerHTML = '';
+    const txt = document.createElement('span');
+    txt.textContent = `⚠️ Bolsa (${ref.activeBean?.name || 'Activa'}): ${fmtC(ref.beanGrind)} ≠ Oster: ${fmtC(cur)}`;
+    const acts = document.createElement('span');
+    acts.className = 'quick-grind-hint-actions';
+
+    const btnUseBean = document.createElement('button');
+    btnUseBean.type = 'button';
+    btnUseBean.className = 'ikape-mini-btn';
+    btnUseBean.style.cssText = 'border-color:#fbbf24;color:#fde68a;';
+    btnUseBean.textContent = `Usar ${fmtC(ref.beanGrind)}`;
+    btnUseBean.addEventListener('click', () => establecerMoliendaManual(ref.beanGrind, 'bean_sync'));
+
+    const btnSaveOsterToBean = document.createElement('button');
+    btnSaveOsterToBean.type = 'button';
+    btnSaveOsterToBean.className = 'ikape-mini-btn';
+    btnSaveOsterToBean.style.cssText = 'border-color:#10b981;color:#6ee7b7;';
+    btnSaveOsterToBean.textContent = `Guardar ${fmtC(cur)} en bolsa`;
+    btnSaveOsterToBean.addEventListener('click', () => establecerMoliendaManual(cur, 'save_to_bean'));
+
+    acts.appendChild(btnUseBean);
+    acts.appendChild(btnSaveOsterToBean);
+    hintEl.appendChild(txt);
+    hintEl.appendChild(acts);
+    return;
+  }
+
+  if (hasShotAdvice) {
+    const recVal = normalizarMoliendaDf54(d.recGrind);
+    if (recVal !== null && Math.abs(recVal - cur) >= 0.05) {
+      hintEl.hidden = false;
+      hintEl.innerHTML = '';
+      const txt = document.createElement('span');
+      const um = Number(d.grindUm || 0);
+      txt.textContent = `💡 Sugerencia último shot: DF54 ${fmtC(recVal)} (${um > 0 ? '+' : ''}${um} µm)`;
+      const acts = document.createElement('span');
+      acts.className = 'quick-grind-hint-actions';
+      const btnUseRec = document.createElement('button');
+      btnUseRec.type = 'button';
+      btnUseRec.className = 'ikape-mini-btn';
+      btnUseRec.style.cssText = 'border-color:#38bdf8;color:#7dd3fc;';
+      btnUseRec.textContent = `Aplicar ${fmtC(recVal)}`;
+      btnUseRec.addEventListener('click', () => establecerMoliendaManual(recVal, 'shot_advice'));
+      acts.appendChild(btnUseRec);
+      hintEl.appendChild(txt);
+      hintEl.appendChild(acts);
+      return;
+    }
+  }
+
+  hintEl.hidden = true;
+  hintEl.innerHTML = '';
+}
+
+async function establecerMoliendaManual(nextVal, source = 'web') {
+  const g = normalizarMoliendaDf54(nextVal);
+  if (g === null) {
+    if (typeof mostrarToast === 'function') mostrarToast('⚠️ Ingresa una molienda válida entre 0,0 y 9,0', '#f59e0b', 2600);
+    return null;
+  }
+
+  lockInputsUntil = Date.now() + 4500;
+
+  if (typeof perfilesBbw !== 'undefined' && perfilesBbw[perfilActivo]) {
+    perfilesBbw[perfilActivo].grind = g.toFixed(1);
+    perfilesBbw[perfilActivo]._saved = true;
+    try { localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw)); } catch { }
+  }
+
+  if (typeof lastStatusData !== 'undefined' && lastStatusData) {
+    Object.assign(lastStatusData, {
+      grind: g,
+      prevGrind: g,
+      recGrind: g,
+      grindDelta: 0,
+      grindUm: 0,
+      grindReason: 'OK',
+      hasAdvice: 0
+    });
+  } else {
+    lastStatusData = {
+      grind: g,
+      prevGrind: g,
+      recGrind: g,
+      grindDelta: 0,
+      grindUm: 0,
+      grindReason: 'OK',
+      hasAdvice: 0
+    };
+  }
+
+  if (typeof hmiState !== 'undefined' && (typeof hmiDemoActive === 'undefined' || !hmiDemoActive)) {
+    Object.assign(hmiState, {
+      grind: g,
+      prevGrind: g,
+      recGrind: g,
+      grindDelta: 0,
+      grindUm: 0,
+      grindReason: 'OK',
+      hasAdvice: 0
+    });
+    if (typeof renderHmiUi === 'function' && typeof isHmiPreviewOpen === 'function' && isHmiPreviewOpen()) {
+      renderHmiUi();
+    }
+  }
+
+  const quickInp = document.getElementById('quickGrindInp');
+  if (quickInp) quickInp.value = g.toFixed(1);
+  const wGrindInp = document.getElementById('wGrind');
+  if (wGrindInp) wGrindInp.value = g.toFixed(1);
+
+  const activeBean = sincronizarGranoActivoLocalMolienda(g);
+  const cardEl = document.getElementById('valGrindCard');
+  if (cardEl) {
+    cardEl.textContent = g.toFixed(1).replace('.', ',');
+    cardEl.style.color = '#10b981';
+  }
+  actualizarUiMoliendaGlobal();
+
+  if (typeof renderizarTarjetasBoveda === 'function') {
+    const dlg = document.getElementById('beansVaultDialog');
+    if (dlg && dlg.open) renderizarTarjetasBoveda();
+  }
+
+  const fetchCtrl = (url) => {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 3000);
+    return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(tid));
+  };
+
+  const gStr = g.toFixed(1);
+  const reqs = [fetchCtrl('http://192.168.1.68/setSettings?grind=' + encodeURIComponent(gStr))];
+  if (activeBean || source === 'save_to_bean') {
+    reqs.push(fetchCtrl('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(gStr)));
+  }
+
+  const results = await Promise.allSettled(reqs);
+  const osterOk = results[0].status === 'fulfilled' && Boolean(results[0].value && results[0].value.ok);
+  const ikapeOk = results.length > 1 && results[1].status === 'fulfilled' && Boolean(results[1].value && results[1].value.ok);
+
+  if (typeof mostrarToast === 'function') {
+    const gTxt = `${gStr.replace('.', ',')} (dial ${Math.round(g * 10)})`;
+    if (osterOk && (results.length === 1 || ikapeOk)) {
+      mostrarToast(`⚙️ DF54 fijado en ${gTxt} (Oster + Bóveda) ✔`, '#10b981', 2600);
+    } else if (osterOk || ikapeOk) {
+      const okTargets = [osterOk ? 'Oster .68' : null, ikapeOk ? 'IKAPE .190' : null].filter(Boolean).join(' + ');
+      mostrarToast(`⚙️ DF54 ${gTxt} aplicado en ${okTargets} (guardado local)`, '#f59e0b', 3000);
+    } else {
+      mostrarToast(`⚙️ DF54 ${gTxt} guardado local (ESP32 sin red)`, '#f59e0b', 2800);
+    }
+  }
+  return { grind: g, osterOk, ikapeOk };
+}
+
+function ajustarMoliendaManualDelta(delta) {
+  const inp = document.getElementById('quickGrindInp');
+  const cur = normalizarMoliendaDf54(inp ? inp.value : null) ?? obtenerMoliendaReferenciaWeb().cur;
+  const next = normalizarMoliendaDf54(cur + Number(delta || 0));
+  if (next === null) return;
+  establecerMoliendaManual(next, 'quick_step');
+}
+
+function aplicarMoliendaManualDesdeInput(inpId = 'quickGrindInp') {
+  const inp = document.getElementById(inpId);
+  if (!inp) return;
+  const next = normalizarMoliendaDf54(inp.value);
+  if (next === null) {
+    mostrarToast('⚠️ Molienda DF54 debe estar entre 0,0 y 9,0', '#ef4444', 2500);
+    return;
+  }
+  establecerMoliendaManual(next, 'manual_input');
+}
+
+function ajustarInputBbwGrind(delta) {
+  const inp = document.getElementById('wGrind');
+  if (!inp) return;
+  const cur = normalizarMoliendaDf54(inp.value) ?? obtenerMoliendaReferenciaWeb().cur;
+  const next = normalizarMoliendaDf54(cur + Number(delta || 0));
+  if (next !== null) inp.value = next.toFixed(1);
+}
+
+if (typeof document !== 'undefined') {
+  actualizarUiMoliendaGlobal();
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    normalizarMoliendaDf54
+  };
 }

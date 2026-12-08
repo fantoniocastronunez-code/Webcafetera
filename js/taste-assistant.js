@@ -663,7 +663,13 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta, tasteOpt = null)
       bTailP: norm.bTailP,
       bTailG: norm.bTailG,
       bFlowL: norm.bFlowL,
-      grind: norm.grind
+      grind: norm.grind,
+      prevGrind: norm.grind,
+      recGrind: norm.grind,
+      grindDelta: 0,
+      grindUm: 0,
+      grindReason: 'OK',
+      hasAdvice: 0
     });
   }
 
@@ -677,7 +683,13 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta, tasteOpt = null)
       bPreP: norm.bPreP,
       bMaxP: norm.bMaxP,
       pLim: norm.pLim,
-      grind: norm.grind
+      grind: norm.grind,
+      prevGrind: norm.grind,
+      recGrind: norm.grind,
+      grindDelta: 0,
+      grindUm: 0,
+      grindReason: 'OK',
+      hasAdvice: 0
     });
     if (typeof renderHmiUi === 'function' && typeof isHmiPreviewOpen === 'function' && isHmiPreviewOpen()) {
       renderHmiUi();
@@ -708,6 +720,9 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta, tasteOpt = null)
 
   const valGrindEl = document.getElementById('valGrindCard');
   if (valGrindEl) valGrindEl.innerText = fmtTasteComma(norm.grind);
+  if (typeof actualizarUiMoliendaGlobal === 'function') {
+    actualizarUiMoliendaGlobal();
+  }
 
   const fetchWithTimeout = (url) => {
     const ctrl = new AbortController();

@@ -332,6 +332,28 @@
                 g → -- g</span>
             </div>
 
+            <!-- CONTROL MANUAL DIRECTO DE MOLIENDA DF54 -->
+            <div id="quickGrindCard" class="pres-card quick-grind-card">
+              <div class="pres-card-head">
+                <label for="quickGrindInp" style="cursor:pointer;">⚙️ MOLIENDA DF54 MANUAL</label>
+                <span id="quickGrindDialBadge" style="color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums;">Dial 25</span>
+              </div>
+              <div class="quick-grind-row">
+                <button type="button" id="btnQuickGrindDec" class="ikape-mini-btn"
+                  aria-label="Afinar DF54 en 0,1 puntos" onclick="ajustarMoliendaManualDelta(-0.1)">−0,1</button>
+                <input type="number" id="quickGrindInp" name="quickGrind" class="quick-grind-inp"
+                  min="0" max="9" step="0.1" value="2.5" inputmode="decimal"
+                  aria-label="Nivel manual DF54 (0.0 a 9.0)"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();aplicarMoliendaManualDesdeInput('quickGrindInp');}">
+                <button type="button" id="btnQuickGrindInc" class="ikape-mini-btn"
+                  aria-label="Engrosar DF54 en 0,1 puntos" onclick="ajustarMoliendaManualDelta(0.1)">+0,1</button>
+                <button type="button" id="btnQuickGrindApply" class="ikape-mini-btn quick-grind-apply-btn"
+                  onclick="aplicarMoliendaManualDesdeInput('quickGrindInp')"
+                  title="Fijar molienda en Oster (.68) y en el café activo de Bóveda IKAPE (.190)">✔ Fijar</button>
+              </div>
+              <div id="quickGrindSyncHint" class="quick-grind-hint" hidden></div>
+            </div>
+
             <div class="ctrl-section-label">MODO DE EXTRACCIÓN</div>
             <div class="dual-btn-grid" style="margin-bottom:10px;">
               <button id="btnModo0" class="btn" style="font-size:11px; padding:10px 6px;"
@@ -876,8 +898,13 @@
           <label for="wTasteAssist" style="color:#34d399; font-weight:bold;">Asistente de Sabor Post-Shot</label>
           <input type="checkbox" id="wTasteAssist" switch checked onchange="actualizarResumenPresionBbw()">
         </div>
-        <div class="setting-group"><label for="wGrind">Puntos Molienda</label><input type="number" id="wGrind"
-            step="0.1" min="0" max="9.0"></div>
+        <div class="setting-group"><label for="wGrind">Puntos Molienda (DF54)</label>
+          <div class="bbw-grind-ctrl">
+            <button type="button" class="ikape-mini-btn" aria-label="Afinar DF54 en perfil BBW" onclick="ajustarInputBbwGrind(-0.1)">−0,1</button>
+            <input type="number" id="wGrind" step="0.1" min="0" max="9.0">
+            <button type="button" class="ikape-mini-btn" aria-label="Engrosar DF54 en perfil BBW" onclick="ajustarInputBbwGrind(0.1)">+0,1</button>
+          </div>
+        </div>
         <div id="bbwPresSummary"
           style="font-size:11px; color:#7dd3fc; background:#141820; border:1px solid #2b3545; border-radius:6px; padding:8px; margin-bottom:8px;">
           Secuencia BBW: Pre 3s (3.0 bar) → Pausa 3s (0%) → Extracción hasta 9.0 bar

@@ -268,6 +268,11 @@ function hmiEditCfg(key, delta) {
   const [minV, maxV, dec] = bounds[key] || [0, 100, 1];
   const cur = Number(hmiState[key] ?? 0);
   const next = Math.max(minV, Math.min(maxV, Number((cur + delta).toFixed(dec))));
+  if (key === 'grind' && !hmiDemoActive && typeof establecerMoliendaManual === 'function') {
+    establecerMoliendaManual(next, 'hmi_preview');
+    renderHmiUi();
+    return;
+  }
   hmiState[key] = next;
   if (!hmiDemoActive) {
     fetch(`http://192.168.1.68/setSettings?${key}=${next.toFixed(dec)}`).catch(() => { });

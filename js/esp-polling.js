@@ -665,10 +665,6 @@ function procesarStatusOster(d, source = 'http') {
                   if (typeof registrarExtraccionRealGrano === 'function') registrarExtraccionRealGrano(beanHint);
                 });
             }, 1600);
-            const assistActive = (typeof isAsistenteSaborBbwActivo === 'function' && isAsistenteSaborBbwActivo());
-            if (!assistActive && d.extMode == 1 && d.hasAdvice == 1 && d.grind !== undefined) {
-              fetch('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(d.grind)).catch(() => { });
-            }
           } else if (typeof registrarExtraccionRealGrano === 'function') {
             registrarExtraccionRealGrano(beanHint);
           }
@@ -829,6 +825,9 @@ function procesarStatusOster(d, source = 'http') {
       if (urEl && document.activeElement !== urEl) urEl.checked = (d.useRatio == 1);
     }
     safeUpdate('wGrind', d.grind);
+    if (d.grind !== undefined) {
+      safeUpdate('quickGrindInp', Number(d.grind).toFixed(1));
+    }
 
     // Sincronizar cambios externos (HMI, OLED, slider o M2M) hacia el perfil local activo
     if (!modalAbierto && Date.now() >= lockInputsUntil && typeof sincronizarPerfilBbwDesdeEsp === 'function') {
@@ -880,6 +879,9 @@ function procesarStatusOster(d, source = 'http') {
       } else {
         grindEl.innerText = actualNum;
         grindEl.style.color = "#10b981";
+      }
+      if (typeof actualizarUiMoliendaGlobal === 'function') {
+        actualizarUiMoliendaGlobal();
       }
     }
 

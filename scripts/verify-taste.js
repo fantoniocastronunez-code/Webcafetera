@@ -39,7 +39,13 @@ const requiredIds = [
   'poGrinderSel',
   'poRoastOverrideSel',
   'poActiveGrindVal',
-  'poGrindersTableBody'
+  'poGrindersTableBody',
+  'quickGrindCard',
+  'quickGrindInp',
+  'btnQuickGrindDec',
+  'btnQuickGrindInc',
+  'btnQuickGrindApply',
+  'quickGrindSyncHint'
 ];
 for (const id of requiredIds) {
   assert(html.includes(`id="${id}"`), `Falta id="${id}" en index.html`);
@@ -254,4 +260,38 @@ const poGr = require(path.join(jsDir, 'pourover-grinders.js'));
   assert.equal(apIce.icedApplied, false, 'ap_ice ya viene calibrado para hielo');
 }
 console.log('   ✔ 4 molinillos Pour-Over y ajustes por tueste/hielo verificados');
+
+console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
+{
+  const vm = require('vm');
+  const noopEl = () => ({
+    value: '', textContent: '', innerText: '', innerHTML: '', checked: false, hidden: false, style: {},
+    classList: { toggle() {}, add() {}, remove() {} },
+    addEventListener() {}, appendChild() {}, querySelectorAll() { return []; }, querySelector() { return null; }
+  });
+  const ctx = {
+    console, Math, Date, JSON, Number, String, Boolean, Array, Object, encodeURIComponent,
+    location: { protocol: 'http:' },
+    window: { fetch: async () => ({ ok: true }) },
+    fetch: async () => ({ ok: true }),
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 0,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    document: { activeElement: null, getElementById: noopEl, querySelector: noopEl, createElement: noopEl },
+    module: { exports: {} }
+  };
+  ctx.document.getElementById = (id) => {
+    if (id === 'graphCanvas') return { getContext: () => ({}) };
+    return noopEl();
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(jsDir, 'espresso-core.js'), 'utf8'), ctx);
+  const core = ctx.module.exports;
+  assert.equal(core.normalizarMoliendaDf54('1,84'), 1.8);
+  assert.equal(core.normalizarMoliendaDf54(2.46), 2.5);
+  assert.equal(core.normalizarMoliendaDf54(-1), 0.0);
+  assert.equal(core.normalizarMoliendaDf54(12.3), 9.0);
+  assert.equal(core.normalizarMoliendaDf54('abc'), null);
+}
+console.log('   ✔ Normalización manual de molienda DF54 verificada');
 console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
