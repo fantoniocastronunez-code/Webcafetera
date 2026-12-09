@@ -292,6 +292,115 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
   assert.equal(core.normalizarMoliendaDf54(-1), 0.0);
   assert.equal(core.normalizarMoliendaDf54(12.3), 9.0);
   assert.equal(core.normalizarMoliendaDf54('abc'), null);
+
+  assert.equal(core.inferirPerfilBbwPorTexto('Canasta ALIKISS'), 2);
+  assert.equal(core.inferirPerfilBbwPorTexto('Canasta IKAPE 19g'), 1);
+  assert.equal(core.inferirPerfilBbwPorTexto('Colombia Geisha'), null);
+
+  assert.equal(core.resolverTargetPerfilPolling({ bean: 'Canasta IKAPE 19g', bbwProf: 1 }, 2), 1);
+  assert.equal(core.resolverTargetPerfilPolling({ bean: 'Canasta ALIKISS', bbwProf: 1 }, 1), 2);
+  assert.equal(core.resolverTargetPerfilPolling({ bean: 'Geisha', bbwProf: 2 }, 1), 2);
+  assert.equal(core.resolverTargetPerfilPolling({ bean: '' }, 2), 2);
+
+  // Test completo de aislamiento IKAPE (1) vs ALIKISS (2) en cargarPerfil() y saveBbw()
+  const storageMap = new Map([
+    ['bbw_active_profile', '1'],
+    ['bbw_profiles', JSON.stringify({
+      1: { bean: 'Canasta IKAPE 19g', pre: '3', pausa: '3', expTime: '30', tWeight: '38.0', tRatio: '2.0', useRatio: true, grind: '1.5', _saved: true },
+      2: { bean: 'Canasta IKAPE 19g', pre: '3', pausa: '3', expTime: '30', tWeight: '38.0', tRatio: '2.0', useRatio: true, grind: '1.5', _saved: true }
+    })]
+  ]);
+  const makeEl = () => ({
+    value: '', textContent: '', innerText: '', innerHTML: '', checked: false, hidden: false, disabled: false, style: {},
+    classList: { toggle() {}, add() {}, remove() {} },
+    addEventListener() {}, appendChild() {}, querySelectorAll() { return []; }, querySelector() { return null; }
+  });
+  const elMap = new Map();
+  const getEl = (id) => {
+    if (!elMap.has(id)) {
+      const el = makeEl();
+      if (id === 'graphCanvas') el.getContext = () => ({});
+      elMap.set(id, el);
+    }
+    return elMap.get(id);
+  };
+  const fetchedUrls = [];
+  const ctx2 = {
+    console, Math, Date, JSON, Number, String, Boolean, Array, Object, encodeURIComponent,
+    setTimeout, clearTimeout,
+    AbortController: typeof AbortController !== 'undefined' ? AbortController : function () { this.signal = {}; this.abort = () => {}; },
+    location: { protocol: 'http:' },
+    window: {},
+    fetch: async (url) => {
+      fetchedUrls.push(String(url));
+      return { ok: true, json: async () => ({ ok: 1 }), text: async () => 'OK' };
+    },
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 0,
+    localStorage: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => { storageMap.set(k, String(v)); },
+      removeItem: (k) => { storageMap.delete(k); }
+    },
+    document: { activeElement: null, getElementById: getEl, querySelector: makeEl, createElement: makeEl },
+    lastStatusData: { extMode: 1, bbwProf: 1, bean: 'Canasta IKAPE 19g', pre: 3, pausa: 3, expTime: 30, tWeight: 38.0, tRatio: 2.0, useRatio: 1, grind: 1.5 },
+    pressureCfg: { bPreM: 0, bPreP: 3.0, bMaxP: 9.0, b1Drop: 1, bTailP: 9.0, bTailG: 0.0, bFlowL: 0.0, pLim: 9.5, dMin: 60 },
+    vaultBeansCache: [
+      { id: 0, name: 'Canasta IKAPE 19g', doseGrams: 19, targetRatio: 2.0, targetTemp: 93, grindDf54: 1.5, preSec: 3, pauseSec: 3, expSec: 30 },
+      { id: 1, name: 'Canasta ALIKISS', doseGrams: 18, targetRatio: 2.1, targetTemp: 92, grindDf54: 2.5, preSec: 4, pauseSec: 2, expSec: 28 }
+    ],
+    vaultActiveBeanId: 0,
+    lockInputsUntil: 0,
+    lockPresSliderUntil: 0,
+    lockExtModeUntil: 0,
+    pendingExtModeVal: null,
+    fallbackExtModeVal: 1,
+    ultimaDosisPesada: 18.0,
+    mostrarToast() {},
+    actualizarResumenPresionBbw() {},
+    actualizarResumenGranoActivoDashboard() {},
+    renderizarTarjetasBoveda() {},
+    syncPresSlider() {},
+    module: { exports: {} }
+  };
+  ctx2.window.fetch = ctx2.fetch;
+  vm.createContext(ctx2);
+  vm.runInContext(fs.readFileSync(path.join(jsDir, 'espresso-core.js'), 'utf8'), ctx2);
+
+  // Al cambiar al tab 2 (ALIKISS), debe reparar el perfil contaminado y aplicar ALIKISS (id=1), nunca IKAPE
+  (async () => {
+    vm.runInContext('cargarPerfil(2, true);', ctx2);
+    assert.equal(getEl('wBean').value, 'Canasta ALIKISS');
+    assert.equal(String(getEl('wGrind').value), '2.5');
+    assert.equal(String(getEl('wPre').value), '4');
+    assert.equal(ctx2.vaultActiveBeanId, 1);
+
+    await new Promise((r) => setTimeout(r, 20));
+    assert(fetchedUrls.some((u) => u.includes('192.168.1.68/setSettings?') && u.includes('bbwProf=2') && u.includes('extMode=1') && u.includes('Canasta%20ALIKISS')),
+      'saveBbw tras seleccionar ALIKISS debe enviar bbwProf=2 y Canasta ALIKISS a .68');
+    assert(fetchedUrls.some((u) => u.includes('192.168.1.190/selectBean?id=1&apply=0')),
+      'Debe seleccionar Canasta ALIKISS (id=1) en IKAPE sin sobrescribir .68');
+    assert(fetchedUrls.some((u) => u.includes('192.168.1.190/saveBean?id=1&skipOster=1')),
+      'Debe guardar cambios de ALIKISS en bean id=1 con skipOster=1');
+    assert(!fetchedUrls.some((u) => u.includes('/saveBean?id=0') || u.includes('Canasta%20IKAPE')),
+      'No debe aplicar ni sobreescribir Canasta IKAPE al seleccionar ALIKISS');
+
+    // Guardar ajuste en ALIKISS y verificar que IKAPE (tab 1) sigue intacto
+    fetchedUrls.length = 0;
+    getEl('wGrind').value = '2.3';
+    vm.runInContext('saveBbw(false, true);', ctx2);
+    await new Promise((r) => setTimeout(r, 20));
+    assert(fetchedUrls.some((u) => u.includes('192.168.1.68/setSettings?') && u.includes('bbwProf=2') && u.includes('grind=2.3') && u.includes('Canasta%20ALIKISS')));
+    assert(fetchedUrls.some((u) => u.includes('192.168.1.190/saveBean?id=1&skipOster=1') && u.includes('grindDf54=2.3')));
+    const storedProfiles = JSON.parse(storageMap.get('bbw_profiles'));
+    assert.equal(storedProfiles[1].bean, 'Canasta IKAPE 19g');
+    assert.equal(storedProfiles[1].grind, '1.5');
+    assert.equal(storedProfiles[2].bean, 'Canasta ALIKISS');
+    assert.equal(storedProfiles[2].grind, '2.3');
+    console.log('   ✔ Normalización DF54 y aislamiento perfil IKAPE/ALIKISS verificados');
+    console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
+  })().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
 }
-console.log('   ✔ Normalización manual de molienda DF54 verificada');
-console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');

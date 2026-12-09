@@ -829,9 +829,20 @@ function procesarStatusOster(d, source = 'http') {
       safeUpdate('quickGrindInp', Number(d.grind).toFixed(1));
     }
 
-    // Sincronizar cambios externos (HMI, OLED, slider o M2M) hacia el perfil local activo
+    // Sincronizar cambios externos (HMI, OLED, slider o M2M) hacia el perfil correspondiente (IKAPE vs ALIKISS)
     if (!modalAbierto && Date.now() >= lockInputsUntil && typeof sincronizarPerfilBbwDesdeEsp === 'function') {
-      sincronizarPerfilBbwDesdeEsp(d, perfilActivo, true);
+      const targetProf = typeof resolverTargetPerfilPolling === 'function'
+        ? resolverTargetPerfilPolling(d, perfilActivo)
+        : perfilActivo;
+      const explicitFromEsp = Number(d.bbwProf) === 1 || Number(d.bbwProf) === 2 ||
+        (typeof inferirPerfilBbwPorTexto === 'function' && inferirPerfilBbwPorTexto(d.bean) !== null);
+      if (explicitFromEsp && targetProf !== perfilActivo) {
+        perfilActivo = targetProf;
+        try { localStorage.setItem('bbw_active_profile', String(perfilActivo)); } catch { }
+        document.getElementById('tabProf1')?.classList.toggle('active', perfilActivo === 1);
+        document.getElementById('tabProf2')?.classList.toggle('active', perfilActivo === 2);
+      }
+      sincronizarPerfilBbwDesdeEsp(d, targetProf, true);
     }
     if (typeof actualizarResumenGranoActivoDashboard === 'function') {
       actualizarResumenGranoActivoDashboard();

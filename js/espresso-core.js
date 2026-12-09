@@ -209,7 +209,8 @@ function abrirAjustesMaquina(tabId = 't-maq') {
 function abrirConfigModoActivo() {
   const isBbw = isModoBbwActivo();
   if (isBbw) {
-    if (lastStatusData && typeof sincronizarPerfilBbwDesdeEsp === 'function' && !perfilesBbw[perfilActivo]?._saved) {
+    if (lastStatusData && typeof sincronizarPerfilBbwDesdeEsp === 'function' && !perfilesBbw[perfilActivo]?._saved &&
+        resolverTargetPerfilPolling(lastStatusData, perfilActivo) === perfilActivo) {
       sincronizarPerfilBbwDesdeEsp(lastStatusData, perfilActivo, false);
     }
     document.getElementById('modalBbw').style.display = 'flex';
@@ -397,8 +398,62 @@ let bbwDirty = false;
 });
 if (bbwDirty) localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
 
+function inferirPerfilBbwPorTexto(beanName) {
+  const txt = String(beanName || '').toLowerCase();
+  if (!txt) return null;
+  if (txt.includes('alikiss')) return 2;
+  if (txt.includes('ikape')) return 1;
+  return null;
+}
+
+function buscarGranoVaultParaPerfil(num, explicitName = '') {
+  if (typeof vaultBeansCache === 'undefined' || !Array.isArray(vaultBeansCache) || vaultBeansCache.length === 0) {
+    return null;
+  }
+  const targetTxt = String(explicitName || '').trim().toLowerCase();
+  if (targetTxt) {
+    const exact = vaultBeansCache.find(b => String(b?.name || '').trim().toLowerCase() === targetTxt);
+    if (exact) return exact;
+  }
+  const kw = (num === 2) ? 'alikiss' : 'ikape';
+  return vaultBeansCache.find(b => String(b?.name || '').toLowerCase().includes(kw)) || null;
+}
+
+function construirPerfilBbwBase(num) {
+  const prof = (num === 2) ? 2 : 1;
+  const vb = buscarGranoVaultParaPerfil(prof);
+  if (vb) {
+    const dose = Number(vb.doseGrams || (prof === 2 ? 18.0 : 19.0));
+    const ratio = Number(vb.targetRatio || 2.0);
+    return {
+      bean: String(vb.name || (prof === 2 ? 'Canasta ALIKISS' : 'Canasta IKAPE 19g')),
+      pre: String(Math.round(Number(vb.preSec ?? 3))),
+      pausa: String(Math.round(Number(vb.pauseSec ?? 3))),
+      expTime: String(Math.round(Number(vb.expSec ?? 30))),
+      tWeight: (dose * ratio).toFixed(1),
+      tRatio: ratio.toFixed(1),
+      useRatio: true,
+      grind: Number(vb.grindDf54 ?? (prof === 2 ? 2.5 : 1.5)).toFixed(1),
+      _saved: true
+    };
+  }
+  return prof === 2
+    ? { bean: 'Canasta ALIKISS', pre: '3', pausa: '3', expTime: '30', tWeight: '36.0', tRatio: '2.0', useRatio: true, grind: '2.5' }
+    : { bean: 'Canasta IKAPE 19g', pre: '3', pausa: '3', expTime: '30', tWeight: '38.0', tRatio: '2.0', useRatio: true, grind: '1.5' };
+}
+
+function resolverTargetPerfilPolling(d, fallbackProf = perfilActivo) {
+  const inferred = inferirPerfilBbwPorTexto(d?.bean);
+  if (inferred === 1 || inferred === 2) return inferred;
+  const fromEsp = Number(d?.bbwProf);
+  if (fromEsp === 1 || fromEsp === 2) return fromEsp;
+  return (fallbackProf === 2) ? 2 : 1;
+}
+
 function sincronizarPerfilBbwDesdeEsp(d, num = perfilActivo, persistir = true) {
   if (!d || typeof perfilesBbw === 'undefined' || !perfilesBbw[num]) return false;
+  const inferred = inferirPerfilBbwPorTexto(d.bean);
+  if (inferred !== null && inferred !== num) return false;
   const p = perfilesBbw[num];
   let changed = false;
   const setIfChanged = (key, nextVal) => {
@@ -448,12 +503,31 @@ function sincronizarPerfilBbwDesdeEsp(d, num = perfilActivo, persistir = true) {
 function cargarPerfil(num, aplicarEnEsp32 = true) {
   perfilActivo = (num === 2) ? 2 : 1;
   localStorage.setItem('bbw_active_profile', String(perfilActivo));
-  document.getElementById('tabProf1').classList.toggle('active', perfilActivo === 1);
-  document.getElementById('tabProf2').classList.toggle('active', perfilActivo === 2);
+  document.getElementById('tabProf1')?.classList.toggle('active', perfilActivo === 1);
+  document.getElementById('tabProf2')?.classList.toggle('active', perfilActivo === 2);
 
-  let p = perfilesBbw[perfilActivo] || { bean: "", pre: 3, pausa: 3, expTime: 30, tWeight: 36.0, grind: 2.5 };
-  if (!p._saved && lastStatusData) {
-    sincronizarPerfilBbwDesdeEsp(lastStatusData, perfilActivo, false);
+  let p = perfilesBbw[perfilActivo];
+  const pInf = inferirPerfilBbwPorTexto(p?.bean);
+  const crossContaminated = p && pInf !== null && pInf !== perfilActivo;
+  if (!p || crossContaminated) {
+    perfilesBbw[perfilActivo] = construirPerfilBbwBase(perfilActivo);
+    p = perfilesBbw[perfilActivo];
+    localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
+  } else if (!p._saved) {
+    const canSyncLastStatus = lastStatusData &&
+      resolverTargetPerfilPolling(lastStatusData, perfilActivo) === perfilActivo &&
+      inferirPerfilBbwPorTexto(lastStatusData.bean) === perfilActivo;
+    if (canSyncLastStatus) {
+      sincronizarPerfilBbwDesdeEsp(lastStatusData, perfilActivo, false);
+    } else {
+      const base = construirPerfilBbwBase(perfilActivo);
+      const keepBean = p.bean && inferirPerfilBbwPorTexto(p.bean) !== (perfilActivo === 2 ? 1 : 2);
+      p = Object.assign({}, base, p, {
+        bean: keepBean ? p.bean : base.bean,
+        _saved: Boolean(base._saved)
+      });
+      perfilesBbw[perfilActivo] = p;
+    }
   }
 
   document.getElementById('wBean').value = p.bean || "";
@@ -495,8 +569,10 @@ function cargarPerfil(num, aplicarEnEsp32 = true) {
   actualizarResumenPresionBbw();
   actualizarPreviewRatioBbw();
 
-  // Solo enviar a la ESP32 al cambiar a una pestaña ya personalizada, no al abrir ni con defaults sin guardar
-  if (aplicarEnEsp32 && p._saved) saveBbw(true, false);
+  // Enviar a las ESP32 cuando el perfil ya está guardado o existe su canasta en Bóveda IKAPE
+  if (aplicarEnEsp32 && (p._saved || buscarGranoVaultParaPerfil(perfilActivo))) {
+    saveBbw(true, false);
+  }
 }
 
 function actualizarPreviewRatioBbw() {
@@ -538,7 +614,12 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
   const tasteAssistChk = document.getElementById('wTasteAssist');
   const tasteAssistOn = tasteAssistChk ? Boolean(tasteAssistChk.checked) : bbwTasteAssistEnabled;
   setAsistenteSaborBbw(tasteAssistOn);
-  const beanVal = String(document.getElementById('wBean')?.value || '').trim();
+  const rawBeanVal = String(document.getElementById('wBean')?.value || '').trim();
+  const targetVaultBean = buscarGranoVaultParaPerfil(perfilActivo, rawBeanVal);
+  const beanVal = rawBeanVal || String(targetVaultBean?.name || (perfilActivo === 2 ? 'Canasta ALIKISS' : 'Canasta IKAPE 19g'));
+  if (document.getElementById('wBean') && rawBeanVal !== beanVal) {
+    document.getElementById('wBean').value = beanVal;
+  }
 
   document.getElementById('wPre').value = preSec;
   document.getElementById('wPausa').value = pausaSec;
@@ -583,8 +664,15 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
   localStorage.setItem('bbw_active_profile', String(perfilActivo));
   localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
 
+  lockExtModeUntil = Date.now() + 4500;
+  pendingExtModeVal = 1;
+  fallbackExtModeVal = 1;
+  if (typeof aplicarEstadoModoVisual === 'function') aplicarEstadoModoVisual(true);
+
   if (lastStatusData) {
     Object.assign(lastStatusData, {
+      extMode: 1,
+      bbwProf: perfilActivo,
       bean: beanVal,
       pre: preSec,
       pausa: pausaSec,
@@ -632,7 +720,7 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
   sincronizarGranoActivoLocalMolienda(grindNum);
   actualizarUiMoliendaGlobal();
 
-  const q = `pre=${preSec}&pausa=${pausaSec}&expTime=${expSec}&tWeight=${tWeightNum.toFixed(1)}&tRatio=${tRatioNum.toFixed(1)}&grind=${grindNum.toFixed(1)}&useRatio=${useRatioChecked ? '1' : '0'}&bPreM=${bPreM}&bPreP=${bPreP.toFixed(1)}&bMaxP=${bMaxP.toFixed(1)}&b1Drop=${b1Drop}&bTailP=${bTailP.toFixed(1)}&bTailG=${bTailG.toFixed(1)}&bFlowL=${bFlowL.toFixed(1)}&tasteAssist=${tasteAssistOn ? 1 : 0}&bean=${encodeURIComponent(beanVal)}`;
+  const q = `extMode=1&bbwProf=${perfilActivo}&pre=${preSec}&pausa=${pausaSec}&expTime=${expSec}&tWeight=${tWeightNum.toFixed(1)}&tRatio=${tRatioNum.toFixed(1)}&grind=${grindNum.toFixed(1)}&useRatio=${useRatioChecked ? '1' : '0'}&bPreM=${bPreM}&bPreP=${bPreP.toFixed(1)}&bMaxP=${bMaxP.toFixed(1)}&b1Drop=${b1Drop}&bTailP=${bTailP.toFixed(1)}&bTailG=${bTailG.toFixed(1)}&bFlowL=${bFlowL.toFixed(1)}&tasteAssist=${tasteAssistOn ? 1 : 0}&bean=${encodeURIComponent(beanVal)}`;
 
   const btnSave = document.getElementById('btnSaveBbw');
   const prevBtnTxt = btnSave ? btnSave.textContent : '';
@@ -647,9 +735,38 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
     return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timeoutId));
   };
 
+  let ikapeSyncPromise;
+  if (targetVaultBean && targetVaultBean.id !== undefined && targetVaultBean.id !== null) {
+    const prevActiveId = (typeof vaultActiveBeanId !== 'undefined') ? Number(vaultActiveBeanId) : -1;
+    const targetBeanId = Number(targetVaultBean.id);
+    Object.assign(targetVaultBean, {
+      grindDf54: grindNum,
+      targetRatio: tRatioNum,
+      preSec,
+      pauseSec: pausaSec,
+      expSec
+    });
+    if (typeof vaultActiveBeanId !== 'undefined') {
+      vaultActiveBeanId = targetBeanId;
+      try { localStorage.setItem('ikape_active_bean_id', String(vaultActiveBeanId)); } catch { }
+    }
+    if (typeof vaultBeansCache !== 'undefined') {
+      try { localStorage.setItem('ikape_beans_vault_cache', JSON.stringify(vaultBeansCache)); } catch { }
+    }
+    if (typeof renderizarTarjetasBoveda === 'function') renderizarTarjetasBoveda();
+    if (typeof actualizarResumenGranoActivoDashboard === 'function') actualizarResumenGranoActivoDashboard();
+
+    const saveBeanUrl = `http://192.168.1.190/saveBean?id=${targetBeanId}&skipOster=1&targetRatio=${tRatioNum.toFixed(1)}&grindDf54=${grindNum.toFixed(1)}&preSec=${preSec}&pauseSec=${pausaSec}&expSec=${expSec}`;
+    ikapeSyncPromise = (prevActiveId !== targetBeanId)
+      ? fetchCtrl(`http://192.168.1.190/selectBean?id=${targetBeanId}&apply=0`).then(() => fetchCtrl(saveBeanUrl))
+      : fetchCtrl(saveBeanUrl);
+  } else {
+    ikapeSyncPromise = fetchCtrl('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(grindNum.toFixed(1)));
+  }
+
   Promise.allSettled([
     fetchCtrl('http://192.168.1.68/setSettings?' + q),
-    fetchCtrl('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(grindNum.toFixed(1)))
+    ikapeSyncPromise
   ]).then((results) => {
     const osterRes = results[0].status === 'fulfilled' ? results[0].value : null;
     if (!osterRes || !osterRes.ok) throw new Error('OSTER_OFF');
@@ -1015,6 +1132,8 @@ if (typeof document !== 'undefined') {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    normalizarMoliendaDf54
+    normalizarMoliendaDf54,
+    inferirPerfilBbwPorTexto,
+    resolverTargetPerfilPolling
   };
 }

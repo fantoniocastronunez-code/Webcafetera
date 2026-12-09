@@ -967,14 +967,36 @@ function activarBolsaEnSistema(id, nombre) {
       localStorage.setItem('ikape_active_bean_id', String(vaultActiveBeanId));
       const nextGrind = Number(res.newGrind ?? 2.5);
       if (typeof lockInputsUntil !== 'undefined') lockInputsUntil = Date.now() + 3500;
+      const detectedProf = typeof inferirPerfilBbwPorTexto === 'function' ? inferirPerfilBbwPorTexto(nombre) : null;
+      if (detectedProf !== null && typeof perfilActivo !== 'undefined') {
+        perfilActivo = detectedProf;
+        try { localStorage.setItem('bbw_active_profile', String(perfilActivo)); } catch { }
+        document.getElementById('tabProf1')?.classList.toggle('active', perfilActivo === 1);
+        document.getElementById('tabProf2')?.classList.toggle('active', perfilActivo === 2);
+      }
+      const chosenBean = Array.isArray(vaultBeansCache)
+        ? vaultBeansCache.find(b => Number(b.id) === Number(vaultActiveBeanId))
+        : null;
       if (typeof perfilesBbw !== 'undefined' && typeof perfilActivo !== 'undefined' && perfilesBbw[perfilActivo]) {
         perfilesBbw[perfilActivo].grind = nextGrind.toFixed(1);
         perfilesBbw[perfilActivo].bean = nombre;
+        if (chosenBean) {
+          perfilesBbw[perfilActivo].pre = String(Math.round(Number(chosenBean.preSec ?? 3)));
+          perfilesBbw[perfilActivo].pausa = String(Math.round(Number(chosenBean.pauseSec ?? 3)));
+          perfilesBbw[perfilActivo].expTime = String(Math.round(Number(chosenBean.expSec ?? 30)));
+          perfilesBbw[perfilActivo].tRatio = Number(chosenBean.targetRatio ?? 2.0).toFixed(1);
+          perfilesBbw[perfilActivo].useRatio = true;
+          if (chosenBean.doseGrams) {
+            perfilesBbw[perfilActivo].tWeight = (Number(chosenBean.doseGrams) * Number(chosenBean.targetRatio ?? 2.0)).toFixed(1);
+          }
+        }
         perfilesBbw[perfilActivo]._saved = true;
         localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
       }
       if (typeof lastStatusData !== 'undefined' && lastStatusData) {
         Object.assign(lastStatusData, {
+          extMode: 1,
+          bbwProf: typeof perfilActivo !== 'undefined' ? perfilActivo : (detectedProf || 1),
           bean: nombre,
           grind: nextGrind,
           prevGrind: nextGrind,
