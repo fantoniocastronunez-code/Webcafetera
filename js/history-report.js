@@ -27,16 +27,93 @@ let pendingShotMeta = null;
 let historyRetryTimer = null;
 let metaPorShot = JSON.parse(localStorage.getItem('shot_meta_historial')) || {};
 
+function getShotEpochSec(log) {
+  if (!log) return 0;
+  const rawTs = Number(log.ts || 0);
+  if (Number.isFinite(rawTs) && rawTs > 1700000000) return Math.floor(rawTs);
+  const iso = log.recordedAt || (log.savedMeta && log.savedMeta.recordedAt) || '';
+  if (iso) {
+    const ms = Date.parse(iso);
+    if (Number.isFinite(ms) && ms > 1700000000000) return Math.floor(ms / 1000);
+  }
+  return 0;
+}
+
+function syncShotTimestampFields(entry) {
+  if (!entry) return entry;
+  const ep = getShotEpochSec(entry);
+  if (ep > 1700000000) {
+    entry.ts = ep;
+    const iso = new Date(ep * 1000).toISOString();
+    entry.recordedAt = iso;
+    if (entry.savedMeta && typeof entry.savedMeta === 'object') {
+      entry.savedMeta.recordedAt = iso;
+    }
+  } else {
+    entry.ts = 0;
+    entry.recordedAt = '';
+    if (entry.savedMeta && typeof entry.savedMeta === 'object' && entry.savedMeta.recordedAt) {
+      delete entry.savedMeta.recordedAt;
+    }
+  }
+  return entry;
+}
+
+function compareShotsNewestFirst(a, b) {
+  const ta = getShotEpochSec(a);
+  const tb = getShotEpochSec(b);
+  const aHasTs = ta > 1700000000;
+  const bHasTs = tb > 1700000000;
+  if (aHasTs !== bHasTs) return bHasTs ? 1 : -1;
+  if (aHasTs && ta !== tb) return tb - ta;
+  const ia = Number((a && a.id) || 0);
+  const ib = Number((b && b.id) || 0);
+  if (ib !== ia) return ib - ia;
+  return Number((b && b.duration) || 0) - Number((a && a.duration) || 0);
+}
+
+function sanitizeCollidingMidnightTimestamps(list) {
+  if (!Array.isArray(list) || list.length <= 1) return false;
+  const counts = new Map();
+  list.forEach((item) => {
+    const ep = getShotEpochSec(item);
+    if (ep > 1700000000) counts.set(ep, (counts.get(ep) || 0) + 1);
+  });
+  let changed = false;
+  counts.forEach((cnt, ep) => {
+    if (cnt < 2) return;
+    const d = new Date(ep * 1000);
+    if (d.getHours() === 0 && d.getMinutes() === 0) {
+      list.forEach((item) => {
+        if (getShotEpochSec(item) === ep) {
+          item.ts = 0;
+          item.recordedAt = '';
+          if (item.savedMeta && typeof item.savedMeta === 'object') delete item.savedMeta.recordedAt;
+          changed = true;
+        }
+      });
+    }
+  });
+  return changed;
+}
+
 function isSameShotRecord(a, b) {
   if (!a || !b) return false;
-  if (Number(a.id || 0) > 0 && Number(b.id || 0) > 0 && Number(a.id) === Number(b.id)) return true;
+  if (Boolean(a.isSteam) !== Boolean(b.isSteam)) return false;
+  const ta = getShotEpochSec(a);
+  const tb = getShotEpochSec(b);
+  if (ta > 1700000000 && tb > 1700000000 && Math.abs(ta - tb) > 180) return false;
+  if (Number(a.id || 0) > 0 && Number(b.id || 0) > 0) {
+    if (Number(a.id) !== Number(b.id)) return false;
+    return Math.abs(Number(a.duration || 0) - Number(b.duration || 0)) <= 1.5
+      && Math.abs(Number(a.maxP || 0) - Number(b.maxP || 0)) <= 1.5;
+  }
   const sa = calcHistorySig(a);
   const sb = calcHistorySig(b);
   if (sa && sb && sa === sb) return true;
-  if (Boolean(a.isSteam) !== Boolean(b.isSteam)) return false;
-  if (Math.abs(Number(a.duration || 0) - Number(b.duration || 0)) > 0.6) return false;
-  if (Math.abs(Number(a.maxP || 0) - Number(b.maxP || 0)) > 0.5) return false;
-  if (Math.abs(Number(a.maxT || 0) - Number(b.maxT || 0)) > 0.8) return false;
+  if (Math.abs(Number(a.duration || 0) - Number(b.duration || 0)) > 1.0) return false;
+  if (Math.abs(Number(a.maxP || 0) - Number(b.maxP || 0)) > 0.8) return false;
+  if (Math.abs(Number(a.maxT || 0) - Number(b.maxT || 0)) > 1.5) return false;
   return true;
 }
 
@@ -48,13 +125,13 @@ function calcHistorySig(log) {
   const maxW = wArr.length ? Math.max(...wArr).toFixed(1) : '0.0';
   const firstT = tArr.length ? Number(tArr[0] || 0).toFixed(1) : '';
   const lastT = tArr.length ? Number(tArr[tArr.length - 1] || 0).toFixed(1) : '';
-  return `${log.isSteam ? 1 : 0}-${log.duration}-${log.count}-${log.maxT}-${log.maxP}-${maxW}-${firstT}-${lastT}`;
+  return `${log.isSteam ? 1 : 0}-${Number(log.duration || 0).toFixed(1)}-${log.count}-${Number(log.maxT || 0).toFixed(1)}-${Number(log.maxP || 0).toFixed(1)}-${maxW}-${firstT}-${lastT}`;
 }
 
 function formatearFechaHoraShot(isoStr, corto = false) {
   if (!isoStr) return '';
   const d = new Date(isoStr);
-  if (Number.isNaN(d.getTime())) return '';
+  if (Number.isNaN(d.getTime()) || d.getTime() < 1700000000000) return '';
   const pad2 = (n) => String(n).padStart(2, '0');
   const fecha = corto
     ? `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`
@@ -66,7 +143,12 @@ function formatearFechaHoraShot(isoStr, corto = false) {
 }
 
 function persistirHistorialLocal() {
-  globalHistory = (Array.isArray(globalHistory) ? globalHistory : []).slice(0, MAX_CACHED_HISTORY);
+  globalHistory.forEach((item) => syncShotTimestampFields(item));
+  sanitizeCollidingMidnightTimestamps(globalHistory);
+  globalHistory = (Array.isArray(globalHistory) ? globalHistory : [])
+    .slice()
+    .sort(compareShotsNewestFirst)
+    .slice(0, MAX_CACHED_HISTORY);
   const nextDosis = {};
   const nextMeta = {};
   globalHistory.forEach((item, idx) => {
@@ -79,7 +161,8 @@ function persistirHistorialLocal() {
     }
     const mVal = item.savedMeta || metaPorShot[idx] || null;
     if (!item.isSteam && mVal) {
-      if (!mVal.recordedAt && item.recordedAt) mVal.recordedAt = item.recordedAt;
+      if (item.recordedAt) mVal.recordedAt = item.recordedAt;
+      else if (mVal.recordedAt) delete mVal.recordedAt;
       item.savedMeta = mVal;
       nextMeta[idx] = mVal;
     }
@@ -95,8 +178,142 @@ function persistirHistorialLocal() {
   }
 }
 
-function limpiarCacheHistorial() {
+function mergeAndSortGlobalHistory(incomingShots, opts = {}) {
+  const {
+    liveShotMode = false,
+    nowIso = new Date().toISOString(),
+    allowApproxMatch = false
+  } = opts;
+
+  const pool = [];
+  const mergeOne = (raw, isIncoming, idxInBatch) => {
+    if (!raw || Number(raw.count || (Array.isArray(raw.temp) ? raw.temp.length : 0)) <= 0) return { added: false, tasteChangedIdx: -1 };
+    const isSteam = Boolean(raw.isSteam);
+    const dur = Number(raw.duration || 0);
+    const maxP = Number(raw.maxP || 0);
+    if (!isSteam && (dur < 14 || maxP < 4.0)) return { added: false, tasteChangedIdx: -1 };
+
+    const cand = { ...raw };
+    cand.id = Number(cand.id || 0);
+    cand.isSteam = isSteam;
+    cand.duration = Number(dur.toFixed(1));
+    cand.maxT = Number(Number(cand.maxT || 0).toFixed(1));
+    cand.maxP = Number(maxP.toFixed(1));
+    cand.temp = Array.isArray(cand.temp) ? cand.temp : [];
+    cand.pres = Array.isArray(cand.pres) ? cand.pres : [];
+    cand.weight = Array.isArray(cand.weight) ? cand.weight : [];
+    cand.count = Number(cand.count || Math.max(cand.temp.length, cand.pres.length, cand.weight.length));
+    cand.dose = Number(Number(cand.dose || cand.savedDose || 0).toFixed(1));
+    if (!isSteam && cand.dose > 0 && !cand.savedDose) cand.savedDose = cand.dose.toFixed(1);
+    cand.bean = String(cand.bean || (cand.savedMeta && cand.savedMeta.bean) || '').trim();
+    syncShotTimestampFields(cand);
+
+    if (isIncoming && liveShotMode && idxInBatch === 0 && getShotEpochSec(cand) === 0) {
+      const liveIso = (pendingShotMeta && pendingShotMeta.recordedAt) ? pendingShotMeta.recordedAt : nowIso;
+      cand.recordedAt = liveIso;
+      syncShotTimestampFields(cand);
+    }
+
+    if (isIncoming && cand.taste) {
+      aplicarTasteRemotoEnEntry(cand, cand.taste);
+    }
+
+    cand.sig = calcHistorySig(cand);
+
+    let matchIdx = pool.findIndex((ex) => isSameShotRecord(ex, cand) || (allowApproxMatch && esMismoShotApprox(ex, cand)));
+    if (matchIdx < 0) {
+      if (isIncoming && liveShotMode && idxInBatch === 0) {
+        if (pendingLinkDose && !cand.isSteam && ultimaDosisPesada > 0) {
+          cand.savedDose = ultimaDosisPesada.toFixed(1);
+          cand.dose = Number(cand.savedDose);
+        }
+        if (!cand.isSteam && pendingShotMeta) {
+          cand.savedMeta = { ...pendingShotMeta, recordedAt: cand.recordedAt || pendingShotMeta.recordedAt || nowIso };
+          if (cand.savedMeta.bean && !cand.bean) cand.bean = cand.savedMeta.bean;
+          syncShotTimestampFields(cand);
+        }
+      }
+      pool.push(cand);
+      return { added: true, tasteChangedIdx: -1 };
+    }
+
+    const ex = pool[matchIdx];
+    const exEp = getShotEpochSec(ex);
+    const cEp = getShotEpochSec(cand);
+    if (cEp > 1700000000 && exEp <= 1700000000) {
+      ex.ts = cEp;
+      syncShotTimestampFields(ex);
+    } else if (cEp > 1700000000 && exEp > 1700000000 && cand.id > 0 && ex.id === 0 && Math.abs(cEp - exEp) <= 180) {
+      ex.ts = cEp;
+      syncShotTimestampFields(ex);
+    }
+    if (cand.id > 0 && (ex.id === 0 || !exEp || !cEp || Math.abs(cEp - exEp) <= 180)) {
+      ex.id = cand.id;
+    }
+    if (!ex.isSteam && cand.dose > 0 && !(Number(ex.savedDose || ex.dose || 0) > 0)) {
+      ex.dose = cand.dose;
+      ex.savedDose = cand.dose.toFixed(1);
+    }
+    if (cand.bean && (!ex.bean || cand.bean.length > ex.bean.length)) {
+      ex.bean = cand.bean;
+    }
+    if (cand.savedMeta && !ex.savedMeta) {
+      ex.savedMeta = { ...cand.savedMeta };
+    } else if (cand.savedMeta && ex.savedMeta) {
+      if (cand.savedMeta.geminiAnalysis && !ex.savedMeta.geminiAnalysis) ex.savedMeta.geminiAnalysis = cand.savedMeta.geminiAnalysis;
+      if (cand.savedMeta.tasteFeedback && !ex.savedMeta.tasteFeedback) ex.savedMeta.tasteFeedback = cand.savedMeta.tasteFeedback;
+      if (cand.savedMeta.bean && !ex.savedMeta.bean) ex.savedMeta.bean = cand.savedMeta.bean;
+    }
+    let tasteChanged = false;
+    if (cand.taste && aplicarTasteRemotoEnEntry(ex, cand.taste)) tasteChanged = true;
+    if (cand.count > ex.count && cand.temp.length > 0) {
+      ex.temp = cand.temp;
+      ex.pres = cand.pres;
+      ex.weight = cand.weight;
+      ex.count = cand.count;
+      ex.duration = cand.duration;
+      ex.maxT = cand.maxT;
+      ex.maxP = cand.maxP;
+      ex.sig = calcHistorySig(ex);
+    }
+    return { added: false, tasteChangedIdx: tasteChanged ? matchIdx : -1 };
+  };
+
+  if (Array.isArray(globalHistory)) {
+    globalHistory.forEach((item, idx) => {
+      if (!item) return;
+      if (!item.savedDose && dosisPorShot[idx]) item.savedDose = dosisPorShot[idx];
+      if (!item.savedMeta && metaPorShot[idx]) item.savedMeta = metaPorShot[idx];
+      mergeOne(item, false, idx);
+    });
+  }
+
+  let addedCount = 0;
+  let tasteUpdated = false;
+  if (Array.isArray(incomingShots)) {
+    incomingShots.forEach((item, idx) => {
+      const res = mergeOne(item, true, idx);
+      if (res.added) addedCount++;
+      if (res.tasteChangedIdx >= 0) tasteUpdated = true;
+    });
+  }
+
+  sanitizeCollidingMidnightTimestamps(pool);
+  pool.sort(compareShotsNewestFirst);
+
+  const prevSigs = Array.isArray(globalHistory) ? globalHistory.map((g) => `${calcHistorySig(g)}@${getShotEpochSec(g)}`).join('|') : '';
+  globalHistory = pool.slice(0, MAX_CACHED_HISTORY);
+  const nextSigs = globalHistory.map((g) => `${calcHistorySig(g)}@${getShotEpochSec(g)}`).join('|');
+  const changed = addedCount > 0 || tasteUpdated || prevSigs !== nextSigs;
+  if (changed) {
+    persistirHistorialLocal();
+  }
+  return { addedCount, tasteUpdated, changed };
+}
+
+async function limpiarCacheHistorial() {
   if (!confirm('¿Vaciar las extracciones guardadas en el caché de este navegador?')) return;
+  const clearDevices = confirm('¿Vaciar también el historial guardado en la cafetera (.68) y en la pantalla HMI 7"?\n(Aceptar = limpia Web + HMI + Oster · Cancelar = limpia solo este navegador)');
   globalHistory = [];
   dosisPorShot = {};
   metaPorShot = {};
@@ -106,19 +323,21 @@ function limpiarCacheHistorial() {
   localStorage.removeItem('shot_meta_historial');
   renderHistoryCards();
   if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
-  mostrarToast('Caché de extracciones limpiado', '#94a3b8', 2200);
+  if (clearDevices) {
+    try { await fetch('http://192.168.1.68/clearHistory'); } catch { }
+    try {
+      const baseUrl = await resolverUrlHmi7B(false);
+      if (baseUrl) await fetch(`${baseUrl}/syncHistory?clear=1`, { method: 'POST' });
+    } catch { }
+    mostrarToast('Historial limpiado en Web, cafetera (.68) y HMI 7"', '#10b981', 3000);
+  } else {
+    mostrarToast('Caché de extracciones limpiado (navegador)', '#94a3b8', 2200);
+  }
 }
 
-// Reconstruir índices iniciales si ya había caché guardado
+// Reconstruir y ordenar historial local al arranque para evitar desorden o fechas 00:00 heredadas
 if (globalHistory.length > 0) {
-  globalHistory.forEach((item, idx) => {
-    if (item && item.savedDose !== undefined && dosisPorShot[idx] === undefined) {
-      dosisPorShot[idx] = item.savedDose;
-    }
-    if (item && item.savedMeta && metaPorShot[idx] === undefined) {
-      metaPorShot[idx] = item.savedMeta;
-    }
-  });
+  mergeAndSortGlobalHistory([], { liveShotMode: false });
 }
 
 let wasSteamOn = false;
@@ -564,10 +783,13 @@ function renderHistoryCards() {
     const tasteChipHtml = (tasteMeta && tasteChipMap[tasteMeta.taste]) ? tasteChipMap[tasteMeta.taste] : '';
     const hasGemini = Boolean(!log.isSteam && meta && meta.geminiAnalysis);
 
+    const isLatest = (originalIndex === 0 && globalHistory.length > 1);
+    const fechaTxt = fechaCorta ? `🕒 ${fechaCorta}` : '🕒 Sin fecha';
     infoDiv.innerHTML = `
       <div class="history-card-top">
         <b style="color:var(--accent);">#${globalHistory.length - originalIndex} · ${tipo}</b>
-        ${fechaCorta ? `<span style="color:var(--muted); font-size:11px;">🕒 ${escapeHtmlSafe(fechaCorta)}</span>` : ''}
+        ${isLatest ? '<span style="background:rgba(16,185,129,0.18); color:#34d399; border:1px solid rgba(16,185,129,0.45); border-radius:999px; padding:1px 7px; font-size:10px; font-weight:700;">Último</span>' : ''}
+        <span style="color:${fechaCorta ? 'var(--muted)' : '#64748b'}; font-size:11px;">${escapeHtmlSafe(fechaTxt)}</span>
         ${beanLabel ? `<span style="color:var(--gold); font-size:11px; font-weight:600;">🫘 ${escapeHtmlSafe(beanLabel)}</span>` : ''}
         ${tasteChipHtml}
       </div>
@@ -663,6 +885,24 @@ function aplicarTasteRemotoEnEntry(entry, rawTaste) {
   return true;
 }
 
+async function asegurarHoraDispositivo(baseUrl) {
+  if (!baseUrl) return;
+  try {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 1800);
+    const r = await fetch(`${baseUrl}/sysInfo`, { signal: ctrl.signal });
+    clearTimeout(tid);
+    if (!r.ok) return;
+    const j = await r.json().catch(() => null);
+    if (j && (!j.ntpOk || Number(j.epoch || 0) < 1700000000)) {
+      const ep = Math.floor(Date.now() / 1000);
+      if (ep > 1700000000) {
+        await fetch(`${baseUrl}/setTime?epoch=${ep}`).catch(() => {});
+      }
+    }
+  } catch { }
+}
+
 let historyFetchInFlight = null;
 function fetchAndRenderHistory() {
   if (historyFetchInFlight) return historyFetchInFlight;
@@ -674,106 +914,20 @@ function fetchAndRenderHistory() {
       initialHistoryLoaded = true;
     } else {
       const topSig = calcHistorySig(logs[0]);
-      const cachedTopSig = globalHistory.length > 0 ? calcHistorySig(globalHistory[0]) : null;
-      const nowIso = new Date().toISOString();
-
-      if (!initialHistoryLoaded) {
-        // Al abrir la web: sincronizar sin duplicar las curvas que ya estaban en caché
-        const existingBySig = new Map();
-        globalHistory.forEach((item) => {
-          if (!item) return;
-          const s = calcHistorySig(item);
-          if (s && !existingBySig.has(s)) existingBySig.set(s, item);
-        });
-
-        const newFromEsp = [];
-        for (let i = 0; i < logs.length; i++) {
-          if (!logs[i].isSteam && (Number(logs[i].duration || 0) < 14 || Number(logs[i].maxP || 0) < 4.5)) continue;
-          const s = calcHistorySig(logs[i]);
-          if (cachedTopSig && s === cachedTopSig) break;
-          const dup = existingBySig.has(s) || globalHistory.some((ex) => isSameShotRecord(ex, logs[i]));
-          if (!dup) {
-            const shotIso = (logs[i].ts && Number(logs[i].ts) > 1700000000)
-              ? new Date(Number(logs[i].ts) * 1000).toISOString()
-              : '';
-            const clone = { ...logs[i], sig: s, recordedAt: shotIso };
-            if (!clone.isSteam && Number(clone.dose || 0) > 0) {
-              clone.savedDose = Number(clone.dose).toFixed(1);
-            }
-            if (i === 0 && pendingLinkDose && !clone.isSteam && ultimaDosisPesada > 0) {
-              clone.savedDose = ultimaDosisPesada.toFixed(1);
-              pendingLinkDose = false;
-            }
-            if (logs[i].taste) aplicarTasteRemotoEnEntry(clone, logs[i].taste);
-            newFromEsp.push(clone);
-          }
-        }
-        if (newFromEsp.length > 0) {
-          globalHistory = [...newFromEsp, ...globalHistory].slice(0, MAX_CACHED_HISTORY);
-          persistirHistorialLocal();
-          shifted = true;
-        }
-      } else if (lastTopHistorySig !== null && topSig !== lastTopHistorySig) {
-        // Nueva(s) extracción(es) detectada(s) en vivo en la ESP32
-        const newEntries = [];
-        for (let i = 0; i < logs.length; i++) {
-          if (!logs[i].isSteam && (Number(logs[i].duration || 0) < 14 || Number(logs[i].maxP || 0) < 4.5)) continue;
-          const s = calcHistorySig(logs[i]);
-          if (s === lastTopHistorySig || s === cachedTopSig) break;
-          if (globalHistory.some((ex) => isSameShotRecord(ex, logs[i]))) continue;
-          const shotIso = (logs[i].ts && Number(logs[i].ts) > 1700000000)
-            ? new Date(Number(logs[i].ts) * 1000).toISOString()
-            : ((i === 0 && pendingShotMeta && pendingShotMeta.recordedAt) ? pendingShotMeta.recordedAt : nowIso);
-          const entry = {
-            ...logs[i],
-            sig: s,
-            recordedAt: shotIso
-          };
-          if (i === 0) {
-            if (pendingLinkDose && !entry.isSteam && ultimaDosisPesada > 0) {
-              entry.savedDose = ultimaDosisPesada.toFixed(1);
-            } else if (!entry.isSteam && Number(entry.dose || 0) > 0) {
-              entry.savedDose = Number(entry.dose).toFixed(1);
-            }
-            if (!entry.isSteam && pendingShotMeta) {
-              entry.savedMeta = { ...pendingShotMeta, recordedAt: entry.recordedAt };
-            }
-          } else if (!entry.isSteam && Number(entry.dose || 0) > 0) {
-            entry.savedDose = Number(entry.dose).toFixed(1);
-          }
-          if (logs[i].taste) aplicarTasteRemotoEnEntry(entry, logs[i].taste);
-          newEntries.push(entry);
-        }
-        if (newEntries.length > 0) {
-          globalHistory = [...newEntries, ...globalHistory].slice(0, MAX_CACHED_HISTORY);
-          persistirHistorialLocal();
-          shifted = true;
-          pendingLinkDose = false;
-          pendingShotMeta = null;
-        }
+      const isLiveNew = Boolean(initialHistoryLoaded && lastTopHistorySig !== null && topSig !== lastTopHistorySig);
+      const mergeRes = mergeAndSortGlobalHistory(logs, {
+        liveShotMode: isLiveNew,
+        nowIso: new Date().toISOString(),
+        allowApproxMatch: false
+      });
+      shifted = mergeRes.addedCount > 0 || (isLiveNew && mergeRes.changed);
+      if (isLiveNew) {
+        pendingLinkDose = false;
+        pendingShotMeta = null;
       }
-      let remoteTasteUpdated = false;
-      for (let i = 0; i < logs.length; i++) {
-        if (!logs[i] || logs[i].isSteam || !logs[i].taste) continue;
-        const matchIdx = globalHistory.findIndex((ex) => isSameShotRecord(ex, logs[i]));
-        if (matchIdx >= 0 && aplicarTasteRemotoEnEntry(globalHistory[matchIdx], logs[i].taste)) {
-          if (typeof metaPorShot !== 'undefined') metaPorShot[matchIdx] = globalHistory[matchIdx].savedMeta;
-          remoteTasteUpdated = true;
-          if (typeof currentChartId !== 'undefined' && currentChartId === matchIdx) {
-            activeReportMeta = globalHistory[matchIdx].savedMeta;
-            const modalOpenEl = document.getElementById('chartModal');
-            if (modalOpenEl && modalOpenEl.open && typeof renderizarPanelSaborModal === 'function') {
-              renderizarPanelSaborModal({
-                mode: typeof chartModalMode !== 'undefined' ? chartModalMode : 'history',
-                log: globalHistory[matchIdx],
-                meta: activeReportMeta,
-                diag: activeReportMeta ? activeReportMeta.diag : null
-              });
-            }
-          }
-        }
+      if (logs.some((x) => !Number((x && x.ts) || 0) || Number(x.ts) <= 1700000000)) {
+        asegurarHoraDispositivo('http://192.168.1.68');
       }
-      if (remoteTasteUpdated) persistirHistorialLocal();
       lastTopHistorySig = topSig;
       initialHistoryLoaded = true;
     }
@@ -1217,7 +1371,7 @@ function generarCsvAjustesPid() {
   }
 
   if (Array.isArray(globalHistory) && globalHistory.length > 0) {
-    globalHistory.slice(0, 10).forEach((log, idx) => {
+    globalHistory.slice(0, MAX_CACHED_HISTORY).forEach((log, idx) => {
       if (log.isSteam) return;
       const rawDose = (typeof dosisPorShot !== 'undefined') ? parseFloat(dosisPorShot[idx]) : NaN;
       const dosis = rawDose > 0 ? rawDose : 0;
@@ -2447,12 +2601,15 @@ async function resolverUrlHmi7B(allowPrompt = false) {
 
 function esMismoShotApprox(a, b) {
   if (!a || !b) return false;
-  if (calcHistorySig(a) === calcHistorySig(b)) return true;
   if (Boolean(a.isSteam) !== Boolean(b.isSteam)) return false;
+  const ta = getShotEpochSec(a);
+  const tb = getShotEpochSec(b);
+  if (ta > 1700000000 && tb > 1700000000 && Math.abs(ta - tb) > 180) return false;
+  if (calcHistorySig(a) === calcHistorySig(b)) return true;
   const durDiff = Math.abs(Number(a.duration || 0) - Number(b.duration || 0));
   const tDiff = Math.abs(Number(a.maxT || 0) - Number(b.maxT || 0));
   const pDiff = Math.abs(Number(a.maxP || 0) - Number(b.maxP || 0));
-  return durDiff <= 0.45 && tDiff <= 0.65 && pDiff <= 0.55;
+  return durDiff <= 0.8 && tDiff <= 1.2 && pDiff <= 0.7;
 }
 
 function muestrearArrayShot(arr, maxLen = 160) {
@@ -2474,15 +2631,19 @@ function serializarShotParaHmi(log, idx) {
   const count = Math.max(temp.length, pres.length, weight.length);
   const meta = (log.savedMeta || metaPorShot[idx] || {});
   const doseVal = Number(log.savedDose || log.dose || dosisPorShot[idx] || 0) || 0;
-  const beanName = String(log.bean || meta.bean || '').trim().slice(0, 31);
-  const tsSec = log.recordedAt ? Math.floor(new Date(log.recordedAt).getTime() / 1000) : Number(log.ts || 0);
+  const beanName = String(log.bean || meta.bean || '').trim().slice(0, 27);
+  const tsSec = getShotEpochSec(log);
+  const tasteCode = (meta && meta.tasteFeedback && !meta.tasteFeedback.reverted && meta.tasteFeedback.taste)
+    ? String(meta.tasteFeedback.taste)
+    : String(log.taste || '');
   return {
     id: Number(log.id || 0),
-    ts: Number.isFinite(tsSec) && tsSec > 1700000000 ? tsSec : 0,
+    ts: tsSec > 1700000000 ? tsSec : 0,
     isSteam: Boolean(log.isSteam),
     duration: Number(Number(log.duration || 0).toFixed(1)),
     dose: Number(doseVal.toFixed(1)),
     bean: beanName,
+    taste: tasteCode.slice(0, 15),
     maxT: Number(Number(log.maxT || (temp.length ? Math.max(...temp) : 0)).toFixed(1)),
     maxP: Number(Number(log.maxP || (pres.length ? Math.max(...pres) : 0)).toFixed(1)),
     count,
@@ -2503,55 +2664,49 @@ function sincronizarHistorialConHmi7B(manual = false) {
       return { ok: false, pushed: 0, pulled: 0 };
     }
 
+    asegurarHoraDispositivo('http://192.168.1.68');
+    asegurarHoraDispositivo(baseUrl);
+
     let pulled = 0;
+    const allIncoming = [];
+    let hmiHadMidnightDup = false;
+    let hmiList = [];
     try {
-      const rGet = await fetch(`${baseUrl}/syncHistory`);
-      if (rGet.ok) {
-        const hmiList = await rGet.json();
-        if (Array.isArray(hmiList) && hmiList.length > 0) {
-          const nuevosDesdeHmi = [];
-          hmiList.forEach((h) => {
-            if (!h || Number(h.count || 0) <= 0) return;
-            if (!h.isSteam && (Number(h.duration || 0) < 14 || Number(h.maxP || 0) < 4.5)) return;
-            const dup = globalHistory.some((g) => isSameShotRecord(g, h) || esMismoShotApprox(g, h));
-            if (!dup) {
-              const hTs = Number(h.ts || 0);
-              const entry = {
-                id: Number(h.id || 0),
-                ts: hTs,
-                isSteam: Boolean(h.isSteam),
-                duration: Number(Number(h.duration || 0).toFixed(1)),
-                maxT: Number(Number(h.maxT || 0).toFixed(1)),
-                maxP: Number(Number(h.maxP || 0).toFixed(1)),
-                count: Number(h.count || 0),
-                dose: Number(Number(h.dose || 0).toFixed(1)),
-                bean: String(h.bean || ''),
-                temp: Array.isArray(h.temp) ? h.temp : [],
-                pres: Array.isArray(h.pres) ? h.pres : [],
-                weight: Array.isArray(h.weight) ? h.weight : [],
-                recordedAt: (hTs > 1700000000) ? new Date(hTs * 1000).toISOString() : ''
-              };
-              if (!entry.isSteam && entry.dose > 0) entry.savedDose = entry.dose.toFixed(1);
-              entry.sig = calcHistorySig(entry);
-              nuevosDesdeHmi.push(entry);
+      const [espRes, hmiRes] = await Promise.all([
+        fetch('http://192.168.1.68/getHistory').then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        fetch(`${baseUrl}/syncHistory`).then((r) => (r.ok ? r.json() : [])).catch(() => [])
+      ]);
+      if (Array.isArray(espRes)) espRes.forEach((x) => { if (x) allIncoming.push(x); });
+      if (Array.isArray(hmiRes)) {
+        hmiList = hmiRes;
+        const seenMidnight = new Set();
+        hmiList.forEach((x) => {
+          if (!x) return;
+          const t = Number(x.ts || 0);
+          if (t > 1700000000) {
+            const d = new Date(t * 1000);
+            if (d.getHours() === 0 && d.getMinutes() === 0) {
+              if (seenMidnight.has(t)) hmiHadMidnightDup = true;
+              seenMidnight.add(t);
             }
-          });
-          if (nuevosDesdeHmi.length > 0) {
-            globalHistory = [...nuevosDesdeHmi, ...globalHistory].slice(0, MAX_CACHED_HISTORY);
-            persistirHistorialLocal();
-            renderHistoryCards();
-            if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
-            pulled = nuevosDesdeHmi.length;
           }
-        }
+          allIncoming.push(x);
+        });
       }
+      const mRes = mergeAndSortGlobalHistory(allIncoming, { liveShotMode: false, allowApproxMatch: true });
+      pulled = mRes.addedCount;
+      renderHistoryCards();
+      if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
     } catch { }
 
     let addedOnHmi = 0;
-    let totalOnHmi = 0;
+    let totalOnHmi = hmiList.length;
     let postError = '';
     if (Array.isArray(globalHistory) && globalHistory.length > 0) {
-      const payload = globalHistory.slice(0, 12).map((item, idx) => serializarShotParaHmi(item, idx));
+      if (hmiHadMidnightDup) {
+        await fetch(`${baseUrl}/syncHistory?clear=1`, { method: 'POST' }).catch(() => {});
+      }
+      const payload = globalHistory.slice(0, MAX_CACHED_HISTORY).map((item, idx) => serializarShotParaHmi(item, idx));
       const chunkSize = 2;
       const chunks = [];
       for (let end = payload.length; end > 0; end -= chunkSize) {

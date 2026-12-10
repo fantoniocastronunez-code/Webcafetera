@@ -641,7 +641,7 @@ function renderHmiHistoryList() {
     btn.style.cssText = 'justify-content:space-between; padding:10px 12px; min-block-size:52px; inline-size:100%;';
     const left = document.createElement('span');
     const dtShort = typeof formatearFechaHoraShot === 'function' ? formatearFechaHoraShot(item.recordedAt || (item.savedMeta && item.savedMeta.recordedAt), true) : '';
-    left.textContent = `#${idx + 1} · ${item.isSteam ? '💨 Vapor' : '☕ Espresso'} ${Number(item.duration || 0).toFixed(1)}s${dtShort ? ` · ${dtShort}` : ''}`;
+    left.textContent = `#${list.length - idx} · ${item.isSteam ? '💨 Vapor' : '☕ Espresso'} ${Number(item.duration || 0).toFixed(1)}s · ${dtShort || 'Sin fecha'}`;
     const right = document.createElement('span');
     right.style.color = '#38bdf8';
     right.textContent = `Pico ${Number(item.maxP || 0).toFixed(1)}b · ${Number(item.maxT || 0).toFixed(1)}°C`;

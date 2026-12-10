@@ -56,8 +56,8 @@ let presHistory = Array(60).fill(0);
 let weightHistory = Array(60).fill(0);
 
 let wasPumpOn = false;
-const MAX_CACHED_HISTORY = 10;
-let globalHistory = []; // <-- Memoria web persistente (últimas 10 extracciones en caché local)
+const MAX_CACHED_HISTORY = 12;
+let globalHistory = []; // <-- Memoria web persistente (últimas 12 extracciones ordenadas y sincronizadas)
 try {
   const cachedHist = JSON.parse(localStorage.getItem('esp32_history_cache') || '[]');
   if (Array.isArray(cachedHist)) globalHistory = cachedHist.slice(0, MAX_CACHED_HISTORY);
