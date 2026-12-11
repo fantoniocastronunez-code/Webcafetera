@@ -952,8 +952,13 @@ async function refrescarDiagnosticoNodos() {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const d = await r.json();
       const heapKb = Math.round((d.heap || 0) / 1024);
+      const minHeapInfo = d.minHeap ? ` (min ${Math.round(d.minHeap / 1024)}KB)` : '';
       const upMin = Math.round((d.uptime || 0) / 60);
-      return `<div><b style="color:#10b981;">● ${n.name}</b> · v${d.fw || '?'} · ${d.ip || ''} (${d.host || ''}) · RSSI ${d.rssi ?? '--'} dBm · Heap ${heapKb}KB · Up ${upMin}m · NTP ${d.ntpOk ? '✅' : '⏳'}</div>`;
+      const rstNames = { 1: 'POWERON', 3: 'SW_RESET', 4: 'PANIC', 5: 'INT_WDT', 6: 'TASK_WDT', 7: 'WDT', 9: 'BROWNOUT', 14: 'PWR_GLITCH', 15: 'CPU_LOCKUP' };
+      const rstText = d.resetStr || (d.resetReason !== undefined ? (rstNames[Number(d.resetReason)] || ('#' + d.resetReason)) : '');
+      const rstBad = /^(PANIC|INT_WDT|TASK_WDT|WDT|BROWNOUT|PWR_GLITCH|CPU_LOCKUP)$/.test(rstText);
+      const rstHtml = rstText ? ` · <span style="color:${rstBad ? '#f87171' : '#94a3b8'};font-weight:${rstBad ? '700' : '400'};">Rst ${rstText}</span>` : '';
+      return `<div><b style="color:#10b981;">● ${n.name}</b> · v${d.fw || '?'} · ${d.ip || ''} (${d.host || ''}) · RSSI ${d.rssi ?? '--'} dBm · Heap ${heapKb}KB${minHeapInfo} · Up ${upMin}m · NTP ${d.ntpOk ? '✅' : '⏳'}${rstHtml}</div>`;
     } catch {
       return `<div><b style="color:#64748b;">○ ${n.name}</b> · Sin respuesta</div>`;
     }
