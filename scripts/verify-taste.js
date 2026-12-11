@@ -334,7 +334,9 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     })]
   ]);
   const makeEl = () => ({
-    value: '', textContent: '', innerText: '', innerHTML: '', checked: false, hidden: false, disabled: false, style: {},
+    value: '', textContent: '', innerText: '', innerHTML: '', checked: false, hidden: false, disabled: false, style: {}, _attrs: {},
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    getAttribute(k) { return this._attrs[k]; },
     classList: { toggle() {}, add() {}, remove() {} },
     addEventListener() {}, appendChild() {}, querySelectorAll() { return []; }, querySelector() { return null; }
   });
@@ -420,7 +422,24 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     assert.equal(storedProfiles[1].grind, '1.5');
     assert.equal(storedProfiles[2].bean, 'Canasta ALIKISS');
     assert.equal(storedProfiles[2].grind, '2.3');
-    console.log('   ✔ Normalización DF54 y aislamiento perfil IKAPE/ALIKISS verificados');
+
+    // Verificar selector externo de canasta en modo Flow Profiling vs Brew By Weight
+    vm.runInContext('aplicarEstadoModoVisual(false);', ctx2);
+    assert.equal(getEl('quickBbwBasketBar').hidden, true);
+    vm.runInContext('aplicarEstadoModoVisual(true);', ctx2);
+    assert.equal(getEl('quickBbwBasketBar').hidden, false);
+    assert.equal(getEl('btnQuickBasket2').getAttribute('aria-pressed'), 'true');
+    assert.equal(getEl('btnQuickBasket1').getAttribute('aria-pressed'), 'false');
+
+    fetchedUrls.length = 0;
+    vm.runInContext('seleccionarCanastaBbw(1);', ctx2);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(getEl('btnQuickBasket1').getAttribute('aria-pressed'), 'true');
+    assert.equal(getEl('btnQuickBasket2').getAttribute('aria-pressed'), 'false');
+    assert.equal(ctx2.vaultActiveBeanId, 0);
+    assert(fetchedUrls.some((u) => u.includes('192.168.1.68/setSettings?') && u.includes('bbwProf=1') && u.includes('Canasta%20IKAPE')),
+      'seleccionarCanastaBbw(1) debe enviar bbwProf=1 y Canasta IKAPE a .68');
+    console.log('   ✔ Normalización DF54, aislamiento IKAPE/ALIKISS y selector BBW externo verificados');
     console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
   })().catch((err) => {
     console.error(err);

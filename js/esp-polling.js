@@ -325,6 +325,8 @@ function procesarStatusOster(d, source = 'http') {
     // Actualizar tarjeta contextual de modo y barra de control en vivo
     const pCardTitle = document.getElementById('presCardTitle');
     if (pCardTitle) pCardTitle.innerText = isBbwMode ? '⚖️ BREW BY WEIGHT' : '🎚️ FLOW PROFILING';
+    const basketBar = document.getElementById('quickBbwBasketBar');
+    if (basketBar) basketBar.hidden = !isBbwMode;
 
     const activeCeil = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
     const dimBadge = document.getElementById('valDimmerBadge');
@@ -873,6 +875,9 @@ function procesarStatusOster(d, source = 'http') {
         document.getElementById('tabProf2')?.classList.toggle('active', perfilActivo === 2);
       }
       sincronizarPerfilBbwDesdeEsp(d, targetProf, true);
+    }
+    if (typeof actualizarUiQuickCanastaBbw === 'function') {
+      actualizarUiQuickCanastaBbw();
     }
     if (typeof actualizarResumenGranoActivoDashboard === 'function') {
       actualizarResumenGranoActivoDashboard();

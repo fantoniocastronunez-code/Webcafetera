@@ -290,6 +290,27 @@ function abrirConfigModoActivo() {
   });
 })();
 
+(function initBbwBasketToolbarKeyboard() {
+  if (typeof HTMLElement !== 'undefined' && 'focusGroup' in HTMLElement.prototype) return;
+  const bar = typeof document !== 'undefined' ? document.getElementById('bbwBasketToolbar') : null;
+  if (!bar) return;
+  bar.addEventListener('keydown', (e) => {
+    const btns = Array.from(bar.querySelectorAll('button'));
+    const cur = btns.indexOf(document.activeElement);
+    if (cur < 0) return;
+    let next = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (cur + 1) % btns.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (cur - 1 + btns.length) % btns.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = btns.length - 1;
+    if (next >= 0) {
+      e.preventDefault();
+      btns.forEach((b, idx) => { b.tabIndex = (idx === next) ? 0 : -1; });
+      btns[next].focus();
+    }
+  });
+})();
+
 // Funciones reactivadas: La interfaz web vuelve a controlar la máquina
 function changeTemp(delta) {
   if (state.stm) return; // Bloqueado en modo vapor
@@ -354,6 +375,9 @@ function aplicarEstadoModoVisual(isBbwMode) {
   }
   const pCardTitle = document.getElementById('presCardTitle');
   if (pCardTitle) pCardTitle.innerText = isBbwMode ? '⚖️ BREW BY WEIGHT' : '🎚️ FLOW PROFILING';
+  const basketBar = document.getElementById('quickBbwBasketBar');
+  if (basketBar) basketBar.hidden = !isBbwMode;
+  if (typeof actualizarUiQuickCanastaBbw === 'function') actualizarUiQuickCanastaBbw();
   const cfgBtn = document.getElementById('btnOpenModeConfig');
   if (cfgBtn) cfgBtn.innerText = isBbwMode ? '⚖️ Configurar Brew By Weight' : '🎚️ Configurar Flow Profiling';
   const qLbl = document.getElementById('quickPresLabel');
@@ -549,11 +573,45 @@ function sincronizarPerfilBbwDesdeEsp(d, num = perfilActivo, persistir = true) {
   return changed;
 }
 
+function actualizarUiQuickCanastaBbw(activeProf = (typeof perfilActivo !== 'undefined' ? perfilActivo : 1)) {
+  const act = (Number(activeProf) === 2) ? 2 : 1;
+  document.getElementById('tabProf1')?.classList.toggle('active', act === 1);
+  document.getElementById('tabProf2')?.classList.toggle('active', act === 2);
+  const b1 = document.getElementById('btnQuickBasket1');
+  const b2 = document.getElementById('btnQuickBasket2');
+  if (b1) {
+    b1.setAttribute('aria-pressed', act === 1 ? 'true' : 'false');
+    b1.tabIndex = (act === 1) ? 0 : -1;
+  }
+  if (b2) {
+    b2.setAttribute('aria-pressed', act === 2 ? 'true' : 'false');
+    b2.tabIndex = (act === 2) ? 0 : -1;
+  }
+}
+
+function seleccionarCanastaBbw(num) {
+  const target = (Number(num) === 2) ? 2 : 1;
+  lockInputsUntil = Date.now() + 4500;
+  lockPresSliderUntil = Date.now() + 3000;
+  if (typeof lastStatusData !== 'undefined' && lastStatusData) {
+    lastStatusData.extMode = 1;
+    lastStatusData.bbwProf = target;
+  }
+  cargarPerfil(target, false);
+  const req = saveBbw(true, false);
+  if (req && typeof req.then === 'function') {
+    req.then((ok) => {
+      if (ok && typeof mostrarToast === 'function') {
+        mostrarToast(`Canasta ${target === 1 ? 'IKAPE' : 'ALIKISS'} activa ✔`, '#10b981', 2200);
+      }
+    });
+  }
+}
+
 function cargarPerfil(num, aplicarEnEsp32 = true) {
   perfilActivo = (num === 2) ? 2 : 1;
   localStorage.setItem('bbw_active_profile', String(perfilActivo));
-  document.getElementById('tabProf1')?.classList.toggle('active', perfilActivo === 1);
-  document.getElementById('tabProf2')?.classList.toggle('active', perfilActivo === 2);
+  actualizarUiQuickCanastaBbw(perfilActivo);
 
   let p = perfilesBbw[perfilActivo];
   const pInf = inferirPerfilBbwPorTexto(p?.bean);
@@ -813,7 +871,7 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
     ikapeSyncPromise = fetchCtrl('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(grindNum.toFixed(1)));
   }
 
-  Promise.allSettled([
+  return Promise.allSettled([
     fetchCtrl('http://192.168.1.68/setSettings?' + q),
     ikapeSyncPromise
   ]).then((results) => {
@@ -829,8 +887,10 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
         grindTitleEl.innerText = beanVal !== "" ? "MOLIENDA (" + beanVal.substring(0, 8).toUpperCase() + ")" : "MOLIENDA DF54";
       }
     }
+    return true;
   }).catch(() => {
     mostrarToast("⚠️ Guardado en navegador, pero sin respuesta de la cafetera (.68)", "#e74c3c", 3500);
+    return false;
   }).finally(() => {
     if (btnSave && !silencioso) {
       btnSave.disabled = false;

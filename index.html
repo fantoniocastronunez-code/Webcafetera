@@ -369,6 +369,16 @@
                 <span id="presCardTitle">🎚️ FLOW PROFILING</span>
                 <span id="valDimmerBadge" style="color:var(--muted); font-weight:normal;">0% · Tope 10.0b</span>
               </div>
+              <div id="quickBbwBasketBar" class="bbw-basket-bar" hidden>
+                <span class="bbw-basket-label">Canasta</span>
+                <div id="bbwBasketToolbar" class="bbw-basket-seg" role="toolbar" focusgroup="toolbar wrap"
+                  aria-label="Selector de canasta Brew By Weight">
+                  <button type="button" id="btnQuickBasket1" class="bbw-basket-btn" aria-pressed="true" tabindex="0"
+                    onclick="seleccionarCanastaBbw(1)">Canasta IKAPE</button>
+                  <button type="button" id="btnQuickBasket2" class="bbw-basket-btn" aria-pressed="false" tabindex="-1"
+                    onclick="seleccionarCanastaBbw(2)">Canasta ALIKISS</button>
+                </div>
+              </div>
               <div
                 style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11px; color:var(--muted);">
                 <label for="quickPresSlider" id="quickPresLabel">Presión Principal (E2)</label>
