@@ -579,14 +579,6 @@ canvas {
   border-color: var(--accent);
 }
 
-.tab-content {
-  display: none;
-}
-
-.tab-content.active {
-  display: block;
-}
-
 .setting-group {
   display: flex;
   justify-content: space-between;

@@ -320,9 +320,72 @@ function mostrarToastIkape(msg, color) {
   mostrarToast(msg, color, 2600);
 }
 
+function calcularConsejoDegassing(ageDays, activeBean) {
+  if (ageDays === null || ageDays === undefined || Number.isNaN(Number(ageDays)) || ageDays < 0) return null;
+  const d = Number(ageDays);
+  const basePre = Number((activeBean && activeBean.preSec) ?? (typeof lastStatusData !== 'undefined' && lastStatusData?.pre) ?? 3);
+  const basePausa = Number((activeBean && activeBean.pauseSec) ?? (typeof lastStatusData !== 'undefined' && lastStatusData?.pausa) ?? 3);
+  const baseGrind = Number((activeBean && activeBean.grindDf54) ?? (typeof lastStatusData !== 'undefined' && lastStatusData?.grind) ?? 2.5);
+  const baseRatio = Number((activeBean && activeBean.targetRatio) ?? (typeof lastStatusData !== 'undefined' && lastStatusData?.tRatio) ?? 2.0);
+  if (d < 6) {
+    return {
+      cls: 'is-degas',
+      title: `🫧 Café muy fresco (Día ${d}) — Alto CO₂`,
+      text: `Sugerencia: Pre-inf ${Math.min(12, basePre + 2)}s y Bloom ${Math.min(12, basePausa + 2)}s para purgar gas y evitar canalización.`,
+      patch: { pre: Math.min(12, basePre + 2), pausa: Math.min(12, basePausa + 2) }
+    };
+  }
+  if (d <= 21) {
+    return {
+      cls: 'is-opt',
+      title: `✨ Ventana óptima de extracción (Día ${d})`,
+      text: 'Desgasificación ideal para tu receta actual. Mantén los parámetros base.',
+      patch: null
+    };
+  }
+  if (d <= 45) {
+    const nextG = Math.max(0.0, Number((baseGrind - 0.1).toFixed(1)));
+    return {
+      cls: 'is-mature',
+      title: `⏳ Café maduro (Día ${d}) — Pierde resistencia`,
+      text: `Sugerencia: Afinar molienda DF54 a ${nextG.toFixed(1).replace('.', ',')} (-0,1) para sostener cuerpo.`,
+      patch: { grind: nextG }
+    };
+  }
+  const nextG = Math.max(0.0, Number((baseGrind - 0.2).toFixed(1)));
+  const nextR = Math.max(1.5, Number((baseRatio - 0.1).toFixed(1)));
+  return {
+    cls: 'is-old',
+    title: `📉 Tueste envejecido (Día ${d})`,
+    text: `Sugerencia: Afinar DF54 a ${nextG.toFixed(1).replace('.', ',')} y acortar ratio a 1:${nextR.toFixed(1)} para concentrar dulzor.`,
+    patch: { grind: nextG, tRatio: nextR }
+  };
+}
+
+function aplicarAjusteDegassingActivo(patchJsonStr) {
+  try {
+    const patch = JSON.parse(decodeURIComponent(patchJsonStr));
+    const q = [];
+    if (patch.pre !== undefined) q.push('pre=' + encodeURIComponent(patch.pre));
+    if (patch.pausa !== undefined) q.push('pausa=' + encodeURIComponent(patch.pausa));
+    if (patch.tRatio !== undefined) q.push('tRatio=' + encodeURIComponent(patch.tRatio));
+    if (patch.grind !== undefined) q.push('grind=' + encodeURIComponent(Number(patch.grind).toFixed(1)));
+    if (q.length === 0) return;
+    fetch('http://192.168.1.68/setSettings?' + q.join('&'))
+      .then((r) => {
+        if (!r.ok) throw new Error('HTTP_' + r.status);
+        if (patch.grind !== undefined && typeof ajustarMoliendaManualDirecta === 'function') {
+          ajustarMoliendaManualDirecta(patch.grind);
+        }
+        mostrarToastIkape('✨ Ajuste post-tueste aplicado en Oster (.68) ✔', '#10b981');
+      })
+      .catch(() => mostrarToastIkape('No se pudo aplicar en .68 (¿bomba activa u offline?)', '#f59e0b'));
+  } catch { }
+}
+
 function actualizarResumenGranoActivoDashboard(beanNameFromStatus, beanRemFromStatus) {
   const sumEl = document.getElementById('ikapeBeanSummary');
-  const headerPill = document.getElementById('headerActiveBeanPill');
+  const degasEl = document.getElementById('ikapeDegassingBox');
   const grindTitleEl = document.getElementById('valGrindCard')?.previousElementSibling;
   const beanTitleEl = document.getElementById('atelierBeanName');
   const beanMetaEl = document.getElementById('atelierBeanMeta');
@@ -344,6 +407,7 @@ function actualizarResumenGranoActivoDashboard(beanNameFromStatus, beanRemFromSt
   let roasterTxt = '';
   let initGrams = 0;
   let estShots = null;
+  let freshDays = null;
 
   if (activeBean) {
     displayName = String(activeBean.name || '').trim();
@@ -352,12 +416,13 @@ function actualizarResumenGranoActivoDashboard(beanNameFromStatus, beanRemFromSt
     displayRem = (beanRemFromStatus !== undefined && !Number.isNaN(Number(beanRemFromStatus)))
       ? Number(beanRemFromStatus)
       : Number(activeBean.remGrams || 0);
-    const recDose = Number(activeBean.dose || 18);
+    const recDose = Number(activeBean.doseGrams || 18);
     if (displayRem >= 0 && recDose > 0) estShots = Math.max(0, Math.floor(displayRem / recDose));
     const fresh = calcularFrescuraPostTueste(activeBean.roastDate);
     if (fresh.days !== null) {
       freshTxt = ` · <span class="fresh-badge ${fresh.cls}">${fresh.label}</span>`;
       freshLabelPlain = fresh.label;
+      freshDays = fresh.days;
     }
   } else if (fallbackBeanName) {
     displayName = fallbackBeanName;
@@ -382,12 +447,18 @@ function actualizarResumenGranoActivoDashboard(beanNameFromStatus, beanRemFromSt
     beanStockBar.style.inlineSize = `${pct.toFixed(1)}%`;
   }
 
-  if (headerPill) {
-    if (displayName) {
-      const remTxt = displayRem !== null ? ` · ${displayRem.toFixed(1)}g` : '';
-      headerPill.textContent = `🫘 ${displayName}${remTxt}`;
+  if (degasEl) {
+    const advice = activeBean ? calcularConsejoDegassing(freshDays, activeBean) : null;
+    if (!advice) {
+      degasEl.hidden = true;
+      degasEl.innerHTML = '';
     } else {
-      headerPill.textContent = '🫘 Sin grano activo';
+      degasEl.hidden = false;
+      degasEl.className = `degas-advice-box ${advice.cls}`;
+      const applyBtn = advice.patch
+        ? `<button type="button" class="ikape-mini-btn" style="font-size:10px; padding:3px 8px;" onclick="aplicarAjusteDegassingActivo('${encodeURIComponent(JSON.stringify(advice.patch))}')">✨ Aplicar</button>`
+        : '';
+      degasEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;"><b>${escapeHtmlSafe(advice.title)}</b>${applyBtn}</div><div style="margin-top:2px;color:#cbd5e1;">${escapeHtmlSafe(advice.text)}</div>`;
     }
   }
 
@@ -406,9 +477,6 @@ function actualizarResumenGranoActivoDashboard(beanNameFromStatus, beanRemFromSt
     sumEl.innerHTML = `🫘 Grano en uso: <b style="color:#fbbf24;">${escapeHtmlSafe(displayName)}</b>${remHtml}${freshTxt}${scaDash}${costDash}`;
   } else {
     sumEl.innerHTML = `🫘 Grano activo: <span style="color:#94a3b8;">Abre «Bóveda Cafés» para elegir</span>`;
-  }
-  if (typeof isHmiPreviewOpen === 'function' && isHmiPreviewOpen() && typeof renderHmiUi === 'function') {
-    renderHmiUi();
   }
   if (typeof actualizarUiMoliendaGlobal === 'function') {
     actualizarUiMoliendaGlobal();
@@ -478,7 +546,7 @@ function actualizarVistaDosis() {
 }
 
 function ajustarDosisManual(delta) {
-  dosisManualIkape = Math.min(45, Math.max(5, Math.round(dosisManualIkape + Number(delta || 0))));
+  dosisManualIkape = Math.min(45, Math.max(5, Math.round((dosisManualIkape + Number(delta || 0)) * 2) / 2));
   actualizarVistaDosis();
 }
 

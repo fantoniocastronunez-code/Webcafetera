@@ -147,6 +147,35 @@ function pedirDatos() {
   });
 }
 
+let lastHwFaultShown = 'OK';
+function actualizarSaludHardwareUi(d) {
+  const pill = document.getElementById('headerHwPill');
+  if (!pill || !d) return;
+  const fault = String(d.hwFault || 'OK').trim() || 'OK';
+  const dimmerBad = (d.dimmerOk === 0);
+  const effectiveFault = fault !== 'OK' ? fault : (dimmerBad ? 'DIMMER_I2C' : 'OK');
+  if (effectiveFault !== 'OK') {
+    const labelMap = {
+      THERMO_FAIL: '⚠ Fallo Termopar MAX6675',
+      DIMMER_I2C: '⚠ Error Bus I2C DimmerLink',
+      HEATER_STALL: '⚠ Caldera sin subida térmica',
+      NO_PRESSURE: '⚠ Bomba sin presión'
+    };
+    const msg = labelMap[effectiveFault] || ('⚠ Alerta HW: ' + effectiveFault);
+    pill.hidden = false;
+    pill.textContent = msg;
+    pill.className = 'header-pill-btn is-hw-fault';
+    if (lastHwFaultShown !== effectiveFault) {
+      lastHwFaultShown = effectiveFault;
+      if (typeof mostrarToast === 'function') mostrarToast(msg, '#ef4444', 4200);
+    }
+  } else {
+    lastHwFaultShown = 'OK';
+    pill.hidden = true;
+    pill.className = 'header-pill-btn';
+  }
+}
+
 function procesarStatusOster(d, source = 'http') {
     espPollFailCount = 0;
     espFastFailCount = 0;
@@ -154,11 +183,11 @@ function procesarStatusOster(d, source = 'http') {
     espMixedBlocked = false;
     lastStatusData = d;
     actualizarPillRedHeader();
+    actualizarSaludHardwareUi(d);
     if (!espHistorySyncScheduled && typeof initialHistoryLoaded !== 'undefined' && !initialHistoryLoaded && typeof fetchAndRenderHistory === 'function') {
       espHistorySyncScheduled = true;
       setTimeout(() => { fetchAndRenderHistory().finally(() => { espHistorySyncScheduled = false; }); }, 150);
     }
-    if (typeof hmiOnLiveStatus === 'function') hmiOnLiveStatus(d, source);
     const pidSnapshot = {
       objetivo: d.objetivo, offset: d.offset, extMode: d.extMode,
       sTemp: d.sTemp, sPres: d.sPres, tiempo: d.tiempo, peakP: d.peakP,
@@ -651,7 +680,8 @@ function procesarStatusOster(d, source = 'http') {
                     }
                     return cargarBovedaDesdeIkape(true);
                   }
-                  return fetch('http://192.168.1.190/commitDose')
+                  const latestEps = Number((typeof lastStatusData !== 'undefined' && lastStatusData && lastStatusData.latestShotId) || 0);
+                  return fetch(`http://192.168.1.190/commitDose${latestEps > 0 ? ('?shotId=' + latestEps) : ''}`)
                     .then((rc) => rc.json().catch(() => ({})))
                     .then((cRes) => {
                       if (typeof registrarExtraccionRealGrano === 'function') {
@@ -941,7 +971,7 @@ async function refrescarDiagnosticoNodos() {
   const nodes = [
     { name: 'Oster (.68)', url: 'http://192.168.1.68/sysInfo' },
     { name: 'IKAPE (.190)', url: 'http://192.168.1.190/sysInfo' },
-    { name: 'HMI 7" (mDNS)', url: 'http://oster-hmi.local/sysInfo' }
+    { name: 'HMI 7" (mDNS)', url: 'http://OSTER-HMI-7B.local/sysInfo' }
   ];
   const rows = await Promise.all(nodes.map(async n => {
     try {

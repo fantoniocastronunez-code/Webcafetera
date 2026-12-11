@@ -13,7 +13,6 @@
   <link rel="stylesheet" href="css/report.css">
   <link rel="stylesheet" href="css/ikape-pourover.css">
   <link rel="stylesheet" href="css/pressure-dimmer.css">
-  <link rel="stylesheet" href="css/hmi7.css">
 </head>
 
 <body>
@@ -60,8 +59,9 @@
         onclick="fetch('http://192.168.1.68/tare').then(()=>mostrarToast('Balanza Tarada (0.0g)','#10b981',2000))"
         title="Tarar balanza Timemore">⚖️ BLE <span id="valBat"
           style="color:var(--success); font-size:10px; display:none;">--%</span></button>
-      <button type="button" id="btnPreviewHmi" class="header-pill-btn" onclick="abrirHmi7Preview()">📱 HMI 7"</button>
       <button type="button" id="btnVerOled" class="header-pill-btn" onclick="abrirOledModal()">🖥️ OLED</button>
+      <button type="button" id="headerHwPill" class="header-pill-btn" onclick="abrirAjustesMaquina('t-maq')" hidden
+        title="Diagnóstico de hardware en tiempo real">🩺 HW</button>
       <button type="button" id="headerNetPill" class="header-pill-btn" onclick="reconectarHardwareEsp()" hidden
         title="Reconectar con Oster (.68) e IKAPE (.190)">🔌 Reconectar</button>
     </div>
@@ -267,12 +267,12 @@
                 <button type="button" class="ikape-mini-btn" onclick="tararBalanzaGranos()">TARE</button>
                 <div id="ikapeManualDoseCtrl" style="display:inline-flex; align-items:center; gap:4px;">
                   <button type="button" class="ikape-mini-btn" style="padding:5px 8px;"
-                    onclick="ajustarDosisManual(-1)" title="Restar 1 g">-1g</button>
+                    onclick="ajustarDosisManual(-0.5)" title="Restar 0.5 g">-0.5</button>
                   <button type="button" id="btnFijarDosisManual" class="ikape-mini-btn"
                     style="border-color:var(--gold); color:var(--gold);"
                     onclick="fijarDosisManual()">⚖️ Fijar 16g</button>
                   <button type="button" class="ikape-mini-btn" style="padding:5px 8px;"
-                    onclick="ajustarDosisManual(1)" title="Sumar 1 g">+1g</button>
+                    onclick="ajustarDosisManual(0.5)" title="Sumar 0.5 g">+0.5</button>
                 </div>
                 <button type="button" id="btnRegistrarDosis" class="ikape-mini-btn"
                   style="border-color:var(--gold); color:var(--gold);" onclick="registrarDosisGranos()">✔ FIJAR
@@ -289,6 +289,7 @@
               <span id="ikapeBeanSummary">🫘 Grano activo: <b style="color:var(--gold);">Cargando bóveda...</b></span>
               <span id="ikapeTargetRatioHint" style="color:var(--success); font-weight:700;">Meta BBW: --</span>
             </div>
+            <div id="ikapeDegassingBox" class="degas-advice-box" hidden></div>
 
             <details style="margin-top:8px; font-size:11px; color:var(--muted);">
               <summary style="cursor:pointer; user-select:none;">⚡ Opciones Auto-Wake / Auto-Dosis</summary>
@@ -802,6 +803,33 @@
           </div>
         </div>
       </div>
+
+      <!-- HISTORIAL PERSISTENTE POUR-OVER & ANÁLISIS GEMINI -->
+      <section id="poHistoryPanel" class="panel" style="margin-top:14px;" aria-label="Historial de Pour-Over">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="panel-title" style="margin:0;">📜 HISTORIAL DE FILTRADOS / POUR-OVER</span>
+            <span id="poHistoryCountBadge" class="phase-badge">0 guardados</span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="ikape-mini-btn" style="font-size:11px;"
+              onclick="sincronizarHistorialPourover(true)">🔄 Sync IKAPE (.190)</button>
+            <button type="button" class="ikape-mini-btn" style="font-size:11px; color:#fca5a5; border-color:rgba(248,113,113,0.4);"
+              onclick="limpiarHistorialPourover()">🗑️ Vaciar</button>
+          </div>
+        </div>
+        <div id="poHistoryList" class="po-history-grid">
+          <div style="color:var(--muted); font-size:12px;">Sin filtrados guardados aún. Al terminar un Pour-Over se guardará aquí y en IKAPE (.190).</div>
+        </div>
+        <div id="poGeminiResultBox" class="gemini-result-box" hidden style="margin-top:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong id="poGeminiTitle" class="gemini-res-title">✨ Analista Pour-Over Gemini</strong>
+            <button type="button" class="ikape-mini-btn" style="font-size:11px;"
+              onclick="document.getElementById('poGeminiResultBox').hidden=true;">✖ Ocultar</button>
+          </div>
+          <div id="poGeminiBody" style="margin-top:6px; font-size:12px; color:#e2e8f0; line-height:1.5;"></div>
+        </div>
+      </section>
     </section>
 
     <!-- MODAL BREW BY WEIGHT -->
@@ -1087,6 +1115,8 @@
               aria-label="Extracción anterior">▶</button>
           </div>
           <button type="button" id="btnKeepChartOpen" class="chart-keep-btn" hidden>📌 Mantener abierto</button>
+          <button type="button" id="btnToggleGoldShot" class="report-header-btn" hidden
+            title="Marcar o desmarcar como Shot Dorado de referencia (ghost curve)">⭐ Shot Dorado</button>
           <button type="button" id="btnAnalyzeShotGemini" class="report-header-btn is-gemini" hidden
             title="Analizar esta extracción con Gemini (API directa o Gemini Pro web)">✨ Analizar con Gemini</button>
           <button type="button" id="btnDownloadCsv" class="report-header-btn is-csv"
@@ -1728,366 +1758,6 @@
     </div>
   </dialog>
 
-  <!-- PREVIEW DEDICADO: PANTALLA WAVESHARE ESP32-S3 TOUCH 7" (1024x600) -->
-  <dialog id="hmiPreviewDialog" class="app-dialog hmi-preview-dialog" closedby="any" aria-labelledby="hmiPreviewTitle">
-    <div class="app-dialog-shell" style="padding: 12px 14px; gap: 10px;">
-      <div class="hmi-toolbar">
-        <div>
-          <h1 id="hmiPreviewTitle" class="report-title-heading">📱 PREVIEW INTERFAZ WAVESHARE 7" (1024×600)</h1>
-          <div style="font-size:11px; color:#94a3b8; margin-top:2px;">
-            Simula la pantalla LVGL dedicada conectada por WebSocket (`ws://192.168.1.68:81`) reemplazando OLED y
-            botones físicos
-          </div>
-        </div>
-        <div class="hmi-toolbar-actions">
-          <span id="hmiSourceBadge" class="hmi-pill">🔌 Esperando conexión</span>
-          <button type="button" id="btnHmiSimToggle" class="hmi-pill" onclick="toggleHmiDemoSim()">🧪 Simular Shot 9
-            bar</button>
-          <button type="button" id="btnHmiScaleToggle" class="hmi-pill" onclick="toggleHmiNativeScale()">📐 Escala
-            1:1</button>
-          <button type="button" class="chart-close-btn" aria-label="Cerrar preview 7 pulgadas"
-            onclick="cerrarHmi7Preview()">✖</button>
-        </div>
-      </div>
-
-      <div class="hmi-bezel">
-        <div id="hmiViewport" class="hmi-viewport">
-          <div id="hmiStage" class="hmi-stage">
-            <!-- Barra superior HMI -->
-            <div class="hmi-topbar">
-              <div class="hmi-brand">
-                <span>☕ OSTER 7200 PRO</span>
-                <button type="button" id="hmiTopModeBtn" class="hmi-chip info" onclick="hmiToggleExtMode()">FLOW
-                  PROFILING</button>
-                <button type="button" id="hmiChipBean" class="hmi-chip" onclick="abrirBovedaCafes()"
-                  title="Grano en uso actual (clic para abrir Bóveda de Cafés)" style="max-inline-size:200px;"><span
-                    id="hmiChipBeanTxt" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🫘
-                    --</span></button>
-              </div>
-              <div class="hmi-chip-row">
-                <span id="hmiChipHeat" class="hmi-chip">● CALDERA OFF</span>
-                <span id="hmiChipWs" class="hmi-chip"
-                  title="WebSocket en tiempo real (puerto 81: ws://192.168.1.68:81)">WS --</span>
-                <span id="hmiChipBle" class="hmi-chip">BLE --</span>
-                <span id="hmiChipIkape" class="hmi-chip">IKAPE --</span>
-                <button type="button" id="hmiChipTank" class="hmi-chip info" onclick="hmiSwitchTab('machine')">💧 1000
-                  ml</button>
-              </div>
-            </div>
-
-            <!-- Cuerpo principal (4 pantallas táctiles) -->
-            <div class="hmi-body">
-              <!-- VISTA 1: INICIO / EXTRACCIÓN -->
-              <section id="hmiViewHome" class="hmi-view hmi-home-grid active"
-                aria-label="Pantalla principal 7 pulgadas">
-                <!-- Columna Izquierda: Telemetría táctil -->
-                <div class="hmi-col">
-                  <div class="hmi-card">
-                    <div class="hmi-card-head">
-                      <span>Temp. Bloque</span>
-                      <span id="hmiTempTargetBadge" style="color:#f59e0b;">Meta 93°C</span>
-                    </div>
-                    <div style="display:flex; align-items:baseline; justify-content:space-between;">
-                      <div id="hmiValTemp" class="hmi-big-num" style="color:#f59e0b;">93.0<span
-                          style="font-size:18px; color:#94a3b8;"> °C</span></div>
-                      <span id="hmiHeatReadyText" style="font-size:12px; font-weight:700; color:#94a3b8;">EN
-                        ESPERA</span>
-                    </div>
-                    <div class="hmi-step-row">
-                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustTemp(-1)">-1°</button>
-                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustTemp(1)">+1°</button>
-                      <button type="button" id="hmiBtnBoiler" class="hmi-tbtn amber" style="flex:1;"
-                        onclick="hmiToggleBoiler()">🔥 CALDERA OFF</button>
-                    </div>
-                  </div>
-
-                  <div class="hmi-card">
-                    <div class="hmi-card-head">
-                      <span>Presión &amp; DimmerLink</span>
-                      <span id="hmiStageBadge" style="color:#38bdf8;">REPOSO</span>
-                    </div>
-                    <div style="display:flex; align-items:baseline; justify-content:space-between;">
-                      <div id="hmiValPres" class="hmi-big-num" style="color:#38bdf8;">0.0<span
-                          style="font-size:18px; color:#94a3b8;"> bar</span></div>
-                      <div id="hmiDimmerPctTxt" class="hmi-sub-num" style="color:#10b981;">Bomba 0%</div>
-                    </div>
-                    <div class="hmi-dimmer-track" title="Intensidad continua de bomba (DimmerLink)">
-                      <div id="hmiDimmerBar" class="hmi-dimmer-fill"></div>
-                    </div>
-                  </div>
-
-                  <div class="hmi-card" style="flex:1; justify-content:space-between;">
-                    <div class="hmi-card-head">
-                      <span>Balanza Timemore</span>
-                      <span id="hmiValRatio" style="color:#10b981;">1:0.0</span>
-                    </div>
-                    <div style="display:flex; align-items:baseline; justify-content:space-between;">
-                      <div id="hmiValWeight" class="hmi-big-num" style="color:#10b981;">0.0<span
-                          style="font-size:18px; color:#94a3b8;"> g</span></div>
-                      <div style="text-align:right;">
-                        <div id="hmiValFlow" style="font-size:16px; font-weight:800; color:#e2e8f0;">0.0 g/s</div>
-                        <div id="hmiWeightGoalSub" style="font-size:11px; color:#94a3b8;">Meta: 36.0 g</div>
-                      </div>
-                    </div>
-                    <button type="button" class="hmi-tbtn" style="inline-size:100%;" onclick="hmiSendCmd('TARE')">⚖️
-                      TARAR BALANZA 0.0g</button>
-                  </div>
-                </div>
-
-                <!-- Columna Central: Gráfico Multi-Curva + Control Presión en Vivo -->
-                <div class="hmi-col">
-                  <div class="hmi-card hmi-chart-card">
-                    <div class="hmi-card-head">
-                      <span id="hmiChartPhaseTitle">CURVA EN VIVO · PRESIÓN / TEMP / PESO</span>
-                      <span style="display:flex; gap:10px; font-size:11px;">
-                        <span style="color:#38bdf8;">■ Bar</span>
-                        <span style="color:#f59e0b;">■ °C</span>
-                        <span style="color:#10b981;">■ g</span>
-                      </span>
-                    </div>
-                    <div id="hmiCooldownAlert"
-                      style="display:none; background:rgba(56,189,248,0.16); border:1px solid #38bdf8; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:700; color:#e0f2fe; justify-content:space-between; align-items:center;">
-                      <span>❄️ ENFRIANDO BLOQUE — PURGA AGUA HASTA META</span>
-                      <button type="button" class="hmi-tbtn blue" style="min-block-size:28px; font-size:11px;"
-                        onclick="hmiSendCmd('COOLDOWN_SKIP')">Omitir</button>
-                    </div>
-                    <div class="hmi-chart-wrap">
-                      <canvas id="hmiLiveCanvas"></canvas>
-                    </div>
-                    <div
-                      style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding-top:2px;">
-                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustPres(-0.5)">-0.5</button>
-                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustPres(-0.1)">-0.1</button>
-                      <div style="flex:1; text-align:center;">
-                        <div style="font-size:10px; color:#94a3b8; font-weight:700; text-transform:uppercase;">Meta
-                          Presión</div>
-                        <div id="hmiPresTargetTxt" style="font-size:18px; font-weight:800; color:#7dd3fc;">9.0 bar</div>
-                      </div>
-                      <button type="button" id="hmiBtnPresAuto" class="hmi-tbtn amber"
-                        style="display:none; font-size:12px;" onclick="hmiResetPresAuto()">AUTO</button>
-                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustPres(0.1)">+0.1</button>
-                      <button type="button" class="hmi-tbtn" onclick="hmiAdjustPres(0.5)">+0.5</button>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Columna Derecha: Reemplazo de Botones Físicos -->
-                <div class="hmi-col">
-                  <div class="hmi-timer-box">
-                    <div
-                      style="font-size:10px; color:#94a3b8; font-weight:700; text-transform:uppercase; letter-spacing:0.8px;">
-                      Cronómetro</div>
-                    <div id="hmiValTimer">0.0 s</div>
-                  </div>
-
-                  <button type="button" id="hmiBtnPumpHero" class="hmi-tbtn primary hmi-action-hero"
-                    onclick="hmiTogglePump()">
-                    <span style="font-size:28px;">▶</span>
-                    <span>EXTRAER</span>
-                  </button>
-
-                  <button type="button" id="hmiBtnSteamHero" class="hmi-tbtn blue"
-                    style="min-block-size:66px; font-size:15px; flex-direction:column; gap:2px;"
-                    onclick="hmiAdvanceSteam()">
-                    <span>💨 VAPOR</span>
-                    <span id="hmiSteamSubTxt" style="font-size:11px; opacity:0.85;">Paso 0/4 · Reposo</span>
-                  </button>
-
-                  <button type="button" id="hmiBtnFrenoHero" class="hmi-tbtn purple"
-                    style="min-block-size:52px; font-size:14px;" onclick="hmiToggleFreno()">
-                    <span>🛑 FRENO MANUAL</span>
-                  </button>
-
-                  <button type="button" class="hmi-tbtn" style="min-block-size:44px; font-size:12px;"
-                    onclick="hmiSwitchTab('history')">
-                    <span>📊 VER POST-SHOT / DF54</span>
-                  </button>
-                </div>
-              </section>
-
-              <!-- VISTA 2: PERFILES FP / BBW -->
-              <section id="hmiViewProfiles" class="hmi-view hmi-two-col" aria-label="Perfiles táctiles">
-                <div class="hmi-card">
-                  <div class="hmi-card-head">
-                    <span>🎚️ Flow Profiling (3 Etapas)</span>
-                    <button type="button" class="hmi-tbtn blue" style="min-block-size:32px; font-size:11px;"
-                      onclick="hmiSetModeDirect(0)">Activar FP</button>
-                  </div>
-                  <div class="hmi-param-grid">
-                    <div class="hmi-param-tile"><span>P. Inicial</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pStg1',-0.5)">-</button><b
-                          id="hmiCfgPStg1">3.5b</b><button type="button" onclick="hmiEditCfg('pStg1',0.5)">+</button>
-                      </div>
-                    </div>
-                    <div class="hmi-param-tile"><span>T. Inicial</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('tStg1',-0.5)">-</button><b
-                          id="hmiCfgTStg1">5.0s</b><button type="button" onclick="hmiEditCfg('tStg1',0.5)">+</button>
-                      </div>
-                    </div>
-                    <div class="hmi-param-tile"><span>P. Principal</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pStg2',-0.2)">-</button><b
-                          id="hmiCfgPStg2">9.0b</b><button type="button" onclick="hmiEditCfg('pStg2',0.2)">+</button>
-                      </div>
-                    </div>
-                    <div class="hmi-param-tile"><span>P. Final</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pStg3',-0.5)">-</button><b
-                          id="hmiCfgPStg3">6.0b</b><button type="button" onclick="hmiEditCfg('pStg3',0.5)">+</button>
-                      </div>
-                    </div>
-                    <div class="hmi-param-tile"><span>Últimos g</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pTailG',-1)">-</button><b
-                          id="hmiCfgPTailG">10g</b><button type="button" onclick="hmiEditCfg('pTailG',1)">+</button>
-                      </div>
-                    </div>
-                    <div class="hmi-param-tile"><span>Tope OPV</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pLim',-0.5)">-</button><b
-                          id="hmiCfgPLim">9.5b</b><button type="button" onclick="hmiEditCfg('pLim',0.5)">+</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="hmi-card">
-                  <div class="hmi-card-head">
-                    <span>⚖️ Brew By Weight (BBW)</span>
-                    <button type="button" class="hmi-tbtn primary" style="min-block-size:32px; font-size:11px;"
-                      onclick="hmiSetModeDirect(1)">Activar BBW</button>
-                  </div>
-                  <div class="hmi-param-grid">
-                    <div class="hmi-param-tile"><span>Pre-infusión</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pre',-1)">-</button><b
-                          id="hmiCfgPre">3s</b><button type="button" onclick="hmiEditCfg('pre',1)">+</button></div>
-                    </div>
-                    <div class="hmi-param-tile"><span>Pausa Bloom</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('pausa',-1)">-</button><b
-                          id="hmiCfgPausa">3s</b><button type="button" onclick="hmiEditCfg('pausa',1)">+</button></div>
-                    </div>
-                    <div class="hmi-param-tile"><span>Pres. Pre-inf</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('bPreP',-0.5)">-</button><b
-                          id="hmiCfgBPreP">3.0b</b><button type="button" onclick="hmiEditCfg('bPreP',0.5)">+</button>
-                      </div>
-                    </div>
-                    <div class="hmi-param-tile"><span>Límite BBW</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('bMaxP',-0.2)">-</button><b
-                          id="hmiCfgBMaxP">9.0b</b><button type="button" onclick="hmiEditCfg('bMaxP',0.2)">+</button>
-                      </div>
-                    </div>
-                    <div class="hmi-param-tile"><span>Ratio Meta</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('tRatio',-0.1)">-</button><b
-                          id="hmiCfgTRatio">1:2.0</b><button type="button" onclick="hmiEditCfg('tRatio',0.1)">+</button>
-                      </div>
-                    </div>
-                    <div class="hmi-param-tile"><span>Molienda DF54</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('grind',-0.1)">-</button><b
-                          id="hmiCfgGrind">2,5</b><button type="button" onclick="hmiEditCfg('grind',0.1)">+</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <!-- VISTA 3: HISTORIAL Y POST-SHOT DF54 -->
-              <section id="hmiViewHistory" class="hmi-view hmi-two-col" aria-label="Post-shot e historial">
-                <div class="hmi-card" style="justify-content:space-between;">
-                  <div class="hmi-card-head">
-                    <span>🎯 Resumen Post-Shot &amp; DF54</span>
-                    <span id="hmiPostSummaryMeta" style="color:#38bdf8;">Último shot</span>
-                  </div>
-                  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
-                    <div class="hmi-param-tile"><span>Score Temp</span><b id="hmiPostScoreT"
-                        style="font-size:24px; color:#f59e0b;">--%</b></div>
-                    <div class="hmi-param-tile"><span>Score Presión</span><b id="hmiPostScoreP"
-                        style="font-size:24px; color:#38bdf8;">--%</b></div>
-                    <div class="hmi-param-tile"><span>Pico Presión</span><b id="hmiPostPeakP"
-                        style="font-size:24px; color:#10b981;">-- b</b></div>
-                  </div>
-                  <div
-                    style="background:#0e1522; border:1px solid #26354d; border-radius:10px; padding:12px; text-align:center;">
-                    <div style="font-size:11px; color:#94a3b8; font-weight:700; text-transform:uppercase;">Asistente
-                      Molienda DF54</div>
-                    <div id="hmiPostDf54Action" style="font-size:26px; font-weight:800; color:#fde68a; margin-top:4px;">
-                      MANTEN 2,5</div>
-                    <div id="hmiPostDf54Sub" style="font-size:12px; color:#cbd5e1; margin-top:4px;">Extrae o ejecuta un
-                      shot demo para ver el diagnóstico</div>
-                  </div>
-                  <button type="button" class="hmi-tbtn amber" onclick="toggleHmiDemoSim()">🧪 Simular Shot Completo en
-                    Preview</button>
-                </div>
-
-                <div class="hmi-card">
-                  <div class="hmi-card-head">
-                    <span>📈 Últimos Shots Guardados</span>
-                    <span id="hmiHistCount">0 registros</span>
-                  </div>
-                  <div id="hmiHistoryList"
-                    style="display:flex; flex-direction:column; gap:8px; overflow-y:auto; min-block-size:0;"></div>
-                </div>
-              </section>
-
-              <!-- VISTA 4: MÁQUINA, TANQUE Y CALIBRACIÓN -->
-              <section id="hmiViewMachine" class="hmi-view hmi-two-col" aria-label="Ajustes de máquina">
-                <div class="hmi-card" style="justify-content:space-between;">
-                  <div class="hmi-card-head">
-                    <span>💧 Nivel del Tanque</span>
-                    <span id="hmiTankBigTxt" style="color:#38bdf8; font-size:15px;">1000 ml</span>
-                  </div>
-                  <div class="hmi-dimmer-track" style="block-size:18px;">
-                    <div id="hmiTankFillBar" class="hmi-dimmer-fill"
-                      style="inline-size:66%; background:linear-gradient(90deg,#0284c7,#38bdf8);"></div>
-                  </div>
-                  <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px;">
-                    <button type="button" class="hmi-tbtn blue" onclick="hmiSetTank(250, true)">+250 ml</button>
-                    <button type="button" class="hmi-tbtn blue" onclick="hmiSetTank(500, true)">+500 ml</button>
-                    <button type="button" class="hmi-tbtn primary" onclick="hmiSetTank(1000, false)">Llenar 1000
-                      ml</button>
-                    <button type="button" class="hmi-tbtn primary" onclick="hmiSetTank(1500, false)">Llenar 1500
-                      ml</button>
-                  </div>
-                </div>
-
-                <div class="hmi-card" style="justify-content:space-between;">
-                  <div class="hmi-card-head">
-                    <span>⚙️ Calibración DimmerLink &amp; Sensor</span>
-                    <span style="color:#94a3b8;">ESP32 .68</span>
-                  </div>
-                  <div class="hmi-param-grid">
-                    <div class="hmi-param-tile"><span>Mínimo Dimmer</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('dMin',-2)">-</button><b
-                          id="hmiCfgDMin">60%</b><button type="button" onclick="hmiEditCfg('dMin',2)">+</button></div>
-                    </div>
-                    <div class="hmi-param-tile"><span>Offset Termopar</span>
-                      <div class="hmi-param-ctrl"><button type="button" onclick="hmiEditCfg('offset',-0.5)">-</button><b
-                          id="hmiCfgOffset">-5.0C</b><button type="button" onclick="hmiEditCfg('offset',0.5)">+</button>
-                      </div>
-                    </div>
-                  </div>
-                  <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px;">
-                    <button type="button" class="hmi-tbtn" onclick="abrirPantallaCalibracion()">🎯 Calibrar
-                      Mínimo</button>
-                    <button type="button" class="hmi-tbtn" onclick="tararCeroSensorPresion()">⚖️ Cero Sensor
-                      0.0b</button>
-                  </div>
-                </div>
-              </section>
-            </div>
-
-            <!-- Barra inferior de navegación táctil -->
-            <nav class="hmi-nav" aria-label="Navegación pantalla 7 pulgadas">
-              <button type="button" class="hmi-nav-btn active" data-hmi-tab="home" onclick="hmiSwitchTab('home')">☕
-                Extracción</button>
-              <button type="button" class="hmi-nav-btn" data-hmi-tab="profiles" onclick="hmiSwitchTab('profiles')">🎚️
-                Perfiles</button>
-              <button type="button" class="hmi-nav-btn" data-hmi-tab="history" onclick="hmiSwitchTab('history')">📈
-                Post-Shot</button>
-              <button type="button" class="hmi-nav-btn" data-hmi-tab="machine" onclick="hmiSwitchTab('machine')">⚙️
-                Tanque &amp; Calib</button>
-            </nav>
-          </div>
-        </div>
-      </div>
-    </div>
-  </dialog>
-
   <dialog id="poTrainerDialog" class="app-dialog" closedby="closerequest" aria-labelledby="poTrainerDialogTitle"
     style="inline-size: min(95vw, 560px);">
     <div class="app-dialog-shell">
@@ -2178,7 +1848,6 @@
   <script defer src="js/pourover-grinders.js"></script>
   <script defer src="js/pourover.js"></script>
   <script defer src="js/ikape-oled.js"></script>
-  <script defer src="js/hmi7-preview.js"></script>
   <script defer src="js/main.js"></script>
 </body>
 

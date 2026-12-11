@@ -197,27 +197,6 @@ input[type="checkbox"][switch]:focus-visible,
   font-weight: bold;
 }
 
-.header-bean-pill {
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  color: #fde68a;
-  border-radius: 999px;
-  padding: 5px 11px;
-  font-size: 12px;
-  font-weight: bold;
-  font-family: inherit;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-inline-size: 100%;
-}
-
-.header-bean-pill:hover {
-  background: rgba(245, 158, 11, 0.18);
-  border-color: rgba(245, 158, 11, 0.6);
-}
-
 .fresh-badge {
   display: inline-block;
   padding: 2px 7px;
@@ -456,46 +435,6 @@ input[type="checkbox"][switch]:focus-visible,
   color: #fca5a5;
 }
 
-.po-trainer-track {
-  position: relative;
-  block-size: 18px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(245,158,11,0.22) 0%, rgba(245,158,11,0.22) 33%, rgba(239,68,68,0.24) 65%, rgba(239,68,68,0.35) 100%);
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-
-.po-trainer-zone {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: rgba(16, 185, 129, 0.42);
-  border-left: 2px solid #34d399;
-  border-right: 2px solid #34d399;
-  transition: left 0.15s, width 0.15s;
-}
-
-.po-trainer-needle {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  margin-left: -2.5px;
-  background: #f8fafc;
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.85);
-  border-radius: 3px;
-  transition: left 0.12s linear;
-}
-
-.po-trainer-scale {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  margin-top: -4px;
-}
-
 .po-trainer-stats {
   display: flex;
   justify-content: space-between;
@@ -504,6 +443,58 @@ input[type="checkbox"][switch]:focus-visible,
   font-size: 11px;
   color: #cbd5e1;
   font-variant-numeric: tabular-nums;
+}
+
+.is-hw-fault {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(248, 113, 113, 0.8) !important;
+  color: #fecaca !important;
+  animation: pulseDot 1.3s ease-in-out infinite;
+}
+
+.degas-advice-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+}
+.degas-advice-box.is-degas { border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.08); color: #bae6fd; }
+.degas-advice-box.is-opt { border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.08); color: #6ee7b7; }
+.degas-advice-box.is-mature { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); color: #fde68a; }
+.degas-advice-box.is-old { border-color: rgba(248, 113, 113, 0.45); background: rgba(239, 68, 68, 0.08); color: #fca5a5; }
+
+.po-history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.po-hist-card {
+  background: #14100d;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s;
+}
+.po-hist-card:hover { border-color: rgba(245, 158, 11, 0.55); }
+
+.history-gold-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.55);
 }
 
 /* --- POUR-OVER: AJUSTES DE MOLIENDA (4 MOLINILLOS) --- */

@@ -287,7 +287,6 @@ dialog.report-dialog::backdrop {
 .chart-keep-btn,
 .chart-close-btn,
 .layer-pill,
-.report-action-btn,
 .history-card {
   min-block-size: var(--target-size);
   min-inline-size: var(--target-size);

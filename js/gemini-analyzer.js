@@ -320,18 +320,20 @@ async function solicitarAnalisisGeminiApi(opts) {
   const promptText = String((opts && opts.promptText) || '').trim();
   if (!promptText) throw new Error('No hay datos de extracción para analizar.');
   const useSchema = (opts && opts.useStructured !== false);
+  const sysInstr = (opts && opts.systemInstruction) || GEMINI_BARISTA_SYSTEM_INSTRUCTION;
+  const resSchema = (opts && opts.responseSchema) || GEMINI_ANALYSIS_SCHEMA;
 
   const body = {
     model,
     store: false,
-    system_instruction: GEMINI_BARISTA_SYSTEM_INSTRUCTION,
+    system_instruction: sysInstr,
     input: promptText
   };
   if (useSchema) {
     body.response_format = {
       type: 'text',
       mime_type: 'application/json',
-      schema: GEMINI_ANALYSIS_SCHEMA
+      schema: resSchema
     };
   }
 
@@ -1050,6 +1052,104 @@ async function revertirRecetaSugeridaGemini() {
   syncGeminiConfigUi();
 })();
 
+const GEMINI_POUROVER_SCHEMA = {
+  type: 'object',
+  properties: {
+    verdict_title: { type: 'string' },
+    score_overall: { type: 'integer' },
+    diagnosis_summary: { type: 'string' },
+    key_findings: { type: 'array', items: { type: 'string' } },
+    recommendations: { type: 'array', items: { type: 'string' } },
+    pouring_tip: { type: 'string' },
+    grind_water_tip: { type: 'string' }
+  },
+  required: ['verdict_title', 'score_overall', 'diagnosis_summary', 'key_findings', 'recommendations', 'pouring_tip', 'grind_water_tip']
+};
+
+function construirPromptAnalisisPourOver(brew) {
+  const wArr = Array.isArray(brew.weight) ? brew.weight : [];
+  const fArr = Array.isArray(brew.flow) ? brew.flow : [];
+  const pts = wArr.map((w, i) => `${i * 5}s:${Number(w).toFixed(1)}g(${Number(fArr[i] || 0).toFixed(1)}g/s)`).slice(0, 40).join(', ');
+  const ratio = brew.dose > 0 ? (brew.finalWeight / brew.dose).toFixed(2) : '--';
+  return [
+    'Analiza esta sesión de café filtrado / Pour-Over en español como barista campeón de Brewers Cup:',
+    `- Método/receta: ${brew.method || 'V60'}`,
+    `- Grano: ${brew.bean || 'No especificado'}`,
+    `- Dosis café: ${brew.dose}g · Agua objetivo: ${brew.targetWater}g · Vertido real: ${brew.finalWeight}g (Ratio real 1:${ratio})`,
+    `- Tiempo total: ${brew.elapsed}s · Caudal pico: ${brew.peakFlow} g/s · Caudal promedio: ${brew.avgFlow} g/s`,
+    pts ? `- Muestra curva peso/caudal: ${pts}` : '',
+    'Evalúa bypass, velocidad de vertido/agitación, molienda (DF54/M40/R3/Whirly) y uniformidad de extracción.'
+  ].filter(Boolean).join('\n');
+}
+
+async function analizarPourOverConGemini(histIdx) {
+  if (typeof poHistoryItems === 'undefined' || !poHistoryItems[histIdx]) return;
+  const brew = poHistoryItems[histIdx];
+  const box = document.getElementById('poGeminiResultBox');
+  const titleEl = document.getElementById('poGeminiTitle');
+  const bodyEl = document.getElementById('poGeminiBody');
+  if (!box || !bodyEl) return;
+  box.hidden = false;
+  if (titleEl) titleEl.textContent = `✨ Gemini · ${(brew.method || 'Pour-Over').toUpperCase()} (${brew.bean || 'Grano'})`;
+
+  const renderPoRes = (res) => {
+    const d = res && res.data;
+    if (!d) {
+      bodyEl.innerHTML = `<pre style="white-space:pre-wrap;font-family:inherit;margin:0;">${escapeHtmlSafe(res.rawText || '')}</pre>`;
+      return;
+    }
+    const findings = Array.isArray(d.key_findings) ? d.key_findings.map((x) => `<li>${escapeHtmlSafe(x)}</li>`).join('') : '';
+    const recs = Array.isArray(d.recommendations) ? d.recommendations.map((x) => `<li>${escapeHtmlSafe(x)}</li>`).join('') : '';
+    bodyEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <b style="color:#fde68a;">${escapeHtmlSafe(d.verdict_title || 'Diagnóstico')}</b>
+        <span class="gemini-score-badge">Score: ${Number(d.score_overall || 0)}/100</span>
+      </div>
+      <p style="margin:0 0 8px;">${escapeHtmlSafe(d.diagnosis_summary || '')}</p>
+      ${findings ? `<b>🔎 Hallazgos:</b><ul style="margin:4px 0 8px 18px;">${findings}</ul>` : ''}
+      ${recs ? `<b>🎯 Mejoras próximas:</b><ul style="margin:4px 0 8px 18px;">${recs}</ul>` : ''}
+      <div><b>🫖 Vertido:</b> ${escapeHtmlSafe(d.pouring_tip || '')}</div>
+      <div><b>⚙️ Molienda &amp; Agua:</b> ${escapeHtmlSafe(d.grind_water_tip || '')}</div>
+    `;
+  };
+
+  if (brew.geminiAnalysis) {
+    renderPoRes(brew.geminiAnalysis);
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+
+  const key = getStoredGeminiApiKey();
+  const promptText = construirPromptAnalisisPourOver(brew);
+  if (!key) {
+    const copied = await copiarTextoSeguro(promptText);
+    bodyEl.innerHTML = `
+      <div style="color:#fde68a;margin-bottom:6px;">⚠️ No hay Gemini API Key guardada. ${copied ? '✅ Prompt copiado al portapapeles.' : ''}</div>
+      <button type="button" class="ikape-mini-btn" onclick="window.open('https://gemini.google.com/app','_blank','noopener,noreferrer')">🚀 Abrir Gemini Pro Web</button>
+    `;
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+
+  bodyEl.innerHTML = '<div style="color:#7dd3fc;">⏳ Analizando filtrado Pour-Over con Gemini...</div>';
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  try {
+    const res = await solicitarAnalisisGeminiApi({
+      apiKey: key,
+      model: getStoredGeminiModel(),
+      promptText,
+      useStructured: true,
+      systemInstruction: 'Eres un juez experto de Brewers Cup y extracción Pour-Over. Responde exclusivamente en español claro y técnico.',
+      responseSchema: GEMINI_POUROVER_SCHEMA
+    });
+    brew.geminiAnalysis = res;
+    if (typeof guardarHistorialPouroverLocal === 'function') guardarHistorialPouroverLocal();
+    renderPoRes(res);
+  } catch (err) {
+    bodyEl.innerHTML = `<div style="color:#fca5a5;">⚠️ Error Gemini: ${escapeHtmlSafe((err && err.message) || 'Error')}</div>`;
+  }
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     GEMINI_DEFAULT_MODEL,
@@ -1058,6 +1158,7 @@ if (typeof module !== 'undefined' && module.exports) {
     sanitizeGeminiModel,
     construirSerieCurvaCompacta,
     construirPromptAnalisisExtraccion,
+    construirPromptAnalisisPourOver,
     extractInteractionOutputText,
     parseGeminiAnalysisPayload,
     calcularCambiosSugeridosGemini

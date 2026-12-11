@@ -673,29 +673,6 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta, tasteOpt = null)
     });
   }
 
-  if (typeof hmiState !== 'undefined' && (typeof hmiDemoActive === 'undefined' || !hmiDemoActive)) {
-    Object.assign(hmiState, {
-      objetivo: norm.temp,
-      tRatio: norm.ratio,
-      pre: norm.pre,
-      pausa: norm.pausa,
-      expTime: norm.expTime,
-      bPreP: norm.bPreP,
-      bMaxP: norm.bMaxP,
-      pLim: norm.pLim,
-      grind: norm.grind,
-      prevGrind: norm.grind,
-      recGrind: norm.grind,
-      grindDelta: 0,
-      grindUm: 0,
-      grindReason: 'OK',
-      hasAdvice: 0
-    });
-    if (typeof renderHmiUi === 'function' && typeof isHmiPreviewOpen === 'function' && isHmiPreviewOpen()) {
-      renderHmiUi();
-    }
-  }
-
   const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
   setVal('wPre', norm.pre);
   setVal('wPausa', norm.pausa);

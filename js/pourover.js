@@ -718,6 +718,10 @@ function setMainView(view) {
     }
     actualizarBtnWebBlePourover();
     renderizarVistaPourover(lastPoCurveData || construirPayloadPouroverLocal());
+    renderizarHistorialPourover();
+    if (typeof ikapeOnline !== 'undefined' && ikapeOnline) {
+      sincronizarHistorialPourover(false);
+    }
     consultarDatosPourover();
   } else {
     if (poPollTimer) { clearTimeout(poPollTimer); poPollTimer = null; }
@@ -730,10 +734,6 @@ function setMainView(view) {
 
 function abrirEstacionFiltrados() {
   setMainView('pourover');
-}
-
-function cerrarEstacionFiltrados() {
-  setMainView('espresso');
 }
 
 const poLocal = {
@@ -1181,6 +1181,7 @@ function comandoPourover(action, withTare) {
   const now = Date.now();
 
   if (action === 'reset') {
+    poHistorySavedForRun = false;
     poDeductedForRun = false;
     actualizarPreviewDescuentoPourover();
     Object.assign(poLocal, {
@@ -1189,6 +1190,7 @@ function comandoPourover(action, withTare) {
       currentWeight: 0, maxWeight: 0, peakFlow: 0, weight: [], flow: [], hwSyncSentStart: false
     });
   } else if (action === 'arm') {
+    poHistorySavedForRun = false;
     Object.assign(poLocal, {
       source: src.source, state: 1, tareOffset: withTare ? src.rawWeight : 0,
       tareSettlingUntil: withTare ? (now + 900) : 0,
@@ -1196,6 +1198,7 @@ function comandoPourover(action, withTare) {
       smoothFlow: 0, currentWeight: 0, maxWeight: 0, peakFlow: 0, weight: [], flow: [], hwSyncSentStart: false
     });
   } else if (action === 'start') {
+    poHistorySavedForRun = false;
     if (poLocal.state === 0 || poLocal.state === 1) {
       poLocal.weight = [];
       poLocal.flow = [];
@@ -1214,6 +1217,13 @@ function comandoPourover(action, withTare) {
     }
     poLocal.state = 3;
     poLocal.startMs = 0;
+    if (action === 'stop' && !poHistorySavedForRun) {
+      const doneSnap = construirPayloadPouroverLocal();
+      if (Math.max(doneSnap.maxWeight || 0, doneSnap.currentWeight || 0) >= 30 && (doneSnap.elapsed || 0) >= 20) {
+        poHistorySavedForRun = true;
+        guardarSesionPouroverEnHistorial(doneSnap, { skipRemote: src.source === 'ikape' && ikapeOnline });
+      }
+    }
   }
 
   if (src.source === 'webble') {
@@ -1284,6 +1294,8 @@ function consultarDatosPourover() {
       .then(d => {
         const hwActiveWithCurve = (Number(d.state || 0) >= 2 && Array.isArray(d.weight) && d.weight.length > 0);
         if (hwActiveWithCurve) {
+          const prevPoSt = poLocal.state;
+          if (Number(d.state) === 2) poHistorySavedForRun = false;
           poLocal.state = Number(d.state);
           poLocal.currentWeight = Number(d.currentWeight || 0);
           poLocal.maxWeight = Math.max(poLocal.maxWeight, Number(d.maxWeight || 0));
@@ -1292,6 +1304,11 @@ function consultarDatosPourover() {
           poLocal.flow = Array.isArray(d.flow) ? [...d.flow] : [];
           lastPoCurveData = d;
           renderizarVistaPourover(d);
+          if (Number(d.state) === 3 && prevPoSt === 2 && !poHistorySavedForRun && Number(d.maxWeight || 0) >= 30 && Number(d.elapsed || 0) >= 20) {
+            poHistorySavedForRun = true;
+            guardarSesionPouroverEnHistorial(d, { skipRemote: true });
+            setTimeout(() => sincronizarHistorialPourover(false), 700);
+          }
         } else {
           // Si el firmware no disparó el auto-inicio o está en modo local, usa poLocal
           lastPoCurveData = localSnap;
@@ -1666,8 +1683,9 @@ function cerrarEntrenadorVertidos() {
 }
 
 function tararIkapeDesdeEntrenador() {
-  if (typeof poLocal !== 'undefined' && poLocal.bleConnected && typeof tararBalanzaPourover === 'function') {
+  if (typeof poWebBle !== 'undefined' && poWebBle.connected && typeof tararBalanzaPourover === 'function') {
     tararBalanzaPourover();
+    return;
   }
   fetch('http://192.168.1.190/tare')
     .then(() => { if (typeof mostrarToast === 'function') mostrarToast('IKAPE Tarada (0.0 g)', '#10b981', 1800); })
@@ -1678,8 +1696,10 @@ async function pollIkapeTrainerLoop() {
   const dlg = document.getElementById('poTrainerDialog');
   if (!dlg || !dlg.open) return;
 
-  if (typeof poLocal !== 'undefined' && poLocal.bleConnected) {
-    actualizarEntrenadorVertidos(Math.max(0, Number(poLocal.smoothFlow || 0)), Number(poLocal.weight || 0), true, 'BLE Directo');
+  if (typeof poWebBle !== 'undefined' && poWebBle.connected) {
+    const flow = Math.max(0, Number(poLocal.smoothFlow || 0));
+    const weight = Number(poLocal.currentWeight || poWebBle.rawGrams || 0);
+    actualizarEntrenadorVertidos(flow, weight, true, poWebBle.label || 'BLE Directo');
     poTrainerPollTimer = setTimeout(pollIkapeTrainerLoop, 180);
     return;
   }
@@ -1692,7 +1712,7 @@ async function pollIkapeTrainerLoop() {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
     const flow = Math.max(0, Number(d.flow || 0));
-    const weight = Number(d.weight || 0);
+    const weight = Number(d.pesoGranos !== undefined ? d.pesoGranos : (d.weight || 0));
     const bleOk = (d.ble == 1);
     actualizarEntrenadorVertidos(flow, weight, bleOk, bleOk ? 'IKAPE BLE (.190)' : 'IKAPE sin balanza');
   } catch {
@@ -1846,3 +1866,223 @@ function actualizarEntrenadorVertidos(curF, curW = 0, bleOk = true, connLabel = 
     stabEl.style.color = pctZone >= 70 ? '#34d399' : (pctZone >= 45 ? '#fbbf24' : '#f87171');
   }
 }
+
+// ==========================================
+// HISTORIAL PERSISTENTE POUR-OVER (.190 + LOCALSTORAGE)
+// ==========================================
+const PO_HISTORY_STORAGE = 'ikape_pourover_history_v1';
+const MAX_PO_HISTORY = 12;
+let poHistorySavedForRun = false;
+let poHistoryItems = (() => {
+  try {
+    const arr = JSON.parse(localStorage.getItem(PO_HISTORY_STORAGE) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+})();
+
+function normalizarRegistroPourover(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const wArr = Array.isArray(raw.weight) ? raw.weight.map((v) => Number(Number(v || 0).toFixed(1))) : [];
+  const fArr = Array.isArray(raw.flow) ? raw.flow.map((v) => Number(Number(v || 0).toFixed(1))) : [];
+  const finalW = Number(raw.finalWeight ?? raw.maxWeight ?? (wArr.length ? wArr[wArr.length - 1] : 0)) || 0;
+  const elapsed = Number(raw.elapsed ?? raw.elapsedSec ?? 0) || 0;
+  const dose = Number(raw.dose || 15) || 15;
+  const targetWater = Number(raw.targetWater || 240) || 240;
+  let tsSec = Number(raw.ts || 0);
+  if (!tsSec || tsSec < 1700000000) tsSec = Math.floor(Date.now() / 1000);
+  return {
+    id: Number(raw.id || 0),
+    ts: tsSec,
+    method: String(raw.method || 'v60'),
+    bean: String(raw.bean || 'Sin grano').trim(),
+    dose: Number(dose.toFixed(1)),
+    targetWater: Number(targetWater.toFixed(0)),
+    finalWeight: Number(finalW.toFixed(1)),
+    elapsed: Number(elapsed.toFixed(1)),
+    peakFlow: Number(Number(raw.peakFlow || (fArr.length ? Math.max(...fArr) : 0)).toFixed(1)),
+    avgFlow: Number(Number(raw.avgFlow || (elapsed > 1 ? finalW / elapsed : 0)).toFixed(2)),
+    weight: wArr,
+    flow: fArr,
+    geminiAnalysis: raw.geminiAnalysis || null
+  };
+}
+
+function guardarHistorialPouroverLocal() {
+  try {
+    localStorage.setItem(PO_HISTORY_STORAGE, JSON.stringify(poHistoryItems.slice(0, MAX_PO_HISTORY)));
+  } catch { }
+}
+
+function muestrearCurvaPo(arr, maxLen = 40) {
+  if (!Array.isArray(arr) || arr.length <= maxLen) return Array.isArray(arr) ? arr : [];
+  const out = [];
+  const step = (arr.length - 1) / (maxLen - 1);
+  for (let i = 0; i < maxLen; i++) {
+    out.push(Number(Number(arr[Math.round(i * step)] || 0).toFixed(1)));
+  }
+  return out;
+}
+
+function guardarSesionPouroverEnHistorial(d, opts = {}) {
+  const poBean = (typeof poSelectedBeanId !== 'undefined' && poSelectedBeanId !== null && Array.isArray(vaultBeansCache))
+    ? vaultBeansCache.find((b) => Number(b.id) === Number(poSelectedBeanId))
+    : null;
+  const norm = normalizarRegistroPourover({
+    ...d,
+    ts: Math.floor(Date.now() / 1000),
+    bean: (d && d.bean) || (poBean ? poBean.name : 'Filtrado')
+  });
+  if (!norm || norm.finalWeight < 10) return;
+
+  const isDup = poHistoryItems.some((x) =>
+    x && Math.abs(x.ts - norm.ts) < 25 && Math.abs(x.finalWeight - norm.finalWeight) < 3.0 && Math.abs(x.elapsed - norm.elapsed) < 3.0
+  );
+  if (!isDup) {
+    poHistoryItems.unshift(norm);
+    poHistoryItems = poHistoryItems.slice(0, MAX_PO_HISTORY);
+    guardarHistorialPouroverLocal();
+    renderizarHistorialPourover();
+  }
+
+  if (!opts.skipRemote && typeof ikapeOnline !== 'undefined' && ikapeOnline) {
+    fetch('http://192.168.1.190/pouroverHistory', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        ts: norm.ts,
+        method: norm.method,
+        bean: norm.bean,
+        dose: norm.dose,
+        targetWater: norm.targetWater,
+        finalWeight: norm.finalWeight,
+        elapsed: norm.elapsed,
+        peakFlow: norm.peakFlow,
+        avgFlow: norm.avgFlow,
+        weight: muestrearCurvaPo(norm.weight, 40),
+        flow: muestrearCurvaPo(norm.flow, 40)
+      })
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (res && res.id && poHistoryItems[0] && poHistoryItems[0].ts === norm.ts) {
+          poHistoryItems[0].id = Number(res.id);
+          guardarHistorialPouroverLocal();
+        }
+      })
+      .catch(() => {});
+  }
+}
+
+async function sincronizarHistorialPourover(manual = false) {
+  try {
+    const r = await fetch('http://192.168.1.190/pouroverHistory');
+    if (!r.ok) throw new Error('HTTP_' + r.status);
+    const list = await r.json();
+    if (Array.isArray(list)) {
+      list.forEach((raw) => {
+        const norm = normalizarRegistroPourover(raw);
+        if (!norm) return;
+        const dup = poHistoryItems.find((ex) =>
+          (norm.id > 0 && ex.id === norm.id) ||
+          (Math.abs(ex.ts - norm.ts) <= 25 && Math.abs(ex.finalWeight - norm.finalWeight) <= 3.0)
+        );
+        if (dup) {
+          if (norm.id > 0 && !dup.id) dup.id = norm.id;
+          if (norm.weight.length > dup.weight.length) {
+            dup.weight = norm.weight;
+            dup.flow = norm.flow;
+          }
+        } else {
+          poHistoryItems.push(norm);
+        }
+      });
+      poHistoryItems.sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0));
+      poHistoryItems = poHistoryItems.slice(0, MAX_PO_HISTORY);
+      guardarHistorialPouroverLocal();
+      renderizarHistorialPourover();
+      if (manual) mostrarToastIkape(`✔ Historial Pour-Over sincronizado (${poHistoryItems.length})`, '#10b981');
+    }
+  } catch {
+    if (manual) mostrarToastIkape('Sin conexión con IKAPE (.190) — mostrando caché local', '#f59e0b');
+  }
+}
+
+function verGraficoPouroverHistorial(idx) {
+  const item = poHistoryItems[idx];
+  if (!item) return;
+  lastPoCurveData = {
+    source: 'history',
+    state: 3,
+    method: item.method,
+    dose: item.dose,
+    targetWater: item.targetWater,
+    elapsed: item.elapsed,
+    currentWeight: item.finalWeight,
+    currentFlow: 0,
+    maxWeight: item.finalWeight,
+    peakFlow: item.peakFlow,
+    avgFlow: item.avgFlow,
+    weight: [...(item.weight || [])],
+    flow: [...(item.flow || [])]
+  };
+  renderizarVistaPourover(lastPoCurveData);
+  mostrarToastIkape(`📈 Cargado ${item.method.toUpperCase()} · ${item.finalWeight.toFixed(1)}g en gráfico`, '#38bdf8');
+  document.getElementById('pouroverCanvas')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function eliminarPouroverHistorial(idx) {
+  const item = poHistoryItems[idx];
+  if (!item) return;
+  poHistoryItems.splice(idx, 1);
+  guardarHistorialPouroverLocal();
+  renderizarHistorialPourover();
+  if (item.id > 0 && typeof ikapeOnline !== 'undefined' && ikapeOnline) {
+    fetch(`http://192.168.1.190/pouroverHistory?action=delete&id=${encodeURIComponent(item.id)}`).catch(() => {});
+  }
+}
+
+function limpiarHistorialPourover() {
+  if (!confirm('¿Vaciar el historial de filtrados Pour-Over (local e IKAPE .190)?')) return;
+  poHistoryItems = [];
+  guardarHistorialPouroverLocal();
+  renderizarHistorialPourover();
+  fetch('http://192.168.1.190/pouroverHistory?action=clear').catch(() => {});
+}
+
+function renderizarHistorialPourover() {
+  const grid = document.getElementById('poHistoryList');
+  const badge = document.getElementById('poHistoryCountBadge');
+  if (badge) badge.textContent = `${poHistoryItems.length} guardado${poHistoryItems.length === 1 ? '' : 's'}`;
+  if (!grid) return;
+  if (poHistoryItems.length === 0) {
+    grid.innerHTML = '<div style="color:var(--muted); font-size:12px;">Sin filtrados guardados aún. Al terminar un Pour-Over se guardará aquí y en IKAPE (.190).</div>';
+    return;
+  }
+  grid.innerHTML = '';
+  poHistoryItems.forEach((it, idx) => {
+    const dtTxt = typeof formatearFechaHoraShot === 'function' ? formatearFechaHoraShot(it.ts, true) : '';
+    const ratioReal = it.dose > 0 ? (it.finalWeight / it.dose).toFixed(1) : '--';
+    const card = document.createElement('div');
+    card.className = 'po-hist-card';
+    const safeMethod = escapeHtmlSafe((POUROVER_RECIPES[it.method]?.name || it.method || 'Pour-Over').toUpperCase());
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+        <b style="color:var(--gold); font-size:12px;">#${poHistoryItems.length - idx} · ${safeMethod}</b>
+        <span style="color:var(--muted); font-size:10.5px;">${escapeHtmlSafe(dtTxt || 'Sin fecha')}</span>
+      </div>
+      <div style="font-size:11.5px; color:#f8fafc; font-weight:600;">🫘 ${escapeHtmlSafe(it.bean || 'Sin grano')}</div>
+      <div style="font-size:11px; color:#cbd5e1; font-variant-numeric:tabular-nums;">
+        ${it.dose.toFixed(1)}g → <b style="color:#34d399;">${it.finalWeight.toFixed(1)}g</b> (1:${ratioReal}) · ${formatearMinSeg(it.elapsed).slice(0, -2)} · Pico ${it.peakFlow.toFixed(1)}g/s
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:2px;">
+        <button type="button" class="ikape-mini-btn" style="font-size:10.5px; padding:4px 8px;" onclick="verGraficoPouroverHistorial(${idx})">📈 Ver</button>
+        <button type="button" class="ikape-mini-btn" style="font-size:10.5px; padding:4px 8px; border-color:rgba(167,139,250,0.55); color:#ddd6fe;" onclick="analizarPourOverConGemini(${idx})">✨ Gemini</button>
+        <button type="button" class="ikape-mini-btn" style="font-size:10.5px; padding:4px 8px; margin-left:auto; color:#fca5a5;" onclick="eliminarPouroverHistorial(${idx})" title="Borrar">✖</button>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+renderizarHistorialPourover();

@@ -45,12 +45,21 @@ const requiredIds = [
   'btnQuickGrindDec',
   'btnQuickGrindInc',
   'btnQuickGrindApply',
-  'quickGrindSyncHint'
+  'quickGrindSyncHint',
+  'headerHwPill',
+  'ikapeDegassingBox',
+  'poHistoryPanel',
+  'poHistoryList',
+  'btnToggleGoldShot',
+  'poGeminiResultBox'
 ];
 for (const id of requiredIds) {
   assert(html.includes(`id="${id}"`), `Falta id="${id}" en index.html`);
 }
-console.log('   ✔ index.html contiene scripts e IDs requeridos');
+for (const banned of ['hmi7-preview.js', 'hmi7.css', 'hmiPreviewDialog', 'btnPreviewHmi']) {
+  assert(!html.includes(banned), `index.html no debe contener simulador HMI (${banned})`);
+}
+console.log('   ✔ index.html contiene scripts/IDs requeridos y no contiene simulador HMI');
 
 console.log('3) Ejecutando pruebas unitarias de js/taste-assistant.js...');
 const taste = require(path.join(jsDir, 'taste-assistant.js'));
@@ -224,8 +233,22 @@ const gem = require(path.join(jsDir, 'gemini-analyzer.js'));
   );
   assert(diffs.changes.some((c) => c.label === 'Temp' && c.to === '95°C'));
   assert(diffs.changes.some((c) => c.label.includes('DF54') && c.to.includes('2,3 (23)')));
+
+  const poPrompt = gem.construirPromptAnalisisPourOver({
+    method: 'v60',
+    bean: 'Etiopia Sidamo',
+    dose: 15,
+    targetWater: 240,
+    finalWeight: 238.5,
+    elapsed: 165,
+    peakFlow: 5.8,
+    avgFlow: 1.45,
+    weight: [0, 45, 140, 238.5],
+    flow: [0, 4.2, 5.8, 0.5]
+  });
+  assert(poPrompt.includes('Etiopia Sidamo') && poPrompt.includes('238.5g') && poPrompt.includes('5.8 g/s'), 'Prompt Pour-Over incompleto');
 }
-console.log('   ✔ Prompt, parseo Interactions API y diff de receta Gemini verificados');
+console.log('   ✔ Prompt, parseo Interactions API y diff de receta Gemini verificados (Espresso + Pour-Over)');
 
 console.log('5) Ejecutando pruebas unitarias de js/pourover-grinders.js...');
 const poGr = require(path.join(jsDir, 'pourover-grinders.js'));

@@ -71,35 +71,84 @@ let currentMinT = 93, currentMaxT = 93;
 const canvas = document.getElementById('graphCanvas');
 const ctx = canvas.getContext('2d');
 
+function obtenerShotDoradoLiveRef() {
+  if (typeof globalHistory === 'undefined' || !Array.isArray(globalHistory) || globalHistory.length === 0) return null;
+  const beanName = String((typeof lastStatusData !== 'undefined' && lastStatusData && lastStatusData.bean) || '').trim().toLowerCase();
+  let fallback = null;
+  for (let i = 0; i < globalHistory.length; i++) {
+    const it = globalHistory[i];
+    if (!it || it.isSteam) continue;
+    const isG = Boolean(it.isGolden || (it.savedMeta && it.savedMeta.isGolden));
+    if (!isG) continue;
+    const itBean = String(it.bean || (it.savedMeta && it.savedMeta.bean) || '').trim().toLowerCase();
+    if (beanName && itBean && itBean === beanName) return it;
+    if (!fallback) fallback = it;
+  }
+  return fallback;
+}
+
 function animarGrafico() {
   let now = performance.now();
   let progress = Math.min((now - lastDataTime) / 500.0, 1.0);
 
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
   const w = canvas.clientWidth || 500;
   const h = canvas.clientHeight || 240;
   canvas.width = w * dpr;
   canvas.height = h * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  ctx.clearRect(0, 0, w, h);
+  if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, w, h);
 
   // Cuadrícula cálida sutil
-  ctx.save();
+  if (typeof ctx.save === 'function') ctx.save();
   ctx.strokeStyle = 'rgba(243, 237, 230, 0.05)';
   ctx.lineWidth = 1;
-  ctx.setLineDash([3, 4]);
-  ctx.beginPath();
+  if (typeof ctx.setLineDash === 'function') ctx.setLineDash([3, 4]);
+  if (typeof ctx.beginPath === 'function') ctx.beginPath();
   for (let g = 1; g <= 3; g++) {
     const gy = (h * g) / 4;
-    ctx.moveTo(0, gy);
-    ctx.lineTo(w, gy);
+    if (typeof ctx.moveTo === 'function') ctx.moveTo(0, gy);
+    if (typeof ctx.lineTo === 'function') ctx.lineTo(w, gy);
     const gx = (w * g) / 4;
-    ctx.moveTo(gx, 0);
-    ctx.lineTo(gx, h);
+    if (typeof ctx.moveTo === 'function') ctx.moveTo(gx, 0);
+    if (typeof ctx.lineTo === 'function') ctx.lineTo(gx, h);
   }
-  ctx.stroke();
-  ctx.restore();
+  if (typeof ctx.stroke === 'function') ctx.stroke();
+  if (typeof ctx.restore === 'function') ctx.restore();
+
+  // Curva fantasma "Shot Dorado" cuando exista
+  const goldRef = obtenerShotDoradoLiveRef();
+  if (goldRef && Array.isArray(goldRef.pres) && goldRef.pres.length > 1 && typeof ctx.save === 'function') {
+    const gLen = goldRef.pres.length;
+    ctx.save();
+    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+    ctx.beginPath();
+    for (let i = 0; i < gLen; i++) {
+      const gx = (i / Math.max(1, gLen - 1)) * w;
+      const gy = h - (Number(goldRef.pres[i] || 0) / 12) * h;
+      if (i === 0) ctx.moveTo(gx, gy); else ctx.lineTo(gx, gy);
+    }
+    ctx.stroke();
+    if (Array.isArray(goldRef.weight) && goldRef.weight.length === gLen) {
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.28)';
+      ctx.beginPath();
+      for (let i = 0; i < gLen; i++) {
+        const gx = (i / Math.max(1, gLen - 1)) * w;
+        const gy = h - (Number(goldRef.weight[i] || 0) / 80) * h;
+        if (i === 0) ctx.moveTo(gx, gy); else ctx.lineTo(gx, gy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (typeof ctx.fillText === 'function') {
+      ctx.font = '600 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.72)';
+      ctx.fillText(`⭐ Dorado (${Number(goldRef.duration || 0).toFixed(0)}s)`, w / 2, 13);
+    }
+  }
 
   // 1. Suavizado Y (Lerp): Escala vertical sin saltos bruscos
   let targetMinT = Math.min(...tempHistory) - 5;
@@ -1034,21 +1083,6 @@ async function establecerMoliendaManual(nextVal, source = 'web') {
       grindReason: 'OK',
       hasAdvice: 0
     };
-  }
-
-  if (typeof hmiState !== 'undefined' && (typeof hmiDemoActive === 'undefined' || !hmiDemoActive)) {
-    Object.assign(hmiState, {
-      grind: g,
-      prevGrind: g,
-      recGrind: g,
-      grindDelta: 0,
-      grindUm: 0,
-      grindReason: 'OK',
-      hasAdvice: 0
-    });
-    if (typeof renderHmiUi === 'function' && typeof isHmiPreviewOpen === 'function' && isHmiPreviewOpen()) {
-      renderHmiUi();
-    }
   }
 
   const quickInp = document.getElementById('quickGrindInp');

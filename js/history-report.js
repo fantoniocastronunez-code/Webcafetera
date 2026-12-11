@@ -159,7 +159,16 @@ function persistirHistorialLocal() {
       item.savedDose = dVal.toFixed(1);
       nextDosis[idx] = item.savedDose;
     }
-    const mVal = item.savedMeta || metaPorShot[idx] || null;
+    let mVal = item.savedMeta || metaPorShot[idx] || null;
+    const isGold = Boolean(item.isGolden || (mVal && mVal.isGolden));
+    if (isGold && !item.isSteam) {
+      item.isGolden = true;
+      if (!mVal) mVal = {};
+      mVal.isGolden = true;
+    } else {
+      item.isGolden = false;
+      if (mVal && mVal.isGolden) mVal.isGolden = false;
+    }
     if (!item.isSteam && mVal) {
       if (item.recordedAt) mVal.recordedAt = item.recordedAt;
       else if (mVal.recordedAt) delete mVal.recordedAt;
@@ -196,6 +205,7 @@ function mergeAndSortGlobalHistory(incomingShots, opts = {}) {
     const cand = { ...raw };
     cand.id = Number(cand.id || 0);
     cand.isSteam = isSteam;
+    cand.isGolden = Boolean(cand.isGolden || (cand.savedMeta && cand.savedMeta.isGolden));
     cand.duration = Number(dur.toFixed(1));
     cand.maxT = Number(Number(cand.maxT || 0).toFixed(1));
     cand.maxP = Number(maxP.toFixed(1));
@@ -256,6 +266,11 @@ function mergeAndSortGlobalHistory(incomingShots, opts = {}) {
     }
     if (cand.bean && (!ex.bean || cand.bean.length > ex.bean.length)) {
       ex.bean = cand.bean;
+    }
+    if (cand.isGolden) {
+      ex.isGolden = true;
+      if (!ex.savedMeta) ex.savedMeta = {};
+      ex.savedMeta.isGolden = true;
     }
     if (cand.savedMeta && !ex.savedMeta) {
       ex.savedMeta = { ...cand.savedMeta };
@@ -784,10 +799,12 @@ function renderHistoryCards() {
     const hasGemini = Boolean(!log.isSteam && meta && meta.geminiAnalysis);
 
     const isLatest = (originalIndex === 0 && globalHistory.length > 1);
+    const isGold = Boolean(!log.isSteam && (log.isGolden || (meta && meta.isGolden)));
     const fechaTxt = fechaCorta ? `🕒 ${fechaCorta}` : '🕒 Sin fecha';
     infoDiv.innerHTML = `
       <div class="history-card-top">
         <b style="color:var(--accent);">#${globalHistory.length - originalIndex} · ${tipo}</b>
+        ${isGold ? '<span class="history-gold-badge">⭐ Dorado</span>' : ''}
         ${isLatest ? '<span style="background:rgba(16,185,129,0.18); color:#34d399; border:1px solid rgba(16,185,129,0.45); border-radius:999px; padding:1px 7px; font-size:10px; font-weight:700;">Último</span>' : ''}
         <span style="color:${fechaCorta ? 'var(--muted)' : '#64748b'}; font-size:11px;">${escapeHtmlSafe(fechaTxt)}</span>
         ${beanLabel ? `<span style="color:var(--gold); font-size:11px; font-weight:600;">🫘 ${escapeHtmlSafe(beanLabel)}</span>` : ''}
@@ -2057,12 +2074,50 @@ function syncChartNavAndCompareControls(mode, currentLog) {
         opt.value = String(idx);
         const dtShort = formatearFechaHoraShot(item.recordedAt || (item.savedMeta && item.savedMeta.recordedAt), true);
         const bean = ((metaPorShot[idx] && metaPorShot[idx].bean) || item.bean) || '';
-        opt.textContent = `#${globalHistory.length - idx}${dtShort ? ` · ${dtShort}` : ''}${bean ? ` · ${bean}` : ` (${Number(item.duration || 0).toFixed(0)}s)`}`;
+        const goldPrefix = (item.isGolden || (metaPorShot[idx] && metaPorShot[idx].isGolden)) ? '⭐ ' : '';
+        opt.textContent = `${goldPrefix}#${globalHistory.length - idx}${dtShort ? ` · ${dtShort}` : ''}${bean ? ` · ${bean}` : ` (${Number(item.duration || 0).toFixed(0)}s)`}`;
         if (compareShotIndex === idx) opt.selected = true;
         cmpSelect.appendChild(opt);
       });
     }
   }
+}
+
+function actualizarBotonShotDorado(mode, log) {
+  const goldBtn = document.getElementById('btnToggleGoldShot');
+  if (!goldBtn) return;
+  const show = (mode !== 'live' && log && !log.isSteam && currentChartId !== null && globalHistory[currentChartId]);
+  goldBtn.hidden = !show;
+  if (!show) return;
+  const item = globalHistory[currentChartId];
+  const isGold = Boolean(item.isGolden || (item.savedMeta && item.savedMeta.isGolden));
+  goldBtn.textContent = isGold ? '⭐ Shot Dorado ✔' : '☆ Shot Dorado';
+  goldBtn.style.borderColor = isGold ? 'rgba(245, 158, 11, 0.8)' : '';
+  goldBtn.style.background = isGold ? 'rgba(245, 158, 11, 0.2)' : '';
+  goldBtn.style.color = isGold ? '#fde68a' : '';
+}
+
+function alternarShotDorado(idxOverride = null) {
+  const idx = (idxOverride !== null && idxOverride !== undefined) ? idxOverride : currentChartId;
+  if (idx === null || !globalHistory[idx] || globalHistory[idx].isSteam) return;
+  const item = globalHistory[idx];
+  const nextGold = !Boolean(item.isGolden || (item.savedMeta && item.savedMeta.isGolden));
+  item.isGolden = nextGold;
+  if (!item.savedMeta) item.savedMeta = {};
+  item.savedMeta.isGolden = nextGold;
+  metaPorShot[idx] = item.savedMeta;
+  persistirHistorialLocal();
+  renderHistoryCards();
+  actualizarBotonShotDorado(chartModalMode, item);
+  if (typeof syncChartNavAndCompareControls === 'function') syncChartNavAndCompareControls(chartModalMode, item);
+  if (typeof mostrarToast === 'function') {
+    mostrarToast(nextGold ? '⭐ Marcado como Shot Dorado (referencia en vivo)' : 'Shot Dorado quitado', nextGold ? '#f59e0b' : '#94a3b8', 2400);
+  }
+  resolverUrlHmi7B(false).then((baseUrl) => {
+    if (baseUrl) {
+      fetch(`${baseUrl}/goldenShot?id=${encodeURIComponent(item.id || 0)}&gold=${nextGold ? 1 : 0}`).catch(() => {});
+    }
+  }).catch(() => {});
 }
 
 function navegarShotHistorial(delta) {
@@ -2100,6 +2155,7 @@ function renderReportModalView(cfg) {
   document.getElementById('statDoseEditWrap').style.display = 'none';
   document.getElementById('statDoseVal').style.display = 'inline-block';
   syncChartNavAndCompareControls(mode, log);
+  actualizarBotonShotDorado(mode, log);
 
   const phaseBadge = document.getElementById('chartPhaseBadge');
   const keepBtn = document.getElementById('btnKeepChartOpen');
@@ -2391,6 +2447,9 @@ function verGraficoHistorial(index) {
   const btnNextShot = document.getElementById('btnNextShot');
   if (btnNextShot) btnNextShot.addEventListener('click', () => navegarShotHistorial(1));
 
+  const btnGoldShot = document.getElementById('btnToggleGoldShot');
+  if (btnGoldShot) btnGoldShot.addEventListener('click', () => alternarShotDorado());
+
   const shotSelect = document.getElementById('chartShotSelect');
   if (shotSelect) {
     shotSelect.addEventListener('change', (e) => {
@@ -2560,7 +2619,7 @@ function normalizarBaseUrlHmi7B(raw) {
 
 async function resolverUrlHmi7B(allowPrompt = false) {
   const saved = normalizarBaseUrlHmi7B(localStorage.getItem('oster_hmi7b_host'));
-  const candidates = [...new Set([saved, 'http://192.168.1.155', 'http://OSTER-HMI-7B.local'].filter(Boolean))];
+  const candidates = [...new Set(['http://OSTER-HMI-7B.local', saved, 'http://192.168.1.239', 'http://192.168.1.155'].filter(Boolean))];
   for (const base of candidates) {
     try {
       const ctrl = new AbortController();
@@ -2640,6 +2699,7 @@ function serializarShotParaHmi(log, idx) {
     id: Number(log.id || 0),
     ts: tsSec > 1700000000 ? tsSec : 0,
     isSteam: Boolean(log.isSteam),
+    isGolden: Boolean(log.isGolden || (meta && meta.isGolden)),
     duration: Number(Number(log.duration || 0).toFixed(1)),
     dose: Number(doseVal.toFixed(1)),
     bean: beanName,
