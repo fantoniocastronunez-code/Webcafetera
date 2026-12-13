@@ -929,7 +929,7 @@ async function aplicarRecetaSugeridaGemini() {
     ? await aplicarRecetaSaborEnHardware(nextRecipe, ctx.meta)
     : { osterOk: false, ikapeOk: false, hasBean: false };
 
-  const targets = [syncRes.osterOk ? 'Oster (.68)' : 'perfil local (.68 offline)'];
+  const targets = [syncRes.osterOk ? 'Oster (.189)' : 'perfil local (.189 offline)'];
   if (syncRes.hasBean) targets.push(syncRes.ikapeOk ? 'Bóveda IKAPE (.190)' : 'caché grano');
 
   const nextAnalysis = {
@@ -960,8 +960,8 @@ async function revertirRecetaSugeridaGemini() {
     ...ga,
     appliedToHardware: false,
     applyStatusText: syncRes.osterOk
-      ? '↩ Ajustes de Gemini revertidos en Oster (.68) y perfil.'
-      : '↩ Ajustes revertidos en perfil local (Oster .68 sin red).'
+      ? '↩ Ajustes de Gemini revertidos en Oster (.189) y perfil.'
+      : '↩ Ajustes revertidos en perfil local (Oster .189 sin red).'
   };
   const updatedMeta = guardarAnalisisGeminiEnShot(ctx.idx, ctx.meta, nextAnalysis);
   renderizarResultadoGemini(nextAnalysis, updatedMeta);

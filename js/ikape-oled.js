@@ -210,7 +210,7 @@ let oledMirrorActive = false;
 let oledPollTimer = null;
 
 function despertarOled() {
-  fetch('http://192.168.1.68/wakeOled').then(() => {
+  fetch('http://192.168.1.189/wakeOled').then(() => {
     mostrarToast('Pantalla OLED Despierta', '#10b981', 2000);
   });
 }
@@ -251,7 +251,7 @@ function descargarCapturaOled() {
 
 function actualizarEspejoOled() {
   if (!oledMirrorActive) return;
-  fetch('http://192.168.1.68/oled').then(r => r.text()).then(hex => {
+  fetch('http://192.168.1.189/oled').then(r => r.text()).then(hex => {
     if (!oledMirrorActive) return;
     if (hex.length >= 2048) {
       const oCanvas = document.getElementById('oledMirrorCanvas');

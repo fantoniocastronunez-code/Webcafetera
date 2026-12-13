@@ -115,15 +115,15 @@ function enviarPresionRapida(val, immediate = false) {
         perfilesBbw[perfilActivo]._saved = true;
         localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
       }
-      reqUrl = `http://192.168.1.68/setSettings?bMaxP=${clamped.toFixed(1)}`;
+      reqUrl = `http://192.168.1.189/setSettings?bMaxP=${clamped.toFixed(1)}`;
     } else {
       pressureCfg.pStg2 = clamped;
       pressureCfg.pMan = clamped;
-      reqUrl = `http://192.168.1.68/setPressure?val=${clamped.toFixed(1)}&save=1`;
+      reqUrl = `http://192.168.1.189/setPressure?val=${clamped.toFixed(1)}&save=1`;
     }
   } else {
     pressureCfg.pOverride = true;
-    reqUrl = `http://192.168.1.68/setPressure?val=${clamped.toFixed(1)}&save=0`;
+    reqUrl = `http://192.168.1.189/setPressure?val=${clamped.toFixed(1)}&save=0`;
   }
   pressureCfg.pTarget = clamped;
 
@@ -152,7 +152,7 @@ function enviarPresionRapida(val, immediate = false) {
   }
 
   const send = () => {
-    fetch(reqUrl).catch(() => mostrarToast('⚠️ Sin conexión (.68) al ajustar presión', '#e74c3c', 2200));
+    fetch(reqUrl).catch(() => mostrarToast('⚠️ Sin conexión (.189) al ajustar presión', '#e74c3c', 2200));
   };
   if (presSendTimer) clearTimeout(presSendTimer);
   if (immediate) send();
@@ -180,7 +180,7 @@ function iniciarPingCalibracion() {
       detenerPingCalibracion();
       return;
     }
-    fetch('http://192.168.1.68/calibrateDimmer?action=ping').catch(() => { });
+    fetch('http://192.168.1.189/calibrateDimmer?action=ping').catch(() => { });
   }, 10000);
 }
 
@@ -258,7 +258,7 @@ function aplicarPorcentajeCalibracion(pct, immediate = false) {
 
   if (pressureCfg.calAct) {
     const send = () => {
-      fetch(`http://192.168.1.68/calibrateDimmer?action=set&pct=${clamped}`).catch(() => { });
+      fetch(`http://192.168.1.189/calibrateDimmer?action=set&pct=${clamped}`).catch(() => { });
     };
     if (calSendTimer) clearTimeout(calSendTimer);
     if (immediate) send();
@@ -280,16 +280,16 @@ function alternarPruebaCalibracionDimmer() {
     detenerPingCalibracion();
     pressureCfg.calAct = false;
     actualizarUiCalibracionCeroBar();
-    fetch('http://192.168.1.68/calibrateDimmer?action=stop')
+    fetch('http://192.168.1.189/calibrateDimmer?action=stop')
       .then(r => r.json())
       .then(res => {
         pressureCfg.calAct = (res.calAct == 1);
         actualizarUiCalibracionCeroBar();
         mostrarToast('Prueba de Dimmer detenida', '#38bdf8', 1800);
       })
-      .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
+      .catch(() => mostrarToast('Sin conexión con cafetera (.189)', '#e74c3c', 2400));
   } else {
-    fetch(`http://192.168.1.68/calibrateDimmer?action=start&pct=${pct}`)
+    fetch(`http://192.168.1.189/calibrateDimmer?action=start&pct=${pct}`)
       .then(async r => {
         const res = await r.json().catch(() => ({ ok: 0 }));
         if (!r.ok || res.ok !== 1) {
@@ -302,7 +302,7 @@ function alternarPruebaCalibracionDimmer() {
         actualizarUiCalibracionCeroBar();
         mostrarToast(`Prueba Dimmer activa al ${pressureCfg.calPct}% ✔`, '#10b981', 2200);
       })
-      .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
+      .catch(() => mostrarToast('Sin conexión con cafetera (.189)', '#e74c3c', 2400));
   }
 }
 
@@ -313,7 +313,7 @@ function guardarPuntoCeroDimmer() {
   lockPresSliderUntil = Date.now() + 2500;
   lockCalSliderUntil = Date.now() + 2500;
   detenerPingCalibracion();
-  fetch(`http://192.168.1.68/calibrateDimmer?action=saveZeroDimmer&pct=${pct}`)
+  fetch(`http://192.168.1.189/calibrateDimmer?action=saveZeroDimmer&pct=${pct}`)
     .then(r => r.json())
     .then(res => {
       const saved = Number(res.dMin ?? pct);
@@ -330,7 +330,7 @@ function guardarPuntoCeroDimmer() {
       cerrarPantallaCalibracion();
       mostrarToast(`Mínimo del Dimmer guardado en ${saved}% ✔`, '#10b981', 3000);
     })
-    .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
+    .catch(() => mostrarToast('Sin conexión con cafetera (.189)', '#e74c3c', 2400));
 }
 
 function tararCeroSensorPresion() {
@@ -339,7 +339,7 @@ function tararCeroSensorPresion() {
     return;
   }
   detenerPingCalibracion();
-  fetch('http://192.168.1.68/calibrateDimmer?action=zeroSensor')
+  fetch('http://192.168.1.189/calibrateDimmer?action=zeroSensor')
     .then(async r => {
       const res = await r.json().catch(() => ({ ok: 0 }));
       if (!r.ok || res.ok !== 1) {
@@ -358,11 +358,11 @@ function tararCeroSensorPresion() {
         mostrarToast(`Sensor tarado: 0.0 bar = ${pressureCfg.pZeroV.toFixed(3)} V ✔`, '#10b981', 3000);
       }
     })
-    .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
+    .catch(() => mostrarToast('Sin conexión con cafetera (.189)', '#e74c3c', 2400));
 }
 
 function restaurarCeroSensorFabrica() {
-  fetch('http://192.168.1.68/calibrateDimmer?action=resetSensor')
+  fetch('http://192.168.1.189/calibrateDimmer?action=resetSensor')
     .then(r => r.json())
     .then(res => {
       pressureCfg.pZeroV = Number(res.pZeroV ?? 0.5);
@@ -371,13 +371,13 @@ function restaurarCeroSensorFabrica() {
       actualizarUiCalibracionCeroBar();
       mostrarToast('Cero del sensor restaurado a 0.500 V de fábrica ✔', '#38bdf8', 2500);
     })
-    .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2400));
+    .catch(() => mostrarToast('Sin conexión con cafetera (.189)', '#e74c3c', 2400));
 }
 
 function volverPerfilAutomatico() {
   lockPresSliderUntil = Date.now() + 1500;
   pressureCfg.pOverride = false;
-  fetch('http://192.168.1.68/setPressure?auto=1')
+  fetch('http://192.168.1.189/setPressure?auto=1')
     .then(() => mostrarToast('Control devuelto al perfil automático ✔', '#10b981', 2000))
     .catch(() => { });
 }
@@ -564,7 +564,7 @@ function aplicarPresetPresion(s1, t1, s2, s3, tailG) {
     detenerPingCalibracion();
     if (pressureCfg.calAct) {
       pressureCfg.calAct = false;
-      fetch('http://192.168.1.68/calibrateDimmer?action=stop', { keepalive: true }).catch(() => { });
+      fetch('http://192.168.1.189/calibrateDimmer?action=stop', { keepalive: true }).catch(() => { });
     }
   });
 
@@ -572,7 +572,7 @@ function aplicarPresetPresion(s1, t1, s2, s3, tailG) {
     if (pressureCfg.calAct) {
       detenerPingCalibracion();
       pressureCfg.calAct = false;
-      fetch('http://192.168.1.68/calibrateDimmer?action=stop', { keepalive: true }).catch(() => { });
+      fetch('http://192.168.1.189/calibrateDimmer?action=stop', { keepalive: true }).catch(() => { });
     }
   });
 
@@ -621,12 +621,12 @@ function aplicarPresetPresion(s1, t1, s2, s3, tailG) {
 
       const q = `pProf=1&pMan=${pStg2.toFixed(1)}&pStg1=${pStg1.toFixed(1)}&tStg1=${tStg1.toFixed(1)}` +
         `&pStg2=${pStg2.toFixed(1)}&pStg3=${pStg3.toFixed(1)}&pTailG=${pTailG.toFixed(1)}`;
-      fetch('http://192.168.1.68/setSettings?' + q)
+      fetch('http://192.168.1.189/setSettings?' + q)
         .then(() => {
           document.getElementById('pressureDialog')?.close();
           mostrarToast('Perfil Flow Profiling guardado ✔', '#10b981', 3000);
         })
-        .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2600));
+        .catch(() => mostrarToast('Sin conexión con cafetera (.189)', '#e74c3c', 2600));
     });
   }
 })();

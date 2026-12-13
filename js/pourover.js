@@ -1006,7 +1006,7 @@ function obtenerEstadoBalanzaPourover() {
     return {
       pref,
       source: 'timemore',
-      label: 'Timemore (.68)',
+      label: 'Timemore (.189)',
       online: osterUp,
       connected: timemoreHasBle,
       rawWeight: Number(lastStatusData?.peso || 0),
@@ -1048,7 +1048,7 @@ function cambiarBalanzaPourover() {
   actualizarBadgeBalanzaPourover(src);
   const label = src.source === 'webble'
     ? src.label
-    : (src.source === 'timemore' ? 'Timemore (.68)' : (src.source === 'ikape' ? 'IKAPE (.190)' : 'Auto'));
+    : (src.source === 'timemore' ? 'Timemore (.189)' : (src.source === 'ikape' ? 'IKAPE (.190)' : 'Auto'));
   mostrarToastIkape(`Balanza Pour-Over: ${label}`, '#38bdf8');
 }
 
@@ -1064,7 +1064,7 @@ function tararBalanzaPourover() {
     }
     mostrarToastIkape(`Balanza ${src.label} tarada (0.0g) ✔`, '#10b981');
   } else if (src.source === 'timemore') {
-    fetch('http://192.168.1.68/tare')
+    fetch('http://192.168.1.189/tare')
       .then(() => mostrarToastIkape('Balanza Timemore Tarada (0.0g) ✔', '#10b981'))
       .catch(() => mostrarToastIkape('Tara local aplicada (Timemore sin red)', '#f59e0b'));
   } else {
@@ -1239,14 +1239,14 @@ function comandoPourover(action, withTare) {
     }
   } else if (src.source === 'timemore') {
     if (withTare) {
-      fetch('http://192.168.1.68/tare').catch(() => { });
+      fetch('http://192.168.1.189/tare').catch(() => { });
     }
     if (action === 'arm') {
       mostrarToastIkape(src.connected
         ? (split.iced
-          ? `🧊 Auto-inicio Timemore (.68) sobre ${split.iceWater}g hielo: vierte ${split.pourWater}g calientes`
-          : '🎯 Auto-inicio armado en Timemore (.68): empieza a verter')
-        : '⚠️ Sin balanza Timemore BLE conectada en .68', src.connected ? '#10b981' : '#f59e0b');
+          ? `🧊 Auto-inicio Timemore (.189) sobre ${split.iceWater}g hielo: vierte ${split.pourWater}g calientes`
+          : '🎯 Auto-inicio armado en Timemore (.189): empieza a verter')
+        : '⚠️ Sin balanza Timemore BLE conectada en .189', src.connected ? '#10b981' : '#f59e0b');
     }
   } else if (src.source === 'ikape') {
     fetch(`http://192.168.1.190/pouroverCmd?action=${action}&tare=${withTare ? 1 : 0}&method=${encodeURIComponent(method)}&dose=${dose}&water=${split.pourWater}`)
@@ -1263,7 +1263,7 @@ function comandoPourover(action, withTare) {
         if (action === 'arm') mostrarToastIkape('⚠️ Sin conexión con .190 — esperando balanza disponible', '#f59e0b');
       });
   } else if (action === 'arm') {
-    mostrarToastIkape('🔴 No hay balanza BLE conectada (.190 ni .68)', '#ef4444');
+    mostrarToastIkape('🔴 No hay balanza BLE conectada (.190 ni .189)', '#ef4444');
   }
 
   const payload = construirPayloadPouroverLocal();
@@ -1328,7 +1328,7 @@ function consultarDatosPourover() {
     return;
   }
 
-  // Modo Timemore (.68) o espera activa sin bloquear aunque .190 esté offline
+  // Modo Timemore (.189) o espera activa sin bloquear aunque .190 esté offline
   const localPayload = avanzarMotorPouroverLocal(method, dose, split.pourWater);
   lastPoCurveData = localPayload;
   renderizarVistaPourover(localPayload);

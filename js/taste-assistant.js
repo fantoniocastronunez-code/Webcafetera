@@ -708,10 +708,10 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta, tasteOpt = null)
   };
 
   if (typeof state === 'undefined' || !state.stm) {
-    osterJobs.push(fetchWithTimeout(`http://192.168.1.68/setTemp?val=${norm.temp}`));
+    osterJobs.push(fetchWithTimeout(`http://192.168.1.189/setTemp?val=${norm.temp}`));
   }
   const q = `extMode=1&pre=${norm.pre}&pausa=${norm.pausa}&expTime=${norm.expTime}&tRatio=${norm.ratio.toFixed(1)}&useRatio=1&bPreM=${norm.bPreM}&bPreP=${norm.bPreP.toFixed(1)}&bMaxP=${norm.bMaxP.toFixed(1)}&pLim=${norm.pLim.toFixed(1)}&b1Drop=${norm.b1Drop}&bTailP=${norm.bTailP.toFixed(1)}&bTailG=${norm.bTailG.toFixed(1)}&bFlowL=${norm.bFlowL.toFixed(1)}&grind=${norm.grind.toFixed(1)}`;
-  osterJobs.push(fetchWithTimeout(`http://192.168.1.68/setSettings?${q}`));
+  osterJobs.push(fetchWithTimeout(`http://192.168.1.189/setSettings?${q}`));
 
   let tasteSyncPromise = Promise.resolve(false);
   if (tasteOpt && tasteOpt.taste) {
@@ -720,7 +720,7 @@ async function aplicarRecetaSaborEnHardware(recipe, targetMeta, tasteOpt = null)
       shotId: String(tasteOpt.shotId || 0),
       bean: String(tasteOpt.bean || '')
     }).toString();
-    tasteSyncPromise = fetchWithTimeout(`http://192.168.1.68/setTaste?${tq}`)
+    tasteSyncPromise = fetchWithTimeout(`http://192.168.1.189/setTaste?${tq}`)
       .then((r) => Boolean(r && r.ok))
       .catch(() => false);
   }
@@ -798,15 +798,15 @@ function guardarTasteFeedbackEnShot(idx, meta, tasteFeedback) {
 function construirTextoEstadoSyncSabor(syncRes, isReverted, taste) {
   if (isReverted) {
     return syncRes.osterOk
-      ? '↩ Ajuste revertido en la cafetera (.68) y perfil BBW.'
-      : '↩ Ajuste revertido en perfil local (cafetera .68 sin conexión).';
+      ? '↩ Ajuste revertido en la cafetera (.189) y perfil BBW.'
+      : '↩ Ajuste revertido en perfil local (cafetera .189 sin conexión).';
   }
   if (taste === 'balanced') {
     if (syncRes.hasBean && syncRes.ikapeOk) return '✔ Receta balanceada guardada en perfil BBW y Bóveda IKAPE (.190).';
     return '✔ Receta balanceada confirmada en perfil BBW.';
   }
   const targets = [];
-  targets.push(syncRes.osterOk ? 'cafetera Oster (.68)' : 'perfil local (Oster .68 offline)');
+  targets.push(syncRes.osterOk ? 'cafetera Oster (.189)' : 'perfil local (Oster .189 offline)');
   if (syncRes.hasBean) {
     targets.push(syncRes.ikapeOk ? 'Bóveda IKAPE (.190)' : 'caché grano');
   }

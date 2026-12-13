@@ -13,7 +13,7 @@ function connectOsterWS() {
   if (osterWs && (osterWs.readyState === WebSocket.OPEN || osterWs.readyState === WebSocket.CONNECTING)) return;
   if (espMixedBlocked || espAutoPaused) return;
   try {
-    const ws = new WebSocket('ws://192.168.1.68:81/');
+    const ws = new WebSocket('ws://192.168.1.189:81/');
     osterWs = ws;
     ws.onopen = () => {
       osterWsConnected = true;
@@ -57,7 +57,7 @@ function actualizarPillRedHeader() {
   pill.hidden = false;
   if (typeof lnaLocalState !== 'undefined' && lnaLocalState === 'prompt' && !lnaUserGestured) {
     pill.textContent = '🔓 Permitir red local · Conectar';
-    pill.title = 'Pulsa para conceder acceso a tu red local (.68 Oster / .190 IKAPE) desde HTTPS.';
+    pill.title = 'Pulsa para conceder acceso a tu red local (.189 Oster / .190 IKAPE) desde HTTPS.';
     pill.style.borderColor = 'rgba(56,189,248,0.55)';
     pill.style.color = '#7dd3fc';
   } else if (espMixedBlocked || (typeof ikapeMixedBlocked !== 'undefined' && ikapeMixedBlocked) || (typeof lnaLocalState !== 'undefined' && lnaLocalState === 'denied')) {
@@ -67,12 +67,12 @@ function actualizarPillRedHeader() {
     pill.style.color = '#fde68a';
   } else if ((espAutoPaused || espPollFailCount >= 3) && (typeof ikapeAutoPaused === 'undefined' || ikapeAutoPaused || (typeof ikapeFailCount !== 'undefined' && ikapeFailCount >= 3))) {
     pill.textContent = '🔌 Sin red ESP32 · Reintentar';
-    pill.title = 'Buscando reconexión automática con ESP32 (.68 / .190). Pulsa para reintentar ahora.';
+    pill.title = 'Buscando reconexión automática con ESP32 (.189 / .190). Pulsa para reintentar ahora.';
     pill.style.borderColor = 'rgba(148,163,184,0.35)';
     pill.style.color = '#cbd5e1';
   } else {
     pill.textContent = '⏳ Conectando ESP32...';
-    pill.title = 'Buscando Oster (.68) e IKAPE (.190)...';
+    pill.title = 'Buscando Oster (.189) e IKAPE (.190)...';
   }
 }
 
@@ -93,7 +93,7 @@ function reconectarHardwareEsp(silent = false) {
   if (typeof pedirDatosBalanzaGranos === 'function') pedirDatosBalanzaGranos();
   if (typeof sincronizarPendientesIkape === 'function') sincronizarPendientesIkape();
   if (!silent) {
-    mostrarToast('Reintentando conexión con ESP32 (.68 / .190)...', '#38bdf8', 2200);
+    mostrarToast('Reintentando conexión con ESP32 (.189 / .190)...', '#38bdf8', 2200);
   }
 }
 
@@ -109,7 +109,7 @@ function pedirDatos() {
   const startedAt = Date.now();
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 3500);
-  fetch('http://192.168.1.68/status', { signal: controller.signal }).then(r => {
+  fetch('http://192.168.1.189/status', { signal: controller.signal }).then(r => {
     clearTimeout(timeoutId);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
@@ -404,7 +404,7 @@ function procesarStatusOster(d, source = 'http') {
       actualizarResumenPresionBbw();
     }
 
-    // Sincronizar dosis enviada directamente por M2M desde la IKAPE hacia la Oster (.68) si el navegador estaba cerrado
+    // Sincronizar dosis enviada directamente por M2M desde la IKAPE hacia la Oster (.189) si el navegador estaba cerrado
     const canSyncDoseFromEsp = (typeof lockManualDoseUntil !== 'number' || Date.now() >= lockManualDoseUntil);
     if (canSyncDoseFromEsp && d.dose !== undefined && Number(d.dose) >= 5.0 && Math.abs(Number(d.dose) - ultimaDosisPesada) >= 0.09 && !ikapeOnline) {
       ultimaDosisPesada = Number(d.dose);
@@ -957,7 +957,7 @@ function procesarStatusOster(d, source = 'http') {
 }
 
 function iniciarAutoCalibOster() {
-  fetch('http://192.168.1.68/autoCalib?action=start')
+  fetch('http://192.168.1.189/autoCalib?action=start')
     .then(r => r.json())
     .then(res => {
       if (res.ok) {
@@ -966,7 +966,7 @@ function iniciarAutoCalibOster() {
         mostrarToast('No se puede autocalibrar ahora: ' + (res.err || 'ocupado'), '#ef4444', 3000);
       }
     })
-    .catch(() => mostrarToast('Error al conectar con Oster (.68)', '#ef4444', 2500));
+    .catch(() => mostrarToast('Error al conectar con Oster (.189)', '#ef4444', 2500));
 }
 
 async function refrescarDiagnosticoNodos() {
@@ -974,7 +974,7 @@ async function refrescarDiagnosticoNodos() {
   if (!box) return;
   box.innerHTML = 'Consultando nodos...';
   const nodes = [
-    { name: 'Oster (.68)', url: 'http://192.168.1.68/sysInfo' },
+    { name: 'Oster (.189)', url: 'http://192.168.1.189/sysInfo' },
     { name: 'IKAPE (.190)', url: 'http://192.168.1.190/sysInfo' },
     { name: 'HMI 7" (mDNS)', url: 'http://OSTER-HMI-7B.local/sysInfo' }
   ];

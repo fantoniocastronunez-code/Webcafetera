@@ -328,7 +328,7 @@ function mergeAndSortGlobalHistory(incomingShots, opts = {}) {
 
 async function limpiarCacheHistorial() {
   if (!confirm('¿Vaciar las extracciones guardadas en el caché de este navegador?')) return;
-  const clearDevices = confirm('¿Vaciar también el historial guardado en la cafetera (.68) y en la pantalla HMI 7"?\n(Aceptar = limpia Web + HMI + Oster · Cancelar = limpia solo este navegador)');
+  const clearDevices = confirm('¿Vaciar también el historial guardado en la cafetera (.189) y en la pantalla HMI 7"?\n(Aceptar = limpia Web + HMI + Oster · Cancelar = limpia solo este navegador)');
   globalHistory = [];
   dosisPorShot = {};
   metaPorShot = {};
@@ -339,12 +339,12 @@ async function limpiarCacheHistorial() {
   renderHistoryCards();
   if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
   if (clearDevices) {
-    try { await fetch('http://192.168.1.68/clearHistory'); } catch { }
+    try { await fetch('http://192.168.1.189/clearHistory'); } catch { }
     try {
       const baseUrl = await resolverUrlHmi7B(false);
       if (baseUrl) await fetch(`${baseUrl}/syncHistory?clear=1`, { method: 'POST' });
     } catch { }
-    mostrarToast('Historial limpiado en Web, cafetera (.68) y HMI 7"', '#10b981', 3000);
+    mostrarToast('Historial limpiado en Web, cafetera (.189) y HMI 7"', '#10b981', 3000);
   } else {
     mostrarToast('Caché de extracciones limpiado (navegador)', '#94a3b8', 2200);
   }
@@ -890,12 +890,12 @@ function aplicarTasteRemotoEnEntry(entry, rawTaste) {
   curMeta.tasteFeedback = {
     taste: tasteKey,
     headline: labelMap[tasteKey] || `🎯 Sabor (${tasteKey}) — Registrado en HMI`,
-    reason: 'Calificado directamente desde la pantalla táctil HMI 7" / cafetera (.68).',
+    reason: 'Calificado directamente desde la pantalla táctil HMI 7" / cafetera (.189).',
     changes: [],
     after: (typeof obtenerRecetaActualParaSabor === 'function') ? obtenerRecetaActualParaSabor(curMeta) : undefined,
     reverted: false,
     syncedFromEsp: true,
-    syncStatusText: '📱 Sincronizado desde HMI 7" / ESP32 (.68).',
+    syncStatusText: '📱 Sincronizado desde HMI 7" / ESP32 (.189).',
     ratedAt: new Date().toISOString()
   };
   entry.savedMeta = curMeta;
@@ -923,7 +923,7 @@ async function asegurarHoraDispositivo(baseUrl) {
 let historyFetchInFlight = null;
 function fetchAndRenderHistory() {
   if (historyFetchInFlight) return historyFetchInFlight;
-  historyFetchInFlight = fetch('http://192.168.1.68/getHistory').then(r => r.json()).then(logs => {
+  historyFetchInFlight = fetch('http://192.168.1.189/getHistory').then(r => r.json()).then(logs => {
     let shifted = false;
     if (!Array.isArray(logs) || logs.length === 0) {
       // Si la cafetera se apagó/reinició (/getHistory devuelve []), NO borrar el caché local
@@ -943,7 +943,7 @@ function fetchAndRenderHistory() {
         pendingShotMeta = null;
       }
       if (logs.some((x) => !Number((x && x.ts) || 0) || Number(x.ts) <= 1700000000)) {
-        asegurarHoraDispositivo('http://192.168.1.68');
+        asegurarHoraDispositivo('http://192.168.1.189');
       }
       lastTopHistorySig = topSig;
       initialHistoryLoaded = true;
@@ -1170,7 +1170,7 @@ function descargarCSV() {
   const log = (currentChartId !== null && globalHistory[currentChartId]) ? globalHistory[currentChartId] : activeReportLog;
   if (!log || !log.temp || log.temp.length === 0) {
     if (currentChartId !== null) {
-      window.location.href = 'http://192.168.1.68/csv?id=' + currentChartId;
+      window.location.href = 'http://192.168.1.189/csv?id=' + currentChartId;
     }
     return;
   }
@@ -2724,7 +2724,7 @@ function sincronizarHistorialConHmi7B(manual = false) {
       return { ok: false, pushed: 0, pulled: 0 };
     }
 
-    asegurarHoraDispositivo('http://192.168.1.68');
+    asegurarHoraDispositivo('http://192.168.1.189');
     asegurarHoraDispositivo(baseUrl);
 
     let pulled = 0;
@@ -2733,7 +2733,7 @@ function sincronizarHistorialConHmi7B(manual = false) {
     let hmiList = [];
     try {
       const [espRes, hmiRes] = await Promise.all([
-        fetch('http://192.168.1.68/getHistory').then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        fetch('http://192.168.1.189/getHistory').then((r) => (r.ok ? r.json() : [])).catch(() => []),
         fetch(`${baseUrl}/syncHistory`).then((r) => (r.ok ? r.json() : [])).catch(() => [])
       ]);
       if (Array.isArray(espRes)) espRes.forEach((x) => { if (x) allIncoming.push(x); });

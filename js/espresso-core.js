@@ -319,12 +319,12 @@ function changeTemp(delta) {
   if (nuevaMeta > 105) nuevaMeta = 105;
   state.target = nuevaMeta;
   document.getElementById('valMeta').innerText = nuevaMeta;
-  fetch('http://192.168.1.68/setTemp?val=' + nuevaMeta);
+  fetch('http://192.168.1.189/setTemp?val=' + nuevaMeta);
 }
-function togglePower() { fetch('http://192.168.1.68/setPower?state=' + (state.pwr ? '0' : '1')); }
-function toggleSteam() { fetch('http://192.168.1.68/setSteam?state=' + (state.stm ? '0' : '1')); }
+function togglePower() { fetch('http://192.168.1.189/setPower?state=' + (state.pwr ? '0' : '1')); }
+function toggleSteam() { fetch('http://192.168.1.189/setSteam?state=' + (state.stm ? '0' : '1')); }
 function togglePump() {
-  fetch('http://192.168.1.68/setPump?state=' + (state.pmp ? '0' : '1'))
+  fetch('http://192.168.1.189/setPump?state=' + (state.pmp ? '0' : '1'))
     .then(r => r.text())
     .then(txt => {
       if (txt && txt.trim() === 'TANK_EMPTY') {
@@ -334,10 +334,10 @@ function togglePump() {
     .catch(() => { });
 }
 function recargarTanqueWeb() {
-  fetch('http://192.168.1.68/setTank?val=1000')
+  fetch('http://192.168.1.189/setTank?val=1000')
     .then(r => r.json())
     .then(() => mostrarToast('💧 Tanque actualizado a 1000 ml ✔', '#10b981', 2600))
-    .catch(() => mostrarToast('Sin conexión con cafetera (.68)', '#e74c3c', 2600));
+    .catch(() => mostrarToast('Sin conexión con cafetera (.189)', '#e74c3c', 2600));
 }
 let lockInputsUntil = 0;
 const valNum = (id) => String(document.getElementById(id).value).replace(',', '.').trim();
@@ -411,7 +411,7 @@ function setModoExtrac(m) {
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 3000);
-  fetch('http://192.168.1.68/setSettings?extMode=' + mVal, { signal: ctrl.signal })
+  fetch('http://192.168.1.189/setSettings?extMode=' + mVal, { signal: ctrl.signal })
     .then(r => {
       clearTimeout(timer);
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -424,7 +424,7 @@ function setModoExtrac(m) {
       clearTimeout(timer);
       lockExtModeUntil = 0;
       pendingExtModeVal = null;
-      mostrarToast('⚠️ Sin respuesta de la cafetera (.68) al cambiar modo', '#e74c3c', 3200);
+      mostrarToast('⚠️ Sin respuesta de la cafetera (.189) al cambiar modo', '#e74c3c', 3200);
       pedirDatos();
     });
 }
@@ -872,7 +872,7 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
   }
 
   return Promise.allSettled([
-    fetchCtrl('http://192.168.1.68/setSettings?' + q),
+    fetchCtrl('http://192.168.1.189/setSettings?' + q),
     ikapeSyncPromise
   ]).then((results) => {
     const osterRes = results[0].status === 'fulfilled' ? results[0].value : null;
@@ -889,7 +889,7 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
     }
     return true;
   }).catch(() => {
-    mostrarToast("⚠️ Guardado en navegador, pero sin respuesta de la cafetera (.68)", "#e74c3c", 3500);
+    mostrarToast("⚠️ Guardado en navegador, pero sin respuesta de la cafetera (.189)", "#e74c3c", 3500);
     return false;
   }).finally(() => {
     if (btnSave && !silencioso) {
@@ -920,7 +920,7 @@ function saveSettings() {
     ['offset', 'offset']
   ]);
   q += `&dMin=${dMin}&pLim=${pLim.toFixed(1)}&ffGain=${ffGain.toFixed(1)}&fTgtEn=${fTgtEn}&fTgt=${fTgt.toFixed(1)}`;
-  fetch('http://192.168.1.68/setSettings?' + q).then(() => {
+  fetch('http://192.168.1.189/setSettings?' + q).then(() => {
     mostrarToast("Ajustes Guardados!", "#10b981", 3000);
   });
 }
@@ -941,7 +941,7 @@ function lanzarPreFlushWeb(sec = 4) {
   }
   const ctrl = new AbortController();
   const tid = setTimeout(() => ctrl.abort(), 3500);
-  fetch(`http://192.168.1.68/preFlush?sec=${flushSec}`, { signal: ctrl.signal })
+  fetch(`http://192.168.1.189/preFlush?sec=${flushSec}`, { signal: ctrl.signal })
     .then((r) => {
       clearTimeout(tid);
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -960,7 +960,7 @@ function lanzarPreFlushWeb(sec = 4) {
         btn.textContent = '💧 PRE-FLUSH 4s';
       }
       if (typeof mostrarToast === 'function') {
-        mostrarToast('⚠️ No se pudo iniciar Pre-flush en .68', '#ef4444', 3200);
+        mostrarToast('⚠️ No se pudo iniciar Pre-flush en .189', '#ef4444', 3200);
       }
     });
 }
@@ -1170,7 +1170,7 @@ async function establecerMoliendaManual(nextVal, source = 'web') {
   };
 
   const gStr = g.toFixed(1);
-  const reqs = [fetchCtrl('http://192.168.1.68/setSettings?grind=' + encodeURIComponent(gStr))];
+  const reqs = [fetchCtrl('http://192.168.1.189/setSettings?grind=' + encodeURIComponent(gStr))];
   if (activeBean || source === 'save_to_bean') {
     reqs.push(fetchCtrl('http://192.168.1.190/updateBeanGrind?grind=' + encodeURIComponent(gStr)));
   }
@@ -1184,7 +1184,7 @@ async function establecerMoliendaManual(nextVal, source = 'web') {
     if (osterOk && (results.length === 1 || ikapeOk)) {
       mostrarToast(`⚙️ DF54 fijado en ${gTxt} (Oster + Bóveda) ✔`, '#10b981', 2600);
     } else if (osterOk || ikapeOk) {
-      const okTargets = [osterOk ? 'Oster .68' : null, ikapeOk ? 'IKAPE .190' : null].filter(Boolean).join(' + ');
+      const okTargets = [osterOk ? 'Oster .189' : null, ikapeOk ? 'IKAPE .190' : null].filter(Boolean).join(' + ');
       mostrarToast(`⚙️ DF54 ${gTxt} aplicado en ${okTargets} (guardado local)`, '#f59e0b', 3000);
     } else {
       mostrarToast(`⚙️ DF54 ${gTxt} guardado local (ESP32 sin red)`, '#f59e0b', 2800);

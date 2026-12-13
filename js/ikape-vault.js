@@ -371,15 +371,15 @@ function aplicarAjusteDegassingActivo(patchJsonStr) {
     if (patch.tRatio !== undefined) q.push('tRatio=' + encodeURIComponent(patch.tRatio));
     if (patch.grind !== undefined) q.push('grind=' + encodeURIComponent(Number(patch.grind).toFixed(1)));
     if (q.length === 0) return;
-    fetch('http://192.168.1.68/setSettings?' + q.join('&'))
+    fetch('http://192.168.1.189/setSettings?' + q.join('&'))
       .then((r) => {
         if (!r.ok) throw new Error('HTTP_' + r.status);
         if (patch.grind !== undefined && typeof ajustarMoliendaManualDirecta === 'function') {
           ajustarMoliendaManualDirecta(patch.grind);
         }
-        mostrarToastIkape('✨ Ajuste post-tueste aplicado en Oster (.68) ✔', '#10b981');
+        mostrarToastIkape('✨ Ajuste post-tueste aplicado en Oster (.189) ✔', '#10b981');
       })
-      .catch(() => mostrarToastIkape('No se pudo aplicar en .68 (¿bomba activa u offline?)', '#f59e0b'));
+      .catch(() => mostrarToastIkape('No se pudo aplicar en .189 (¿bomba activa u offline?)', '#f59e0b'));
   } catch { }
 }
 
@@ -560,7 +560,7 @@ function enviarDosisFijada(dFix, label) {
   actualizarResumenGranoActivoDashboard();
 
   const enviarDirectoOster = () => {
-    fetch(`http://192.168.1.68/setDose?dose=${dFix}`).catch(() => { });
+    fetch(`http://192.168.1.189/setDose?dose=${dFix}`).catch(() => { });
     mostrarToastIkape(`${label}: ${dFix.toFixed(1)} g ✔ (enviada a Oster)`, '#10b981');
   };
 
@@ -618,7 +618,7 @@ function limpiarDosisRegistrada() {
   const ratioEl = document.getElementById('valRatio');
   if (ratioEl) ratioEl.innerText = '1:--';
   fetch('http://192.168.1.190/clearDose').then(() => cargarBovedaDesdeIkape(true)).catch(() => {
-    fetch('http://192.168.1.68/setDose?dose=0').catch(() => { });
+    fetch('http://192.168.1.189/setDose?dose=0').catch(() => { });
   });
   actualizarVistaDosis();
   mostrarToastIkape('Dosis borrada (stock restaurado si no hubo extracción)', '#94a3b8');
@@ -1086,9 +1086,9 @@ function activarBolsaEnSistema(id, nombre) {
         banner.style.display = 'block';
         if (Math.abs(delta) >= 0.05) {
           const dir = delta > 0 ? 'SUBE (más grueso)' : 'BAJA (más fino)';
-          banner.innerHTML = `✔ <b>${escapeHtmlSafe(nombre)}</b> enviada a la Oster (.68).<br>🔧 <b>Ajuste DF54:</b> ${dir} de <b>${fmtComma(res.prevGrind)}</b> a <b>${fmtComma(res.newGrind)}</b> (${delta > 0 ? '+' : ''}${fmtComma(delta)} / ${um > 0 ? '+' : ''}${um} µm) · Meta BBW base: ${res.targetWeight}g.`;
+          banner.innerHTML = `✔ <b>${escapeHtmlSafe(nombre)}</b> enviada a la Oster (.189).<br>🔧 <b>Ajuste DF54:</b> ${dir} de <b>${fmtComma(res.prevGrind)}</b> a <b>${fmtComma(res.newGrind)}</b> (${delta > 0 ? '+' : ''}${fmtComma(delta)} / ${um > 0 ? '+' : ''}${um} µm) · Meta BBW base: ${res.targetWeight}g.`;
         } else {
-          banner.innerHTML = `✔ <b>${escapeHtmlSafe(nombre)}</b> activa y sincronizada con la Oster (.68) · Mantén DF54 en <b>${fmtComma(res.newGrind)}</b>.`;
+          banner.innerHTML = `✔ <b>${escapeHtmlSafe(nombre)}</b> activa y sincronizada con la Oster (.189) · Mantén DF54 en <b>${fmtComma(res.newGrind)}</b>.`;
         }
       }
       mostrarToastIkape(`Receta «${nombre}» enviada a la Oster ✔`, '#10b981');
@@ -1385,9 +1385,9 @@ document.getElementById('beanVaultForm')?.addEventListener('submit', (e) => {
         expTime: expVal
       });
     }
-    fetch(`http://192.168.1.68/setSettings?grind=${encodeURIComponent(grindVal.toFixed(1))}&tRatio=${encodeURIComponent(ratioVal.toFixed(1))}&pre=${preVal}&pausa=${pauseVal}&expTime=${expVal}&bean=${encodeURIComponent(rawName)}`).catch(() => { });
+    fetch(`http://192.168.1.189/setSettings?grind=${encodeURIComponent(grindVal.toFixed(1))}&tRatio=${encodeURIComponent(ratioVal.toFixed(1))}&pre=${preVal}&pausa=${pauseVal}&expTime=${expVal}&bean=${encodeURIComponent(rawName)}`).catch(() => { });
     if (typeof state === 'undefined' || !state.stm) {
-      fetch(`http://192.168.1.68/setTemp?val=${Math.round(tempVal)}`).catch(() => { });
+      fetch(`http://192.168.1.189/setTemp?val=${Math.round(tempVal)}`).catch(() => { });
     }
     if (typeof actualizarUiMoliendaGlobal === 'function') actualizarUiMoliendaGlobal();
   }
