@@ -51,7 +51,15 @@ const requiredIds = [
   'poHistoryPanel',
   'poHistoryList',
   'btnToggleGoldShot',
-  'poGeminiResultBox'
+  'poGeminiResultBox',
+  'geminiQaTasteGroup',
+  'geminiQaBodySel',
+  'geminiQaFinishSel',
+  'geminiQaFlowSel',
+  'geminiQaPrepGroup',
+  'geminiResSensoryBox',
+  'poGeminiTasteSel',
+  'poGeminiNoteInp'
 ];
 for (const id of requiredIds) {
   assert(html.includes(`id="${id}"`), `Falta id="${id}" en index.html`);
@@ -204,17 +212,55 @@ const gem = require(path.join(jsDir, 'gemini-analyzer.js'));
   const prompt = gem.construirPromptAnalisisExtraccion({
     shotLabel: '#7',
     dateTimeStr: '07/12/2026 10:15:00',
-    log: { duration: 28.5, maxP: 9.1, maxT: 93.4, temp: [93.0, 92.2, 93.1], pres: [2.5, 8.9, 9.1], weight: [0.0, 4.2, 36.2] },
-    stats: { n: 3, temps: [93.0, 92.2, 93.1], press: [2.5, 8.9, 9.1], weights: [0.0, 4.2, 36.2], flowArr: [0, 1.4, 2.1], maxW: 36.2, endW: 36.2, finalRatio: 2.01, ebfPct: 49.7, avgTVal: 92.8, minTVal: 92.2, maxTVal: 93.1, deltaTVal: 0.9, peakPVal: 9.1, avgPMain: 9.0, mainPresSec: 20, avgFlow: 1.7, peakFlow: 2.1, firstDropSec: 6.5 },
-    meta: { extMode: 1, grind: 2.4, sTemp: 94, sPres: 92 },
+    log: {
+      duration: 28.5, maxP: 9.1, maxT: 93.4,
+      temp: [93.0, 91.8, 92.0, 92.5, 92.9, 93.2, 93.4, 93.5],
+      pres: [2.5, 2.8, 1.8, 4.5, 8.9, 9.1, 8.9, 8.2],
+      weight: [0.0, 0.0, 0.1, 0.5, 4.2, 12.0, 24.5, 36.2]
+    },
+    stats: {
+      n: 8,
+      temps: [93.0, 91.8, 92.0, 92.5, 92.9, 93.2, 93.4, 93.5],
+      press: [2.5, 2.8, 1.8, 4.5, 8.9, 9.1, 8.9, 8.2],
+      weights: [0.0, 0.0, 0.1, 0.5, 4.2, 12.0, 24.5, 36.2],
+      flowArr: [0, 0, 0.1, 0.8, 1.4, 2.0, 2.4, 2.9],
+      maxW: 36.2, endW: 36.2, finalRatio: 2.01, ebfPct: 49.7,
+      avgTVal: 92.8, minTVal: 91.8, maxTVal: 93.5, deltaTVal: 1.7,
+      peakPVal: 9.1, avgPMain: 8.9, mainPresSec: 20, avgFlow: 1.7, peakFlow: 2.9, firstDropSec: 1.5
+    },
+    meta: { extMode: 1, bbwProf: 2, grind: 2.4, sTemp: 94, sPres: 92, ffGain: 7.5, fTgtEn: 1, fTgt: 1.8, groupWarm: 1, preFlush: 1 },
     dosis: 18.0,
     recipe: { temp: 93, ratio: 2.0, expTime: 30, pre: 3, pausa: 3, bPreP: 3.0, bMaxP: 9.0, pLim: 9.5, grind: 2.4 },
-    beanCtx: { name: 'Colombia Huila', roaster: 'Origen', roastLevel: 'Medio-Claro', origin: 'Huila' },
-    waterChem: { profileLabel: 'Espresso RO', baseKh: 0, baseGh: 0, actualKh: 45, actualGh: 65, approxTds: 110, dropsA: 12, dropsB: 18, volMl: 800 }
+    beanCtx: { name: 'Colombia Huila', roaster: 'Origen', roastLevel: 'Medio-Claro', origin: 'Huila', freshDays: '4', roastDate: '2026-12-12' },
+    waterChem: { profileLabel: 'Espresso RO', baseKh: 0, baseGh: 0, actualKh: 45, actualGh: 65, approxTds: 110, dropsA: 12, dropsB: 18, volMl: 800 },
+    sensoryQa: {
+      taste: 'sour_bitter',
+      body: 'medium',
+      finish: 'dry_astringent',
+      flowVisual: 'early_blonding',
+      prep: ['wdt', 'milk_drink']
+    },
+    userNote: 'Ligero sabor astringente al final'
   });
   assert(prompt.includes('Molino DF54: 2,4 en escala web (equivale a 24 en dial físico 0–90)'), 'Prompt debe incluir DF54 en ambas escalas');
+  assert(prompt.includes('Canasta ALIKISS'), 'Prompt debe reflejar canasta bbwProf=2');
+  assert(prompt.includes('Feed-Forward térmico=7.5') && prompt.includes('lazo caudal=ACTIVO (1.8 g/s)'), 'Prompt debe incluir ffGain y lazo de caudal');
+  assert(prompt.includes('EVALUACIÓN SENSORIAL Y PREPARACIÓN REPORTADA'), 'Prompt debe incluir cuestionario sensorial');
+  assert(prompt.includes('Mixto ácido + amargo seco') && prompt.includes('Seco / astringente') && prompt.includes('bebida con leche'), 'Prompt debe incluir respuestas del cuestionario');
+  assert(prompt.includes('MUY FRESCO: CO2 alto'), 'Prompt debe interpretar ventana de desgasificación');
+  assert(prompt.includes('Dinámica cabeza→cola y térmica'), 'Prompt debe incluir dinámica de fases de la curva');
   assert(prompt.includes('CURVA TEMPORAL COMPLETA'), 'Prompt debe incluir curva temporal');
   assert(prompt.includes('Colombia Huila'), 'Prompt debe incluir datos del grano');
+
+  const phaseM = gem.calcularMetricasFasesCurva(
+    { duration: 4.0, temp: [93.0, 91.5, 92.5, 94.0], pres: [2.5, 1.8, 5.2, 9.1], weight: [0, 0.1, 1.5, 8.0] },
+    { firstDropSec: 1.0, flowArr: [0, 0.2, 1.4, 2.2] },
+    { target: 93, pre: 1, pausa: 1 },
+    { temp: 93, pre: 1, pausa: 1 }
+  );
+  assert.equal(phaseM.rampTo4BarSec, 1.0);
+  assert.equal(phaseM.earlyThermalDrop, 1.5);
+  assert.equal(phaseM.maxThermalOvershoot, 1.0);
 
   const extracted = gem.extractInteractionOutputText({
     status: 'completed',
@@ -226,6 +272,11 @@ const gem = require(path.join(jsDir, 'gemini-analyzer.js'));
   const parsed = gem.parseGeminiAnalysisPayload(extracted);
   assert.equal(parsed.structured, true);
   assert.equal(parsed.data.score_overall, 91);
+
+  const extractedOutputs = gem.extractInteractionOutputText({
+    outputs: [{ type: 'text', text: '{"verdict_title":"OK outputs","score_overall":88}' }]
+  });
+  assert.equal(gem.parseGeminiAnalysisPayload(extractedOutputs).data.score_overall, 88);
 
   const diffs = gem.calcularCambiosSugeridosGemini(
     { temp: 93, ratio: 2.0, expTime: 30, pre: 3, pausa: 3, bPreP: 3.0, bMaxP: 9.0, pLim: 9.5, grind: 2.5 },
@@ -243,10 +294,15 @@ const gem = require(path.join(jsDir, 'gemini-analyzer.js'));
     elapsed: 165,
     peakFlow: 5.8,
     avgFlow: 1.45,
-    weight: [0, 45, 140, 238.5],
-    flow: [0, 4.2, 5.8, 0.5]
+    weight: [0, 45, 90, 140, 195, 220, 232, 236, 238, 238.5],
+    flow: [0, 4.2, 2.5, 5.8, 3.2, 1.5, 0.8, 0.3, 0.1, 0]
+  }, {
+    sensory: { taste: 'bitter_dry', note: 'Cama fangosa al final' },
+    beanCtx: { name: 'Etiopia Sidamo', origin: 'Sidamo', roastLevel: 'Claro', freshDays: '12' },
+    waterChem: { profileLabel: 'Filtro SCA', actualKh: 28, actualGh: 55, approxTds: 83 }
   });
   assert(poPrompt.includes('Etiopia Sidamo') && poPrompt.includes('238.5g') && poPrompt.includes('5.8 g/s'), 'Prompt Pour-Over incompleto');
+  assert(poPrompt.includes('Cama fangosa al final') && poPrompt.includes('Cinética de vertido') && poPrompt.includes('Filtro SCA'), 'Prompt Pour-Over debe incluir sensorial, cinética y agua RO');
 }
 console.log('   ✔ Prompt, parseo Interactions API y diff de receta Gemini verificados (Espresso + Pour-Over)');
 
@@ -401,10 +457,10 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     assert.equal(ctx2.vaultActiveBeanId, 1);
 
     await new Promise((r) => setTimeout(r, 20));
-    assert(fetchedUrls.some((u) => u.includes('192.168.1.68/setSettings?') && u.includes('bbwProf=2') && u.includes('extMode=1') && u.includes('Canasta%20ALIKISS')),
-      'saveBbw tras seleccionar ALIKISS debe enviar bbwProf=2 y Canasta ALIKISS a .68');
+    assert(fetchedUrls.some((u) => u.includes('192.168.1.189/setSettings?') && u.includes('bbwProf=2') && u.includes('extMode=1') && u.includes('Canasta%20ALIKISS')),
+      'saveBbw tras seleccionar ALIKISS debe enviar bbwProf=2 y Canasta ALIKISS a .189');
     assert(fetchedUrls.some((u) => u.includes('192.168.1.190/selectBean?id=1&apply=0')),
-      'Debe seleccionar Canasta ALIKISS (id=1) en IKAPE sin sobrescribir .68');
+      'Debe seleccionar Canasta ALIKISS (id=1) en IKAPE sin sobrescribir .189');
     assert(fetchedUrls.some((u) => u.includes('192.168.1.190/saveBean?id=1&skipOster=1')),
       'Debe guardar cambios de ALIKISS en bean id=1 con skipOster=1');
     assert(!fetchedUrls.some((u) => u.includes('/saveBean?id=0') || u.includes('Canasta%20IKAPE')),
@@ -415,7 +471,7 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     getEl('wGrind').value = '2.3';
     vm.runInContext('saveBbw(false, true);', ctx2);
     await new Promise((r) => setTimeout(r, 20));
-    assert(fetchedUrls.some((u) => u.includes('192.168.1.68/setSettings?') && u.includes('bbwProf=2') && u.includes('grind=2.3') && u.includes('Canasta%20ALIKISS')));
+    assert(fetchedUrls.some((u) => u.includes('192.168.1.189/setSettings?') && u.includes('bbwProf=2') && u.includes('grind=2.3') && u.includes('Canasta%20ALIKISS')));
     assert(fetchedUrls.some((u) => u.includes('192.168.1.190/saveBean?id=1&skipOster=1') && u.includes('grindDf54=2.3')));
     const storedProfiles = JSON.parse(storageMap.get('bbw_profiles'));
     assert.equal(storedProfiles[1].bean, 'Canasta IKAPE 19g');
@@ -437,8 +493,8 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     assert.equal(getEl('btnQuickBasket1').getAttribute('aria-pressed'), 'true');
     assert.equal(getEl('btnQuickBasket2').getAttribute('aria-pressed'), 'false');
     assert.equal(ctx2.vaultActiveBeanId, 0);
-    assert(fetchedUrls.some((u) => u.includes('192.168.1.68/setSettings?') && u.includes('bbwProf=1') && u.includes('Canasta%20IKAPE')),
-      'seleccionarCanastaBbw(1) debe enviar bbwProf=1 y Canasta IKAPE a .68');
+    assert(fetchedUrls.some((u) => u.includes('192.168.1.189/setSettings?') && u.includes('bbwProf=1') && u.includes('Canasta%20IKAPE')),
+      'seleccionarCanastaBbw(1) debe enviar bbwProf=1 y Canasta IKAPE a .189');
     console.log('   ✔ Normalización DF54, aislamiento IKAPE/ALIKISS y selector BBW externo verificados');
     console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
   })().catch((err) => {

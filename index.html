@@ -828,6 +828,23 @@
               onclick="limpiarHistorialPourover()">🗑️ Vaciar</button>
           </div>
         </div>
+        <div class="gemini-po-sensory-bar" role="group" aria-label="Contexto sensorial opcional para analizar Pour-Over con Gemini">
+          <div class="gemini-po-sensory-field">
+            <label for="poGeminiTasteSel">✨ Feedback para IA Pour-Over</label>
+            <select id="poGeminiTasteSel" name="poGeminiTaste">
+              <option value="">Sin calificar (solo curva)</option>
+              <option value="sour">🍋 Agrio / salado (sub-extraído)</option>
+              <option value="balanced">⚖️ Dulce / equilibrado</option>
+              <option value="bitter_dry">🪵 Amargo / seco / astringente</option>
+              <option value="watery_channel">💧 Aguado / canalizado</option>
+            </select>
+          </div>
+          <div class="gemini-po-sensory-field is-note">
+            <label for="poGeminiNoteInp">Observación del filtrado (opcional)</label>
+            <input type="text" id="poGeminiNoteInp" name="poGeminiNote" maxlength="180"
+              placeholder="Ej. cama fangosa al final, 92°C, poco cuerpo, filtro Abaca">
+          </div>
+        </div>
         <div id="poHistoryList" class="po-history-grid">
           <div style="color:var(--muted); font-size:12px;">Sin filtrados guardados aún. Al terminar un Pour-Over se guardará aquí y en IKAPE (.190).</div>
         </div>
@@ -1271,10 +1288,77 @@
           <button type="button" id="btnCloseGeminiPanel" class="taste-undo-btn" aria-label="Ocultar panel Gemini">Ocultar</button>
         </div>
 
+        <div class="gemini-qa-card" aria-label="Cuestionario sensorial y preparación para Gemini">
+          <div class="gemini-qa-head">
+            <span class="gemini-qa-title">🧪 Entrenamiento Sensorial &amp; Preparación</span>
+            <div class="gemini-qa-head-right">
+              <span id="geminiQaSummaryChip" class="gemini-qa-chip">Opcional · 0/5</span>
+              <button type="button" id="btnClearGeminiQa" class="taste-undo-btn" hidden>Limpiar</button>
+            </div>
+          </div>
+
+          <fieldset class="gemini-qa-fieldset">
+            <legend>1. ¿Qué sabor dominó en taza?</legend>
+            <div id="geminiQaTasteGroup" class="gemini-qa-pills">
+              <button type="button" class="gemini-qa-pill" data-qa-taste="sour_sharp" aria-pressed="false">🍋 Agrio / punzante</button>
+              <button type="button" class="gemini-qa-pill" data-qa-taste="bright_acid" aria-pressed="false">🍊 Acidez viva</button>
+              <button type="button" class="gemini-qa-pill" data-qa-taste="balanced" aria-pressed="false">⚖️ Dulce / equilibrado</button>
+              <button type="button" class="gemini-qa-pill" data-qa-taste="sour_bitter" aria-pressed="false">⚡ Ácido + amargo</button>
+              <button type="button" class="gemini-qa-pill" data-qa-taste="bitter_dry" aria-pressed="false">🪵 Amargo / seco</button>
+              <button type="button" class="gemini-qa-pill" data-qa-taste="hollow_watery" aria-pressed="false">💧 Aguado / vacío</button>
+            </div>
+          </fieldset>
+
+          <div class="gemini-qa-select-grid">
+            <div class="gemini-field">
+              <label for="geminiQaBodySel">2. Cuerpo / Textura</label>
+              <select id="geminiQaBodySel" name="geminiQaBody">
+                <option value="">No especificado</option>
+                <option value="light">Ligero / tipo té</option>
+                <option value="medium">Medio / sedoso</option>
+                <option value="creamy">Cremoso / redondo</option>
+                <option value="heavy">Denso / siruposo</option>
+              </select>
+            </div>
+            <div class="gemini-field">
+              <label for="geminiQaFinishSel">3. Retrogusto / Final</label>
+              <select id="geminiQaFinishSel" name="geminiQaFinish">
+                <option value="">No especificado</option>
+                <option value="sweet_clean">Limpio y dulce</option>
+                <option value="short_flat">Corto / se apaga rápido</option>
+                <option value="dry_astringent">Seco / astringente</option>
+                <option value="ashy_harsh">Áspero / quemado</option>
+              </select>
+            </div>
+            <div class="gemini-field">
+              <label for="geminiQaFlowSel">4. Flujo visual / Crema</label>
+              <select id="geminiQaFlowSel" name="geminiQaFlow">
+                <option value="">No especificado</option>
+                <option value="even_mouse_tail">Parejo (cola de ratón)</option>
+                <option value="slow_choked">Lento / goteo trabado</option>
+                <option value="early_blonding">Blonding rápido al final</option>
+                <option value="spritz_channel">Salpicaduras / canalización</option>
+                <option value="pale_thin">Crema pálida / fina</option>
+              </select>
+            </div>
+          </div>
+
+          <fieldset class="gemini-qa-fieldset">
+            <legend>5. Preparación del puck y bebida (opcional)</legend>
+            <div id="geminiQaPrepGroup" class="gemini-qa-pills">
+              <button type="button" class="gemini-qa-pill is-prep" data-qa-prep="wdt" aria-pressed="false">🪡 WDT + Nivelado</button>
+              <button type="button" class="gemini-qa-pill is-prep" data-qa-prep="puck_screen" aria-pressed="false">🪙 Puck Screen / Papel</button>
+              <button type="button" class="gemini-qa-pill is-prep" data-qa-prep="pre_flush" aria-pressed="false">🚿 Pre-flush hecho</button>
+              <button type="button" class="gemini-qa-pill is-prep" data-qa-prep="milk_drink" aria-pressed="false">🥛 Con leche</button>
+              <button type="button" class="gemini-qa-pill is-prep" data-qa-prep="tamp_issue" aria-pressed="false">⚠️ Prep / tamp dudoso</button>
+            </div>
+          </fieldset>
+        </div>
+
         <div class="gemini-note-row">
           <label for="geminiUserNoteInp" class="visually-hidden">Nota sensorial u observación adicional para Gemini</label>
-          <input type="text" id="geminiUserNoteInp" name="geminiUserNote" maxlength="200"
-            placeholder="Nota opcional para Gemini (ej. sentí acidez seca al final, tueste hace 10 días, filtro de papel)">
+          <input type="text" id="geminiUserNoteInp" name="geminiUserNote" maxlength="240"
+            placeholder="Nota extra opcional (ej. chocolate amargo al final, 19g en IKAPE, sin filtro inferior)">
         </div>
 
         <div class="gemini-action-row">
@@ -1341,6 +1425,10 @@
             <span id="geminiResScore" class="gemini-score-badge" hidden></span>
           </div>
           <p id="geminiResSummary" class="gemini-res-summary"></p>
+          <div id="geminiResSensoryBox" class="gemini-sensory-box" hidden>
+            <strong>👅 Relación Sabor ↔ Curva Física</strong>
+            <p id="geminiResSensoryText"></p>
+          </div>
           <div class="gemini-res-columns">
             <div class="gemini-res-block">
               <h3>🔎 Hallazgos en la curva</h3>

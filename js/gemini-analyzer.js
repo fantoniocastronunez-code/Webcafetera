@@ -31,6 +31,10 @@ const GEMINI_ANALYSIS_SCHEMA = {
       type: 'string',
       description: 'Resumen claro en español (2 a 4 frases) interpretando presión, caudal, 1ª gota, temperatura, ratio y preparación.'
     },
+    sensory_correlation: {
+      type: 'string',
+      description: 'Explicación causal directa conectando el sabor, cuerpo, retrogusto y flujo percibidos con la física medida en la curva, el agua RO y la edad del grano.'
+    },
     key_findings: {
       type: 'array',
       items: { type: 'string' },
@@ -70,6 +74,7 @@ const GEMINI_ANALYSIS_SCHEMA = {
     'verdict_title',
     'score_overall',
     'diagnosis_summary',
+    'sensory_correlation',
     'key_findings',
     'recommendations',
     'puck_prep_tip',
@@ -78,16 +83,67 @@ const GEMINI_ANALYSIS_SCHEMA = {
   ]
 };
 
+const GEMINI_QA_TASTE_LABELS = {
+  sour_sharp: 'Agrio / salado / punzante (sub-extraído claro)',
+  bright_acid: 'Acidez brillante / frutal viva (falta dulzor o cuerpo)',
+  balanced: 'Dulce, redondo y equilibrado',
+  sour_bitter: 'Mixto ácido + amargo seco simultáneo (típico de canalización / extracción desigual)',
+  bitter_dry: 'Amargo, tostado seco o astringente (sobre-extraído o temperatura alta)',
+  hollow_watery: 'Aguado / plano / sin cuerpo (sub-dosis, bypass o ratio muy largo)'
+};
+
+const GEMINI_QA_BODY_LABELS = {
+  light: 'Ligero / tipo té',
+  medium: 'Medio / sedoso',
+  creamy: 'Cremoso / redondo',
+  heavy: 'Denso / siruposo'
+};
+
+const GEMINI_QA_FINISH_LABELS = {
+  sweet_clean: 'Limpio y dulce',
+  short_flat: 'Corto / se apaga rápido',
+  dry_astringent: 'Seco / astringente en lengua',
+  ashy_harsh: 'Áspero / quemado / amargor persistente'
+};
+
+const GEMINI_QA_FLOW_LABELS = {
+  even_mouse_tail: 'Uniforme (cola de ratón centrada y estable)',
+  slow_choked: 'Lento / goteo trabado de alta resistencia',
+  early_blonding: 'Blonding temprano / el chorro aceleró bruscamente al final',
+  spritz_channel: 'Salpicaduras laterales / chorros múltiples (canalización visible)',
+  pale_thin: 'Crema pálida, fina o burbujas rápidas'
+};
+
+const GEMINI_QA_PREP_LABELS = {
+  wdt: 'WDT + nivelado realizado',
+  puck_screen: 'Usó puck screen o filtro de papel',
+  pre_flush: 'Pre-flush previo realizado',
+  milk_drink: 'Preparación destinada a bebida con leche (cortado/latte)',
+  tamp_issue: 'Usuario sospecha tamp desigual o preparación irregular'
+};
+
 const GEMINI_BARISTA_SYSTEM_INSTRUCTION = [
-  'Eres un maestro barista especialista en extracción de espresso y calibración de máquinas con perfilado digital.',
-  'Analizas telemetría real de una máquina Oster 7200 PRO modificada con ESP32-S3:',
-  '- Control térmico PID a 4 Hz con termopar MAX6675 y SSR PWM de 1000ms (feed-forward 1500ms al 100% al iniciar bomba).',
-  '- Control digital de presión mediante DimmerLink 8A y transductor de presión.',
-  '- Balanza Timemore BLE en taza + balanza IKAPE BLE para dosis en grano.',
-  '- Molino principal de espresso: Turin DF54 (muelas planas 54mm). IMPORTANTE: en este firmware/web el dial 0-90 se registra en escala 0,0 a 9,0 (ej: 2,5 = 25 en el dial físico; 0,1 = ~4-11 µm según zona).',
-  '- Política habitual en modo Brew By Weight (BBW): presión principal fija en 9,0 bar con tope OPV digital en 9,5 bar (sin declinación de cola salvo indicación en Flow Profiling).',
-  'Responde siempre en español claro, directo, sin relleno y basándote exclusivamente en los datos reales del shot.',
-  'Cuando recomiendes cambios en suggested_recipe, mantén bMaxP=9.0 y pLim=9.5 si el modo es Brew By Weight, y propón ajustes realistas y graduales (ej. ±0.1–0.2 en DF54, ±1–2°C en temp, ±0.1–0.2 en ratio, ±1–2s en pre/pausa).'
+  'Eres un maestro barista Q-Grader y técnico especialista en extracción de espresso y calibración digital.',
+  'Analizas telemetría real de una máquina Oster 7200 PRO single-thermoblock modificada con ESP32-S3:',
+  '- Control térmico PID a 4 Hz (termopar MAX6675 + SSR PWM 1000ms + feed-forward configurable al flujo de bomba). Si el grupo está frío o sin pre-flush, la caída térmica inicial suele ser -2 a -4°C.',
+  '- Control digital de presión mediante DimmerLink 8A + transductor, con perfiles Brew By Weight (BBW: canasta IKAPE 19g de alta extracción o canasta ALIKISS convencional) y Flow Profiling.',
+  '- Balanza Timemore BLE en taza + balanza IKAPE BLE para dosis seca.',
+  '- Molino principal: Turin DF54 (muelas planas 54mm). En este sistema el dial físico 0–90 se guarda como 0,0 a 9,0 (ej: 2,4 = 24 físico). Escala no lineal: 0,1 paso equivale a ~9,5 µm entre 1,0–3,0; ~4,0 µm entre 3,0–5,0; ~11 µm fuera de esa zona.',
+  '',
+  'REGLAS DE DIAGNÓSTICO EXPERIMENTADO (úsales activamente cruzando curva + cuestionario sensorial):',
+  '1) Diferenciar SUB-EXTRACCIÓN vs CANALIZACIÓN vs SOBRE-EXTRACCIÓN:',
+  '   - Sabor agrio/salado + chorro rápido / caudal >2.4 g/s / primera gota <4s / tiempo flujo <16s => Sub-extracción por molienda gruesa, ratio corto o caída térmica.',
+  '   - Ácido + Amargo/Seco simultáneos o aceleración brusca en el último 30% (cola/prom > 1.40x) o caída de presión mid-shot => Canalización (puck fracture): PRIORIZA corregir WDT/tamp/pausa/pre-infusión antes que simplemente afinar el molino.',
+  '   - Amargo/astringente + caudal lento (<1.0 g/s), primera gota >11s, pico tocando OPV (>=9.3b) o T° excesiva para el tueste => Sobre-extracción: engruesa DF54 (+0,1 a +0,3), baja T° o acorta ratio.',
+  '   - Aguado/plano + tiempo correcto => Revisa dosis vs canasta (headspace IKAPE 19g), grano viejo (>35 días) o acorta ratio hacia 1:1.8–2.0.',
+  '2) Límites por tueste, frescura e IKAPE RO Water:',
+  '   - Tueste Claro/Nórdico: 92–96°C, admite ratios 1:2.2–2.6, requiere pre-infusión suave + pausa bloom (3–5s). KH ideal 25–45 ppm; si KH >60 aplana la acidez.',
+  '   - Tueste Medio: 90–94°C, ratio 1:1.9–2.2. Bebidas con leche favorecen dulzor denso (1:1.8–2.0) evitando colas pálidas.',
+  '   - Tueste Oscuro: 86–91°C, ratio 1:1.6–1.9. Temp >=93°C extrae amargor quemado con facilidad.',
+  '   - Frescura post-tueste: <6 días (CO2 activo: exige pre-infusión baja 2.5–3.0b y pausa 4–6s); >35 días (desgasificado: pide afinar DF54 -0,1 a -0,2 y algo más de carga/temp).',
+  '3) Política de receta en Brew By Weight (BBW):',
+  '   - Mantén bMaxP = 9.0 y pLim = 9.5 en suggested_recipe cuando el modo sea BBW (solo recomienda variar presión pico en Flow Profiling).',
+  '   - Propón cambios realistas, graduales y justificados en español claro, conectando cada síntoma sensorial del barista con los segundos reales de la curva.'
 ].join('\n');
 
 function sanitizeGeminiModel(rawModel) {
@@ -160,6 +216,115 @@ function construirSerieCurvaCompacta(log, stats) {
   return rows.join('\n');
 }
 
+function calcularMetricasFasesCurva(log, stats, meta, recipe) {
+  const n = Math.min(
+    (log && Array.isArray(log.temp)) ? log.temp.length : 0,
+    (log && Array.isArray(log.pres)) ? log.pres.length : 0
+  );
+  if (!n) return null;
+  const press = log.pres || [];
+  const weights = (log && Array.isArray(log.weight)) ? log.weight : ((stats && stats.weights) || []);
+  const temps = log.temp || [];
+  const flows = (stats && Array.isArray(stats.flowArr)) ? stats.flowArr : [];
+  const targetT = Number((recipe && recipe.temp) || (meta && meta.target) || 93);
+
+  const rampIdx = press.findIndex((p) => Number(p) >= 4.0);
+  const rampTo4BarSec = rampIdx >= 0 ? Number((rampIdx * 0.5).toFixed(1)) : null;
+
+  let peakP = 0;
+  let peakPIdx = -1;
+  let overPressureCount = 0;
+  for (let i = 0; i < n; i++) {
+    const pv = Number(press[i] || 0);
+    if (pv > peakP) {
+      peakP = pv;
+      peakPIdx = i;
+    }
+    if (pv >= 9.3) overPressureCount++;
+  }
+  const peakPresSec = peakPIdx >= 0 ? Number((peakPIdx * 0.5).toFixed(1)) : null;
+  const overPressureSec = Number((overPressureCount * 0.5).toFixed(1));
+
+  const firstDropSec = (stats && stats.firstDropSec !== null && stats.firstDropSec !== undefined)
+    ? Number(stats.firstDropSec)
+    : null;
+  const totalSec = Number((log && log.contactTime > 0) ? log.contactTime : ((log && log.duration) || (n * 0.5)));
+  const flowTimeSec = firstDropSec !== null ? Number(Math.max(0, totalSec - firstDropSec).toFixed(1)) : null;
+
+  const preSec = Number((recipe && recipe.pre !== undefined) ? recipe.pre : (meta && meta.pre !== undefined ? meta.pre : 3));
+  const pausaSec = Number((recipe && recipe.pausa !== undefined) ? recipe.pausa : (meta && meta.pausa !== undefined ? meta.pausa : 3));
+  const preEndIdx = Math.min(n - 1, Math.max(0, Math.round(preSec * 2)));
+  const bloomEndIdx = Math.min(n - 1, Math.max(preEndIdx, Math.round((preSec + pausaSec) * 2)));
+
+  let preInfMaxP = 0;
+  for (let i = 0; i <= preEndIdx; i++) {
+    preInfMaxP = Math.max(preInfMaxP, Number(press[i] || 0));
+  }
+  let bloomMinP = null;
+  if (pausaSec > 0 && bloomEndIdx > preEndIdx) {
+    for (let i = preEndIdx; i <= bloomEndIdx; i++) {
+      const pv = Number(press[i] || 0);
+      bloomMinP = (bloomMinP === null) ? pv : Math.min(bloomMinP, pv);
+    }
+  }
+  const preInfWeightG = (rampIdx > 0 && weights[rampIdx - 1] !== undefined)
+    ? Number(Number(weights[rampIdx - 1] || 0).toFixed(1))
+    : ((weights[preEndIdx] !== undefined) ? Number(Number(weights[preEndIdx] || 0).toFixed(1)) : 0);
+
+  const dropStartIdx = firstDropSec !== null ? Math.min(n - 1, Math.max(0, Math.round(firstDropSec * 2))) : (rampIdx >= 0 ? rampIdx : 0);
+  const postDropLen = Math.max(0, n - dropStartIdx);
+  let firstHalfFlow = null;
+  let tailFlow = null;
+  let tailAccelRatio = null;
+  let midPressAvg = null;
+  let tailPressAvg = null;
+  let tailPresDrop = null;
+
+  if (postDropLen >= 6) {
+    const midIdx = dropStartIdx + Math.floor(postDropLen * 0.5);
+    const tailStartIdx = dropStartIdx + Math.floor(postDropLen * 0.7);
+    const firstFlows = flows.slice(dropStartIdx, midIdx).filter((f) => Number.isFinite(f) && f > 0.05);
+    const tailFlows = flows.slice(tailStartIdx, n).filter((f) => Number.isFinite(f) && f >= 0);
+    if (firstFlows.length > 0 && tailFlows.length > 0) {
+      firstHalfFlow = Number((firstFlows.reduce((a, b) => a + b, 0) / firstFlows.length).toFixed(2));
+      tailFlow = Number((tailFlows.reduce((a, b) => a + b, 0) / tailFlows.length).toFixed(2));
+      tailAccelRatio = firstHalfFlow > 0.15 ? Number((tailFlow / firstHalfFlow).toFixed(2)) : null;
+    }
+    const midPres = press.slice(dropStartIdx, tailStartIdx).filter((p) => Number(p) > 2.0);
+    const tailPres = press.slice(tailStartIdx, n).filter((p) => Number(p) > 1.0);
+    if (midPres.length > 0 && tailPres.length > 0) {
+      midPressAvg = Number((midPres.reduce((a, b) => a + Number(b), 0) / midPres.length).toFixed(2));
+      tailPressAvg = Number((tailPres.reduce((a, b) => a + Number(b), 0) / tailPres.length).toFixed(2));
+      tailPresDrop = Number((midPressAvg - tailPressAvg).toFixed(2));
+    }
+  }
+
+  const validTemps = temps.map((t) => Number(t)).filter((t) => t > 20);
+  const earlyTemps = validTemps.slice(0, 20);
+  const minEarlyT = earlyTemps.length ? Math.min(...earlyTemps) : targetT;
+  const maxAllT = validTemps.length ? Math.max(...validTemps) : targetT;
+  const earlyThermalDrop = Number(Math.max(0, targetT - minEarlyT).toFixed(1));
+  const maxThermalOvershoot = Number(Math.max(0, maxAllT - targetT).toFixed(1));
+
+  return {
+    rampTo4BarSec,
+    peakPresSec,
+    overPressureSec,
+    flowTimeSec,
+    preInfMaxP: Number(preInfMaxP.toFixed(1)),
+    bloomMinP: bloomMinP !== null ? Number(bloomMinP.toFixed(1)) : null,
+    preInfWeightG,
+    firstHalfFlow,
+    tailFlow,
+    tailAccelRatio,
+    midPressAvg,
+    tailPressAvg,
+    tailPresDrop,
+    earlyThermalDrop,
+    maxThermalOvershoot
+  };
+}
+
 function construirPromptAnalisisExtraccion(ctx) {
   const c = ctx || {};
   const log = c.log || {};
@@ -170,33 +335,59 @@ function construirPromptAnalisisExtraccion(ctx) {
   const brake = c.brake || null;
   const bean = c.beanCtx || null;
   const water = c.waterChem || null;
-  const pid = c.pid || null;
+  const pid = c.pid || (meta.pid && typeof meta.pid === 'object' ? meta.pid : null);
   const recentShots = Array.isArray(c.recentShots) ? c.recentShots : [];
   const userNote = String(c.userNote || '').trim();
+  const sensory = (c.sensoryQa && typeof c.sensoryQa === 'object') ? c.sensoryQa : (meta.sensoryQa && typeof meta.sensoryQa === 'object' ? meta.sensoryQa : null);
   const recipe = c.recipe || {};
+  const phase = c.phaseMetrics || calcularMetricasFasesCurva(log, stats, meta, recipe);
 
   const shownDur = (log.contactTime > 0) ? Number(log.contactTime) : Number(log.duration || 0);
   const extModeNum = (meta.extMode !== undefined) ? Number(meta.extMode) : 1;
   const modeStr = extModeNum === 1 ? 'Brew By Weight (BBW)' : 'Flow Profiling';
+  const profVal = Number(meta.bbwProf ?? recipe.bbwProf ?? 0);
+  const basketLabel = extModeNum === 1
+    ? (profVal === 2 ? 'Canasta ALIKISS' : (profVal === 1 ? 'Canasta IKAPE 19g' : (String(meta.bean || '').toLowerCase().includes('alikiss') ? 'Canasta ALIKISS' : 'Canasta IKAPE 19g')))
+    : 'Flow Profiling Libre';
   const grindNum = Number(recipe.grind ?? meta.brewGrind ?? meta.grind ?? 2.5);
   const grind90 = Math.round(grindNum * 10);
 
   const lines = [
-    `Analiza esta extracción ${c.shotLabel || ''} de mi cafetera Oster 7200 PRO y dame un diagnóstico técnico + recomendaciones concretas para mejorar la próxima taza.`,
+    `Analiza esta extracción ${c.shotLabel || ''} de mi cafetera Oster 7200 PRO y dame un diagnóstico técnico + correlación sensorial exacta + recomendaciones concretas para mejorar la próxima taza.`,
     '',
     '=== RESUMEN DE LA EXTRACCIÓN ===',
     `- Fecha/hora: ${c.dateTimeStr || 'No registrada'}`,
-    `- Modo: ${modeStr}`,
+    `- Modo y Canasta activa: ${modeStr} · ${basketLabel}`,
     `- Dosis en seco: ${dosis > 0 ? dosis.toFixed(1) + ' g' : 'No registrada'}`,
     `- Rendimiento en taza (máx / final): ${Number(stats.maxW || 0).toFixed(1)} g / ${Number(stats.endW || 0).toFixed(1)} g`,
     `- Ratio alcanzado: ${stats.finalRatio > 0 ? '1:' + Number(stats.finalRatio).toFixed(2) + ` (EBF ${Number(stats.ebfPct || 0).toFixed(1)}%)` : 'No calculable sin dosis'}`,
     `- Duración contacto / bomba total: ${shownDur.toFixed(1)} s / ${Number(log.duration || shownDur).toFixed(1)} s (meta: ${Number(recipe.expTime || meta.expTime || 30)} s)`,
-    `- Primera gota (>=0.3g): ${stats.firstDropSec !== null && stats.firstDropSec !== undefined ? Number(stats.firstDropSec).toFixed(1) + ' s' : 'No detectada'}`,
+    `- Primera gota (>=0.3g): ${stats.firstDropSec !== null && stats.firstDropSec !== undefined ? Number(stats.firstDropSec).toFixed(1) + ' s' : 'No detectada'}${phase && phase.flowTimeSec !== null ? ` (tiempo de flujo líquido: ${phase.flowTimeSec.toFixed(1)} s)` : ''}`,
     `- Temperatura (Meta / Prom / Mín–Máx / Δ): ${Number(recipe.temp || meta.target || 93)} °C / ${Number(stats.avgTVal || 0).toFixed(1)} °C / ${Number(stats.minTVal || 0).toFixed(1)}–${Number(stats.maxTVal || 0).toFixed(1)} °C / Δ${Number(stats.deltaTVal || 0).toFixed(1)} °C`,
     `- Presión (Pico / Prom >=4b / Tiempo >=4b): ${Number(stats.peakPVal || log.maxP || 0).toFixed(1)} bar / ${Number(stats.avgPMain || 0).toFixed(1)} bar / ${Number(stats.mainPresSec || 0).toFixed(1)} s`,
     `- Caudal (Prom / Pico): ${Number(stats.avgFlow || 0).toFixed(2)} g/s / ${Number(stats.peakFlow || 0).toFixed(1)} g/s`,
     `- Estabilidad ESP32: Temp ${meta.sTemp ?? '-'}% · Presión ${meta.sPres ?? '-'}%`
   ];
+
+  if (phase) {
+    const phaseParts = [];
+    if (phase.rampTo4BarSec !== null) phaseParts.push(`rampa a >=4b en ${phase.rampTo4BarSec.toFixed(1)}s`);
+    if (phase.peakPresSec !== null) phaseParts.push(`pico a los ${phase.peakPresSec.toFixed(1)}s`);
+    if (phase.preInfMaxP > 0) phaseParts.push(`pre-inf máx ${phase.preInfMaxP.toFixed(1)}b (peso previo a 4b: ${phase.preInfWeightG.toFixed(1)}g)`);
+    if (phase.bloomMinP !== null) phaseParts.push(`mínimo en pausa bloom ${phase.bloomMinP.toFixed(1)}b`);
+    if (phase.overPressureSec > 0) phaseParts.push(`sobre-presión >=9.3b durante ${phase.overPressureSec.toFixed(1)}s`);
+    if (phaseParts.length > 0) lines.push(`- Fases de presión y bloom: ${phaseParts.join(' · ')}`);
+
+    const dynParts = [];
+    if (phase.firstHalfFlow !== null && phase.tailFlow !== null) {
+      dynParts.push(`caudal inicio→cola ${phase.firstHalfFlow.toFixed(2)}→${phase.tailFlow.toFixed(2)} g/s (${phase.tailAccelRatio !== null ? phase.tailAccelRatio.toFixed(2) + 'x' : '-'})`);
+    }
+    if (phase.tailPresDrop !== null) dynParts.push(`deriva de presión hacia el final ${phase.tailPresDrop >= 0 ? '-' : '+'}${Math.abs(phase.tailPresDrop).toFixed(1)}b`);
+    if (phase.earlyThermalDrop > 0 || phase.maxThermalOvershoot > 0) {
+      dynParts.push(`caída térmica inicial -${phase.earlyThermalDrop.toFixed(1)}°C / overshoot +${phase.maxThermalOvershoot.toFixed(1)}°C`);
+    }
+    if (dynParts.length > 0) lines.push(`- Dinámica cabeza→cola y térmica: ${dynParts.join(' · ')}`);
+  }
 
   if (c.physics) {
     lines.push(
@@ -211,41 +402,94 @@ function construirPromptAnalisisExtraccion(ctx) {
   if (diag && diag.badge) {
     lines.push(`- Diagnóstico automático previo: ${diag.badge} — ${diag.summary}`);
   }
+  if (meta.espHasAdvice) {
+    const prevG = Number(meta.espPrevGrind ?? grindNum).toFixed(1).replace('.', ',');
+    const recG = Number(meta.grind ?? grindNum).toFixed(1).replace('.', ',');
+    lines.push(`- Auto-consejo ESP32 al terminar el shot: ${meta.espGrindReason || 'Ajuste'} (sugerido ${prevG} → ${recG}, delta ${Number(meta.espGrindDelta || 0).toFixed(1)})`);
+  }
 
+  const preModeStr = Number(recipe.bPreM ?? meta.bPreM ?? 0) === 1 ? 'control por presión objetivo' : 'pulso de bomba';
+  const flowLimNum = Number(recipe.bFlowL ?? meta.bFlowL ?? 0);
+  const tailGNum = Number(recipe.bTailG ?? meta.bTailG ?? 0);
+  const tailPNum = Number(recipe.bTailP ?? meta.bTailP ?? 9.0);
   lines.push(
     '',
-    '=== RECETA Y MOLINO DF54 USADOS ===',
+    '=== RECETA, PERFIL Y MOLINO DF54 USADOS ===',
     `- Molino DF54: ${grindNum.toFixed(1).replace('.', ',')} en escala web (equivale a ${grind90} en dial físico 0–90)`,
-    `- Temperatura objetivo: ${Number(recipe.temp || 93)} °C | Ratio BBW: 1:${Number(recipe.ratio || 2.0).toFixed(1)} | Tiempo meta: ${Number(recipe.expTime || 30)} s`,
-    `- Pre-infusión: ${Number(recipe.pre ?? 3)} s a ${Number(recipe.bPreP ?? 3.0).toFixed(1)} bar (${Number(recipe.b1Drop ?? 1) ? 'corte por 1ª gota ON' : 'por tiempo'}) | Pausa Bloom: ${Number(recipe.pausa ?? 3)} s`,
-    `- Presión principal: ${Number(recipe.bMaxP ?? 9.0).toFixed(1)} bar | Tope OPV digital: ${Number(recipe.pLim ?? 9.5).toFixed(1)} bar`
+    `- Temperatura objetivo: ${Number(recipe.temp || 93)} °C | Ratio BBW: 1:${Number(recipe.ratio || 2.0).toFixed(1)} | Meta peso: ${Number(meta.tWeight || 0) > 0 ? Number(meta.tWeight).toFixed(1) + 'g' : '-'} | Tiempo meta: ${Number(recipe.expTime || 30)} s`,
+    `- Pre-infusión: ${Number(recipe.pre ?? 3)} s a ${Number(recipe.bPreP ?? 3.0).toFixed(1)} bar (${preModeStr}; ${Number(recipe.b1Drop ?? 1) ? 'corte por 1ª gota ON' : 'por tiempo'}) | Pausa Bloom: ${Number(recipe.pausa ?? 3)} s`,
+    `- Presión principal: ${Number(recipe.bMaxP ?? 9.0).toFixed(1)} bar | Tope OPV digital: ${Number(recipe.pLim ?? 9.5).toFixed(1)} bar` +
+      (tailGNum > 0 ? ` | Declinación cola: ${tailPNum.toFixed(1)}b últimos ${tailGNum}g` : '') +
+      (flowLimNum > 0 ? ` | Límite caudal: ${flowLimNum.toFixed(1)} g/s` : '')
   );
 
-  if (meta.tasteFeedback && !meta.tasteFeedback.reverted) {
-    lines.push(`- Calificación de sabor del usuario: ${meta.tasteFeedback.taste} (${meta.tasteFeedback.headline || ''})`);
+  const ffVal = meta.ffGain !== undefined ? meta.ffGain : (pid && pid.ffGain);
+  const fTgtEnVal = meta.fTgtEn !== undefined ? meta.fTgtEn : (pid && pid.fTgtEn);
+  const fTgtVal = meta.fTgt !== undefined ? meta.fTgt : (pid && pid.fTgt);
+  const groupWarmVal = meta.groupWarm !== undefined ? meta.groupWarm : (pid && pid.groupWarm);
+  const preFlushVal = meta.preFlush !== undefined ? meta.preFlush : (pid && pid.preFlush);
+  if (ffVal !== undefined || fTgtEnVal !== undefined || groupWarmVal !== undefined || preFlushVal !== undefined) {
+    lines.push(
+      `- Estado máquina / control de flujo: grupo ${Number(groupWarmVal || 0) === 1 ? 'caliente' : 'sin confirmar térmico'} · pre-flush ${Number(preFlushVal || 0) === 1 ? 'SÍ' : 'NO/sin registro'} · Feed-Forward térmico=${ffVal !== undefined ? Number(ffVal).toFixed(1) : '-'} · lazo caudal=${Number(fTgtEnVal || 0) === 1 ? `ACTIVO (${Number(fTgtVal || 1.8).toFixed(1)} g/s)` : 'OFF'}`
+    );
   }
-  if (userNote) {
-    lines.push(`- Nota sensorial / observación del usuario: "${userNote}"`);
+
+  const hasSensoryQa = Boolean(
+    sensory && (sensory.taste || sensory.body || sensory.finish || sensory.flowVisual || (Array.isArray(sensory.prep) && sensory.prep.length > 0))
+  );
+  if (hasSensoryQa || (meta.tasteFeedback && !meta.tasteFeedback.reverted) || userNote) {
+    lines.push('', '=== EVALUACIÓN SENSORIAL Y PREPARACIÓN REPORTADA POR EL BARISTA ===');
+    if (sensory && sensory.taste) {
+      lines.push(`- Sabor dominante percibido en taza: ${GEMINI_QA_TASTE_LABELS[sensory.taste] || sensory.taste}`);
+    } else if (meta.tasteFeedback && !meta.tasteFeedback.reverted) {
+      lines.push(`- Calificación de sabor previa (Asistente BBW): ${meta.tasteFeedback.taste} (${meta.tasteFeedback.headline || ''})`);
+    }
+    if (sensory && sensory.body) lines.push(`- Cuerpo / textura percibida: ${GEMINI_QA_BODY_LABELS[sensory.body] || sensory.body}`);
+    if (sensory && sensory.finish) lines.push(`- Retrogusto / final: ${GEMINI_QA_FINISH_LABELS[sensory.finish] || sensory.finish}`);
+    if (sensory && sensory.flowVisual) lines.push(`- Flujo visual / crema (naked / chorro): ${GEMINI_QA_FLOW_LABELS[sensory.flowVisual] || sensory.flowVisual}`);
+    if (sensory && Array.isArray(sensory.prep) && sensory.prep.length > 0) {
+      const prepNames = sensory.prep.map((k) => GEMINI_QA_PREP_LABELS[k] || k);
+      lines.push(`- Variables de preparación / bebida: ${prepNames.join(' · ')}`);
+    }
+    if (userNote) {
+      lines.push(`- Nota adicional del usuario: "${userNote}"`);
+    }
   }
 
   if (bean && bean.name) {
+    const fdNum = Number(bean.freshDays);
+    let freshTag = '';
+    if (bean.freshDays !== '' && Number.isFinite(fdNum)) {
+      if (fdNum < 6) freshTag = ' — MUY FRESCO: CO2 alto, riesgo de canalización/acidez picante';
+      else if (fdNum <= 25) freshTag = ' — VENTANA ÓPTIMA de desgasificación';
+      else if (fdNum <= 45) freshTag = ' — MADURO: menor CO2, pide afinar levemente';
+      else freshTag = ' — ENVEJECIDO (>45d): menos resistencia/aroma, pide más fino/caliente';
+    }
     lines.push(
       '',
       '=== GRANO UTILIZADO (BÓVEDA) ===',
       `- Café: ${bean.name}${bean.roaster ? ' (' + bean.roaster + ')' : ''}`,
       `- Origen/Varietal/Altura: ${[bean.origin, bean.variety, bean.altitude ? bean.altitude + ' msnm' : ''].filter(Boolean).join(' · ') || 'No especificado'}`,
       `- Proceso / Nivel de tueste: ${[bean.process, bean.roastLevel].filter(Boolean).join(' · ') || 'No especificado'}`,
-      `- Fecha tueste / Frescura: ${bean.roastDate ? `${bean.roastDate} (${bean.freshDays || '?'} días post-tueste)` : 'No registrada'}`,
+      `- Fecha tueste / Frescura: ${bean.roastDate ? `${bean.roastDate} (${bean.freshDays || '?'} días post-tueste${freshTag})` : 'No registrada'}`,
       `- Notas de cata / SCA: ${[bean.notes, bean.scaScore ? 'SCA ' + bean.scaScore : ''].filter(Boolean).join(' · ') || 'No especificadas'}`
     );
   }
 
   if (water) {
+    const khVal = Number(water.actualKh || 0);
+    const ghVal = Number(water.actualGh || 0);
+    let waterInterpret = '';
+    if (khVal < 25) waterInterpret = 'KH bajo (<25 ppm): poca amortiguación, acidez muy expuesta/brillante.';
+    else if (khVal <= 50) waterInterpret = 'KH equilibrado (25–50 ppm): buen balance dulzor/acidez.';
+    else waterInterpret = 'KH alto (>50 ppm): amortigua demasiado, puede apagar acidez o dar sensación tiza.';
+    if (ghVal > 85) waterInterpret += ' GH alto (>85 ppm): mayor extracción pero riesgo de sequedad/astringencia.';
     lines.push(
       '',
       '=== AGUA UTILIZADA (ÓSMOSIS INVERSA MINERALIZADA) ===',
       `- Perfil: ${water.profileLabel} | Base RO: ${water.baseKh}/${water.baseGh} ppm`,
-      `- Química resultante: ~${water.actualKh} ppm KH · ~${water.actualGh} ppm GH (~${water.approxTds} ppm TDS) con ${water.dropsA} gotas A (NaHCO3) + ${water.dropsB} gotas B (MgSO4) en ${water.volMl} ml`
+      `- Química resultante: ~${water.actualKh} ppm KH · ~${water.actualGh} ppm GH (~${water.approxTds} ppm TDS) con ${water.dropsA} gotas A (NaHCO3) + ${water.dropsB} gotas B (MgSO4) en ${water.volMl} ml`,
+      `- Interpretación amortiguación/dureza: ${waterInterpret}`
     );
   }
 
@@ -254,7 +498,7 @@ function construirPromptAnalisisExtraccion(ctx) {
       '',
       '=== AJUSTES PID Y HARDWARE ACTUALES ===',
       `- Extracción PID: Kp=${pid.kpe ?? '-'}, Ki=${pid.kie ?? '-'}, Kd=${pid.kde ?? '-'} | Transición (${pid.pmin ?? '-'}–${pid.pmax ?? '-'}b, pwrb=${pid.pwrb ?? '-'}%): Kp=${pid.kpt ?? '-'}, Ki=${pid.kit ?? '-'}, Kd=${pid.kdt ?? '-'}`,
-      `- Reposo PID: Kp=${pid.kpr ?? '-'}, Ki=${pid.kir ?? '-'}, Kd=${pid.kdr ?? '-'}, pwrr=${pid.pwrr ?? '-'}%, offset=${pid.offset ?? '-'}°C | Dimmer mín=${pid.dMin ?? '-'}%, OPV=${pid.pLim ?? '-'}b`
+      `- Reposo PID: Kp=${pid.kpr ?? '-'}, Ki=${pid.kir ?? '-'}, Kd=${pid.kdr ?? '-'}, pwrr=${pid.pwrr ?? '-'}%, offset=${pid.offset ?? '-'}°C | Dimmer mín=${pid.dMin ?? meta.dMin ?? '-'}%, OPV=${pid.pLim ?? meta.pLim ?? '-'}b`
     );
   }
 
@@ -269,9 +513,10 @@ function construirPromptAnalisisExtraccion(ctx) {
     construirSerieCurvaCompacta(log, stats),
     '',
     '=== QUÉ NECESITO EN TU RESPUESTA ===',
-    '1. Diagnóstico técnico exacto de la curva (pre-infusión, canalización o resistencia, estabilidad térmica, caudal).',
-    '2. Recomendaciones prácticas de preparación (WDT, tamp, pre-flush, agua RO) para mejorar dulzor y balance.',
-    '3. Valores sugeridos concretos para el próximo shot (Temperatura °C, Ratio BBW, Tiempo Meta s, Pre-infusión s, Pausa Bloom s, y ajuste DF54 en escala 0,0–9,0 y 0–90).'
+    '1. Correlación exacta entre lo percibido en taza (sabor/cuerpo/final/chorro) y la evidencia numérica de la curva 0.5s, agua RO, canasta y edad del grano.',
+    '2. Diagnóstico técnico preciso (separando si el problema es sub-extracción, canalización/blonding o sobre-extracción).',
+    '3. Recomendaciones concretas de preparación (WDT, puck screen/papel, pre-flush, temperatura o perfil de agua RO).',
+    '4. Valores sugeridos concretos para el próximo shot (Temperatura °C, Ratio BBW, Tiempo Meta s, Pre-infusión s, Pausa Bloom s, y ajuste DF54 en escala 0,0–9,0 y 0–90).'
   );
 
   return lines.join('\n');
@@ -281,6 +526,17 @@ function extractInteractionOutputText(interaction) {
   if (!interaction || typeof interaction !== 'object') return '';
   if (typeof interaction.output_text === 'string' && interaction.output_text.trim()) {
     return interaction.output_text.trim();
+  }
+  if (Array.isArray(interaction.outputs)) {
+    for (let i = interaction.outputs.length - 1; i >= 0; i--) {
+      const out = interaction.outputs[i];
+      if (!out) continue;
+      if (typeof out.text === 'string' && out.text.trim()) return out.text.trim();
+      if (Array.isArray(out.content)) {
+        const parts = out.content.filter((x) => x && typeof x.text === 'string').map((x) => x.text);
+        if (parts.length > 0) return parts.join('\n').trim();
+      }
+    }
   }
   if (Array.isArray(interaction.steps)) {
     const chunks = [];
@@ -423,7 +679,7 @@ function recolectarContextoShotParaGemini(idxOverride = null) {
   const recentShots = [];
   if (typeof globalHistory !== 'undefined' && Array.isArray(globalHistory)) {
     const targetBean = String(beanNameHint || '').trim().toLowerCase();
-    for (let i = 0; i < globalHistory.length && recentShots.length < 3; i++) {
+    for (let i = 0; i < globalHistory.length && recentShots.length < 4; i++) {
       if (i === idx || !globalHistory[i] || globalHistory[i].isSteam) continue;
       const it = globalHistory[i];
       const im = (typeof metaPorShot !== 'undefined' && metaPorShot[i]) || it.savedMeta || {};
@@ -431,12 +687,16 @@ function recolectarContextoShotParaGemini(idxOverride = null) {
       if (targetBean && ib && ib !== targetBean) continue;
       const d = parseFloat((typeof dosisPorShot !== 'undefined' && dosisPorShot[i]) || it.savedDose || it.dose || 0) || 0;
       const st = (typeof calcularAnalisisShot === 'function') ? calcularAnalisisShot(it, d) : {};
-      const tf = (im.tasteFeedback && !im.tasteFeedback.reverted) ? ` · Sabor: ${im.tasteFeedback.taste}` : '';
+      const tasteKey = (im.sensoryQa && im.sensoryQa.taste) || (im.tasteFeedback && !im.tasteFeedback.reverted ? im.tasteFeedback.taste : '');
+      const tf = tasteKey ? ` · Sabor: ${tasteKey}` : '';
+      const ratioStr = (d > 0 && st.finalRatio > 0) ? ` (1:${st.finalRatio.toFixed(2)})` : '';
+      const flowStr = st.avgFlow > 0 ? ` · ${st.avgFlow.toFixed(2)}g/s` : '';
+      const dropStr = (st.firstDropSec !== null && st.firstDropSec !== undefined) ? ` · 1ªg ${st.firstDropSec.toFixed(1)}s` : '';
       recentShots.push(
         `Shot #${globalHistory.length - i}: ${Number(it.duration || 0).toFixed(1)}s, ` +
-        `${d > 0 ? d.toFixed(1) + 'g→' : ''}${Number(st.maxW || 0).toFixed(1)}g, ` +
+        `${d > 0 ? d.toFixed(1) + 'g→' : ''}${Number(st.maxW || 0).toFixed(1)}g${ratioStr}, ` +
         `Pico ${Number(it.maxP || 0).toFixed(1)}b, Temp ${Number(st.avgTVal || it.maxT || 0).toFixed(1)}°C` +
-        `${im.grind !== undefined ? `, DF54 ${String(im.grind).replace('.', ',')}` : ''}${tf}`
+        `${flowStr}${dropStr}${im.grind !== undefined ? `, DF54 ${String(im.grind).replace('.', ',')}` : ''}${tf}`
       );
     }
   }
@@ -448,8 +708,13 @@ function recolectarContextoShotParaGemini(idxOverride = null) {
   const dateTimeStr = (typeof formatearFechaHoraShot === 'function' && dtIso)
     ? formatearFechaHoraShot(dtIso, false)
     : '';
-  const noteEl = document.getElementById('geminiUserNoteInp');
+  const noteEl = typeof document !== 'undefined' ? document.getElementById('geminiUserNoteInp') : null;
   const userNote = noteEl ? noteEl.value.trim() : '';
+  const domQa = (typeof document !== 'undefined') ? leerSensoryQaDesdeDom(meta) : null;
+  const sensoryQa = (domQa && (domQa.taste || domQa.body || domQa.finish || domQa.flowVisual || (domQa.prep && domQa.prep.length > 0)))
+    ? domQa
+    : ((meta && meta.sensoryQa) || (meta && meta.geminiAnalysis && meta.geminiAnalysis.sensoryQa) || null);
+  const phaseMetrics = calcularMetricasFasesCurva(log, stats, meta, recipe);
 
   return {
     idx,
@@ -463,10 +728,12 @@ function recolectarContextoShotParaGemini(idxOverride = null) {
     brake,
     recipe,
     physics,
+    phaseMetrics,
     beanCtx,
     waterChem,
     pid,
     recentShots,
+    sensoryQa,
     userNote
   };
 }
@@ -551,6 +818,111 @@ function syncGeminiConfigUi() {
   }
 }
 
+function mapTasteFeedbackToQaTaste(tf) {
+  if (!tf || tf.reverted) return '';
+  const k = String(tf.taste || '');
+  if (k === 'sour_high' || k === 'sour') return 'sour_sharp';
+  if (k === 'sour_low') return 'bright_acid';
+  if (k === 'chan_mixed') return 'sour_bitter';
+  if (k === 'balanced') return 'balanced';
+  if (k === 'bitter_low' || k === 'bitter_high' || k === 'bitter') return 'bitter_dry';
+  return '';
+}
+
+function leerSensoryQaDesdeDom() {
+  if (typeof document === 'undefined') return null;
+  let taste = '';
+  document.querySelectorAll('#geminiQaTasteGroup .gemini-qa-pill').forEach((btn) => {
+    if (btn.getAttribute('aria-pressed') === 'true') {
+      taste = btn.getAttribute('data-qa-taste') || '';
+    }
+  });
+  const prep = [];
+  document.querySelectorAll('#geminiQaPrepGroup .gemini-qa-pill').forEach((btn) => {
+    if (btn.getAttribute('aria-pressed') === 'true') {
+      const k = btn.getAttribute('data-qa-prep');
+      if (k) prep.push(k);
+    }
+  });
+  const body = document.getElementById('geminiQaBodySel')?.value || '';
+  const finish = document.getElementById('geminiQaFinishSel')?.value || '';
+  const flowVisual = document.getElementById('geminiQaFlowSel')?.value || '';
+  return { taste, body, finish, flowVisual, prep };
+}
+
+function actualizarChipSensoryQa() {
+  const chip = document.getElementById('geminiQaSummaryChip');
+  const clrBtn = document.getElementById('btnClearGeminiQa');
+  const qa = leerSensoryQaDesdeDom();
+  if (!qa) return;
+  let count = 0;
+  if (qa.taste) count++;
+  if (qa.body) count++;
+  if (qa.finish) count++;
+  if (qa.flowVisual) count++;
+  if (qa.prep && qa.prep.length > 0) count++;
+  if (chip) {
+    chip.textContent = count > 0 ? `✓ ${count}/5 completado${count === 1 ? '' : 's'}` : 'Opcional · 0/5';
+    chip.classList.toggle('is-filled', count > 0);
+  }
+  if (clrBtn) {
+    clrBtn.hidden = count === 0;
+  }
+}
+
+function escribirSensoryQaEnDom(qa, meta) {
+  if (typeof document === 'undefined') return;
+  const effective = (qa && typeof qa === 'object') ? qa : {
+    taste: mapTasteFeedbackToQaTaste(meta && meta.tasteFeedback),
+    body: '',
+    finish: '',
+    flowVisual: '',
+    prep: (meta && Number(meta.preFlush) === 1) ? ['pre_flush'] : []
+  };
+  document.querySelectorAll('#geminiQaTasteGroup .gemini-qa-pill').forEach((btn) => {
+    const match = Boolean(effective.taste && btn.getAttribute('data-qa-taste') === effective.taste);
+    btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+  });
+  const prepSet = new Set(Array.isArray(effective.prep) ? effective.prep : []);
+  document.querySelectorAll('#geminiQaPrepGroup .gemini-qa-pill').forEach((btn) => {
+    const match = prepSet.has(btn.getAttribute('data-qa-prep'));
+    btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+  });
+  const bodyEl = document.getElementById('geminiQaBodySel');
+  if (bodyEl) bodyEl.value = effective.body || '';
+  const finEl = document.getElementById('geminiQaFinishSel');
+  if (finEl) finEl.value = effective.finish || '';
+  const flEl = document.getElementById('geminiQaFlowSel');
+  if (flEl) flEl.value = effective.flowVisual || '';
+  actualizarChipSensoryQa();
+}
+
+function refrescarPreviewPromptSiAbierto() {
+  const wrap = document.getElementById('geminiPromptPreviewWrap');
+  const area = document.getElementById('geminiPromptPreviewText');
+  if (!wrap || wrap.hidden || !area) return;
+  const ctx = recolectarContextoShotParaGemini();
+  area.value = ctx ? construirPromptAnalisisExtraccion(ctx) : '';
+}
+
+function persistirSensoryQaEnShotActivo() {
+  const qa = leerSensoryQaDesdeDom();
+  if (!qa) return;
+  const ctx = (typeof obtenerContextoShotActivoParaSabor === 'function')
+    ? obtenerContextoShotActivoParaSabor()
+    : null;
+  if (!ctx || !ctx.log) return;
+  const nextMeta = { ...(ctx.meta || {}), sensoryQa: qa };
+  if (typeof activeReportMeta !== 'undefined') activeReportMeta = nextMeta;
+  if (ctx.idx !== null && ctx.idx !== undefined && typeof globalHistory !== 'undefined' && globalHistory[ctx.idx]) {
+    if (typeof metaPorShot !== 'undefined') metaPorShot[ctx.idx] = nextMeta;
+    globalHistory[ctx.idx].savedMeta = nextMeta;
+    if (typeof persistirHistorialLocal === 'function') persistirHistorialLocal();
+  } else if (typeof pendingShotMeta !== 'undefined' && pendingShotMeta) {
+    pendingShotMeta = { ...pendingShotMeta, sensoryQa: qa };
+  }
+}
+
 function renderizarPanelGeminiModal(cfg) {
   const panel = document.getElementById('chartGeminiPanel');
   const headerBtn = document.getElementById('btnAnalyzeShotGemini');
@@ -575,6 +947,8 @@ function renderizarPanelGeminiModal(cfg) {
   if (noteInp && document.activeElement !== noteInp) {
     noteInp.value = (cached && cached.userNote) ? cached.userNote : '';
   }
+  const savedQa = (meta && meta.sensoryQa) || (cached && cached.sensoryQa) || null;
+  escribirSensoryQaEnDom(savedQa, meta);
 
   const webStatusEl = document.getElementById('geminiWebShortcutStatus');
   if (webStatusEl) {
@@ -615,6 +989,8 @@ function renderizarResultadoGemini(analysis, meta) {
   const scoreEl = document.getElementById('geminiResScore');
   const metaEl = document.getElementById('geminiResMeta');
   const summaryEl = document.getElementById('geminiResSummary');
+  const sensoryBox = document.getElementById('geminiResSensoryBox');
+  const sensoryText = document.getElementById('geminiResSensoryText');
   const findingsList = document.getElementById('geminiResFindings');
   const recsList = document.getElementById('geminiResRecs');
   const tipsRow = document.getElementById('geminiResTips');
@@ -636,6 +1012,7 @@ function renderizarResultadoGemini(analysis, meta) {
     if (titleEl) titleEl.textContent = '✨ Análisis de Gemini';
     if (scoreEl) scoreEl.hidden = true;
     if (summaryEl) summaryEl.hidden = true;
+    if (sensoryBox) sensoryBox.hidden = true;
     if (findingsList) findingsList.parentElement.hidden = true;
     if (recsList) recsList.parentElement.hidden = true;
     if (tipsRow) tipsRow.hidden = true;
@@ -664,6 +1041,11 @@ function renderizarResultadoGemini(analysis, meta) {
   if (summaryEl) {
     summaryEl.hidden = false;
     summaryEl.textContent = d.diagnosis_summary || '';
+  }
+  if (sensoryBox && sensoryText) {
+    const corr = String(d.sensory_correlation || '').trim();
+    sensoryBox.hidden = !corr;
+    sensoryText.textContent = corr;
   }
 
   if (findingsList) {
@@ -777,6 +1159,13 @@ function abrirPanelGeminiEnModal(autoRunIfKey = false) {
 
   const ctx = recolectarContextoShotParaGemini();
   const existing = (ctx && ctx.meta && ctx.meta.geminiAnalysis) ? ctx.meta.geminiAnalysis : null;
+  if (ctx && ctx.meta) {
+    const domQa = leerSensoryQaDesdeDom();
+    const domEmpty = !domQa || (!domQa.taste && !domQa.body && !domQa.finish && !domQa.flowVisual && (!domQa.prep || domQa.prep.length === 0));
+    if (domEmpty) {
+      escribirSensoryQaEnDom(ctx.meta.sensoryQa || (existing && existing.sensoryQa) || null, ctx.meta);
+    }
+  }
   if (existing) renderizarResultadoGemini(existing, ctx.meta);
 
   requestAnimationFrame(() => {
@@ -838,7 +1227,9 @@ async function ejecutarAnalisisGeminiDirecto() {
       useStructured: true
     });
     result.userNote = ctx.userNote;
-    const updatedMeta = guardarAnalisisGeminiEnShot(ctx.idx, ctx.meta, result);
+    result.sensoryQa = ctx.sensoryQa || null;
+    const baseMeta = ctx.sensoryQa ? { ...(ctx.meta || {}), sensoryQa: ctx.sensoryQa } : ctx.meta;
+    const updatedMeta = guardarAnalisisGeminiEnShot(ctx.idx, baseMeta, result);
     renderizarResultadoGemini(result, updatedMeta);
     if (typeof mostrarToast === 'function') {
       mostrarToast('✨ Análisis Gemini completado ✔', '#10b981', 2600);
@@ -856,6 +1247,7 @@ async function ejecutarAnalisisGeminiDirecto() {
 
 async function abrirEnGeminiProWeb() {
   if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+  persistirSensoryQaEnShotActivo();
   const ctx = recolectarContextoShotParaGemini();
   if (!ctx) return;
   const promptText = construirPromptAnalisisExtraccion(ctx);
@@ -881,6 +1273,7 @@ async function abrirEnGeminiProWeb() {
 
 async function compartirExtraccionAGemini() {
   if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+  persistirSensoryQaEnShotActivo();
   const ctx = recolectarContextoShotParaGemini();
   if (!ctx) return;
   const promptText = construirPromptAnalisisExtraccion(ctx);
@@ -994,6 +1387,52 @@ async function revertirRecetaSugeridaGemini() {
   document.getElementById('btnApplyGeminiRecipe')?.addEventListener('click', aplicarRecetaSugeridaGemini);
   document.getElementById('btnRevertGeminiRecipe')?.addEventListener('click', revertirRecetaSugeridaGemini);
 
+  document.querySelectorAll('#geminiQaTasteGroup .gemini-qa-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+      const wasPressed = btn.getAttribute('aria-pressed') === 'true';
+      document.querySelectorAll('#geminiQaTasteGroup .gemini-qa-pill').forEach((other) => {
+        other.setAttribute('aria-pressed', 'false');
+      });
+      btn.setAttribute('aria-pressed', wasPressed ? 'false' : 'true');
+      actualizarChipSensoryQa();
+      persistirSensoryQaEnShotActivo();
+      refrescarPreviewPromptSiAbierto();
+    });
+  });
+
+  document.querySelectorAll('#geminiQaPrepGroup .gemini-qa-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+      const wasPressed = btn.getAttribute('aria-pressed') === 'true';
+      btn.setAttribute('aria-pressed', wasPressed ? 'false' : 'true');
+      actualizarChipSensoryQa();
+      persistirSensoryQaEnShotActivo();
+      refrescarPreviewPromptSiAbierto();
+    });
+  });
+
+  ['geminiQaBodySel', 'geminiQaFinishSel', 'geminiQaFlowSel'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('change', () => {
+      if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+      actualizarChipSensoryQa();
+      persistirSensoryQaEnShotActivo();
+      refrescarPreviewPromptSiAbierto();
+    });
+  });
+
+  document.getElementById('geminiUserNoteInp')?.addEventListener('input', () => {
+    if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+    refrescarPreviewPromptSiAbierto();
+  });
+
+  document.getElementById('btnClearGeminiQa')?.addEventListener('click', () => {
+    if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+    escribirSensoryQaEnDom({ taste: '', body: '', finish: '', flowVisual: '', prep: [] }, null);
+    persistirSensoryQaEnShotActivo();
+    refrescarPreviewPromptSiAbierto();
+  });
+
   document.getElementById('btnCopyGeminiPromptOnly')?.addEventListener('click', async () => {
     const area = document.getElementById('geminiPromptPreviewText');
     const ok = await copiarTextoSeguro(area ? area.value : '');
@@ -1058,31 +1497,98 @@ const GEMINI_POUROVER_SCHEMA = {
     verdict_title: { type: 'string' },
     score_overall: { type: 'integer' },
     diagnosis_summary: { type: 'string' },
+    sensory_correlation: { type: 'string' },
     key_findings: { type: 'array', items: { type: 'string' } },
     recommendations: { type: 'array', items: { type: 'string' } },
     pouring_tip: { type: 'string' },
     grind_water_tip: { type: 'string' }
   },
-  required: ['verdict_title', 'score_overall', 'diagnosis_summary', 'key_findings', 'recommendations', 'pouring_tip', 'grind_water_tip']
+  required: ['verdict_title', 'score_overall', 'diagnosis_summary', 'sensory_correlation', 'key_findings', 'recommendations', 'pouring_tip', 'grind_water_tip']
 };
 
-function construirPromptAnalisisPourOver(brew) {
+const GEMINI_POUROVER_TASTE_LABELS = {
+  sour: 'Agrio / salado / punzante (sub-extraído)',
+  balanced: 'Dulce, limpio y equilibrado',
+  bitter_dry: 'Amargo, seco o astringente (sobre-extraído / agitación excesiva)',
+  watery_channel: 'Aguado, cuerpo bajo o canalizado (bypass / drawdown muy rápido)'
+};
+
+function calcularMetricasFasesPourOver(brew) {
+  const wArr = Array.isArray(brew.weight) ? brew.weight : [];
+  const fArr = Array.isArray(brew.flow) ? brew.flow : [];
+  if (!wArr.length) return null;
+  const idx45 = Math.min(wArr.length - 1, 9);
+  const bloomWeight45s = Number(wArr[idx45] || 0);
+  const bloomPctDose = (brew.dose > 0 && bloomWeight45s > 0) ? Number((bloomWeight45s / brew.dose).toFixed(1)) : null;
+
+  let pourPulses = 0;
+  let inPour = false;
+  let lastActivePourSec = 0;
+  for (let i = 0; i < fArr.length; i++) {
+    const f = Number(fArr[i] || 0);
+    if (f >= 1.2) {
+      if (!inPour) {
+        pourPulses++;
+        inPour = true;
+      }
+      lastActivePourSec = i * 5;
+    } else if (f < 0.4) {
+      inPour = false;
+    }
+  }
+  const drawdownSec = Number(brew.elapsed || 0) > lastActivePourSec
+    ? Number((Number(brew.elapsed || 0) - lastActivePourSec).toFixed(0))
+    : null;
+  return { bloomWeight45s, bloomPctDose, pourPulses, lastActivePourSec, drawdownSec };
+}
+
+function construirPromptAnalisisPourOver(brew, opts = {}) {
   const wArr = Array.isArray(brew.weight) ? brew.weight : [];
   const fArr = Array.isArray(brew.flow) ? brew.flow : [];
   const pts = wArr.map((w, i) => `${i * 5}s:${Number(w).toFixed(1)}g(${Number(fArr[i] || 0).toFixed(1)}g/s)`).slice(0, 40).join(', ');
   const ratio = brew.dose > 0 ? (brew.finalWeight / brew.dose).toFixed(2) : '--';
-  return [
+  const metrics = calcularMetricasFasesPourOver(brew);
+
+  const sensory = opts.sensory || brew.sensory || null;
+  const beanCtx = opts.beanCtx || (typeof resolverContextoGranoCsv === 'function'
+    ? resolverContextoGranoCsv({ beanName: brew.bean || '', dose: brew.dose || 0 })
+    : null);
+  const water = opts.waterChem || (typeof calcularGotasAguaHervidor === 'function' ? calcularGotasAguaHervidor() : null);
+
+  const lines = [
     'Analiza esta sesión de café filtrado / Pour-Over en español como barista campeón de Brewers Cup:',
     `- Método/receta: ${brew.method || 'V60'}`,
     `- Grano: ${brew.bean || 'No especificado'}`,
     `- Dosis café: ${brew.dose}g · Agua objetivo: ${brew.targetWater}g · Vertido real: ${brew.finalWeight}g (Ratio real 1:${ratio})`,
-    `- Tiempo total: ${brew.elapsed}s · Caudal pico: ${brew.peakFlow} g/s · Caudal promedio: ${brew.avgFlow} g/s`,
-    pts ? `- Muestra curva peso/caudal: ${pts}` : '',
-    'Evalúa bypass, velocidad de vertido/agitación, molienda (DF54/M40/R3/Whirly) y uniformidad de extracción.'
-  ].filter(Boolean).join('\n');
+    `- Tiempo total: ${brew.elapsed}s · Caudal pico: ${brew.peakFlow} g/s · Caudal promedio: ${brew.avgFlow} g/s`
+  ];
+
+  if (metrics) {
+    lines.push(
+      `- Cinética de vertido: peso a los ~45s=${metrics.bloomWeight45s.toFixed(1)}g${metrics.bloomPctDose ? ` (${metrics.bloomPctDose}x dosis)` : ''} · pulsos de vertido detectados=${metrics.pourPulses} · drawdown final desde último vertido ~${metrics.drawdownSec ?? '-'}s`
+    );
+  }
+  if (sensory && (sensory.taste || sensory.note)) {
+    lines.push(
+      `- Evaluación sensorial del usuario: ${sensory.taste ? (GEMINI_POUROVER_TASTE_LABELS[sensory.taste] || sensory.taste) : 'Sin calificar'}${sensory.note ? ` · Nota: "${sensory.note}"` : ''}`
+    );
+  }
+  if (beanCtx && beanCtx.name) {
+    lines.push(
+      `- Contexto del grano: ${[beanCtx.roaster, beanCtx.origin, beanCtx.variety, beanCtx.process, beanCtx.roastLevel, beanCtx.freshDays ? `${beanCtx.freshDays}d post-tueste` : ''].filter(Boolean).join(' · ') || beanCtx.name}`
+    );
+  }
+  if (water) {
+    lines.push(
+      `- Agua RO preparada: ${water.profileLabel} (~${water.actualKh} ppm KH · ~${water.actualGh} ppm GH · ~${water.approxTds} ppm TDS)`
+    );
+  }
+  if (pts) lines.push(`- Muestra curva peso/caudal (cada 5s): ${pts}`);
+  lines.push('Evalúa bypass, velocidad de vertido/agitación, molienda (DF54 / M40 / Mavo R3 / Timemore Whirly), temperatura de hervidor y química de agua RO.');
+  return lines.join('\n');
 }
 
-async function analizarPourOverConGemini(histIdx) {
+async function analizarPourOverConGemini(histIdx, forceRefresh = false) {
   if (typeof poHistoryItems === 'undefined' || !poHistoryItems[histIdx]) return;
   const brew = poHistoryItems[histIdx];
   const box = document.getElementById('poGeminiResultBox');
@@ -1092,6 +1598,10 @@ async function analizarPourOverConGemini(histIdx) {
   box.hidden = false;
   if (titleEl) titleEl.textContent = `✨ Gemini · ${(brew.method || 'Pour-Over').toUpperCase()} (${brew.bean || 'Grano'})`;
 
+  const domTaste = document.getElementById('poGeminiTasteSel')?.value || '';
+  const domNote = document.getElementById('poGeminiNoteInp')?.value.trim() || '';
+  const curSensory = (domTaste || domNote) ? { taste: domTaste, note: domNote } : (brew.sensory || null);
+
   const renderPoRes = (res) => {
     const d = res && res.data;
     if (!d) {
@@ -1100,12 +1610,17 @@ async function analizarPourOverConGemini(histIdx) {
     }
     const findings = Array.isArray(d.key_findings) ? d.key_findings.map((x) => `<li>${escapeHtmlSafe(x)}</li>`).join('') : '';
     const recs = Array.isArray(d.recommendations) ? d.recommendations.map((x) => `<li>${escapeHtmlSafe(x)}</li>`).join('') : '';
+    const corr = d.sensory_correlation ? `<div style="margin:6px 0 8px;padding:7px 9px;border-radius:7px;background:rgba(139,92,246,0.10);border:1px solid rgba(167,139,250,0.35);"><b>👅 Correlación sabor ↔ curva:</b> ${escapeHtmlSafe(d.sensory_correlation)}</div>` : '';
     bodyEl.innerHTML = `
-      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;align-items:center;">
         <b style="color:#fde68a;">${escapeHtmlSafe(d.verdict_title || 'Diagnóstico')}</b>
-        <span class="gemini-score-badge">Score: ${Number(d.score_overall || 0)}/100</span>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <span class="gemini-score-badge">Score: ${Number(d.score_overall || 0)}/100</span>
+          <button type="button" class="ikape-mini-btn" style="font-size:10.5px;" onclick="analizarPourOverConGemini(${histIdx}, true)">🔄 Re-analizar</button>
+        </div>
       </div>
       <p style="margin:0 0 8px;">${escapeHtmlSafe(d.diagnosis_summary || '')}</p>
+      ${corr}
       ${findings ? `<b>🔎 Hallazgos:</b><ul style="margin:4px 0 8px 18px;">${findings}</ul>` : ''}
       ${recs ? `<b>🎯 Mejoras próximas:</b><ul style="margin:4px 0 8px 18px;">${recs}</ul>` : ''}
       <div><b>🫖 Vertido:</b> ${escapeHtmlSafe(d.pouring_tip || '')}</div>
@@ -1113,18 +1628,22 @@ async function analizarPourOverConGemini(histIdx) {
     `;
   };
 
-  if (brew.geminiAnalysis) {
+  const hasNewFeedback = Boolean(
+    curSensory && JSON.stringify(curSensory) !== JSON.stringify((brew.geminiAnalysis && brew.geminiAnalysis.sensory) || null)
+  );
+  if (brew.geminiAnalysis && !forceRefresh && !hasNewFeedback) {
     renderPoRes(brew.geminiAnalysis);
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return;
   }
 
+  brew.sensory = curSensory;
   const key = getStoredGeminiApiKey();
-  const promptText = construirPromptAnalisisPourOver(brew);
+  const promptText = construirPromptAnalisisPourOver(brew, { sensory: curSensory });
   if (!key) {
     const copied = await copiarTextoSeguro(promptText);
     bodyEl.innerHTML = `
-      <div style="color:#fde68a;margin-bottom:6px;">⚠️ No hay Gemini API Key guardada. ${copied ? '✅ Prompt copiado al portapapeles.' : ''}</div>
+      <div style="color:#fde68a;margin-bottom:6px;">⚠️ No hay Gemini API Key guardada. ${copied ? '✅ Prompt completo copiado al portapapeles.' : ''}</div>
       <button type="button" class="ikape-mini-btn" onclick="window.open('https://gemini.google.com/app','_blank','noopener,noreferrer')">🚀 Abrir Gemini Pro Web</button>
     `;
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1139,9 +1658,10 @@ async function analizarPourOverConGemini(histIdx) {
       model: getStoredGeminiModel(),
       promptText,
       useStructured: true,
-      systemInstruction: 'Eres un juez experto de Brewers Cup y extracción Pour-Over. Responde exclusivamente en español claro y técnico.',
+      systemInstruction: 'Eres un juez experto de Brewers Cup y extracción Pour-Over. Correlaciona cinética de vertido (bloom, pulsos, drawdown), granulometría, temperatura, frescura del tueste, agua RO y sabor en taza. Responde exclusivamente en español claro y técnico.',
       responseSchema: GEMINI_POUROVER_SCHEMA
     });
+    res.sensory = curSensory;
     brew.geminiAnalysis = res;
     if (typeof guardarHistorialPouroverLocal === 'function') guardarHistorialPouroverLocal();
     renderPoRes(res);
@@ -1156,6 +1676,8 @@ if (typeof module !== 'undefined' && module.exports) {
     GEMINI_MODELS,
     GEMINI_INTERACTIONS_ENDPOINT,
     sanitizeGeminiModel,
+    calcularMetricasFasesCurva,
+    calcularMetricasFasesPourOver,
     construirSerieCurvaCompacta,
     construirPromptAnalisisExtraccion,
     construirPromptAnalisisPourOver,

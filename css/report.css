@@ -1620,3 +1620,216 @@ dialog.report-dialog::backdrop {
 .gemini-raw-fallback[hidden] {
   display: none;
 }
+
+/* --- CUESTIONARIO SENSORIAL GEMINI --- */
+.gemini-qa-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.gemini-qa-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gemini-qa-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #ddd6fe;
+  letter-spacing: 0.02em;
+}
+
+.gemini-qa-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gemini-qa-chip {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #334155;
+  background: rgba(51, 65, 85, 0.35);
+  color: #94a3b8;
+}
+
+.gemini-qa-chip.is-filled {
+  border-color: rgba(167, 139, 250, 0.55);
+  background: rgba(139, 92, 246, 0.2);
+  color: #e9d5ff;
+}
+
+.gemini-qa-fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.gemini-qa-fieldset legend {
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.gemini-qa-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gemini-qa-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 32px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #334155;
+  background: #0d1320;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.gemini-qa-pill:hover {
+  border-color: #64748b;
+  background: #162033;
+}
+
+.gemini-qa-pill[aria-pressed="true"] {
+  border-color: #a78bfa;
+  background: rgba(139, 92, 246, 0.28);
+  color: #f5f3ff;
+  font-weight: 700;
+}
+
+.gemini-qa-pill[aria-pressed="true"]::before {
+  content: "✓ ";
+  color: #c4b5fd;
+  font-weight: 800;
+}
+
+.gemini-qa-pill.is-prep[aria-pressed="true"] {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.2);
+  color: #d1fae5;
+}
+
+.gemini-qa-pill.is-prep[aria-pressed="true"]::before {
+  color: #6ee7b7;
+}
+
+.gemini-qa-pill:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+.gemini-qa-select-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+}
+
+.gemini-sensory-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  background: rgba(139, 92, 246, 0.09);
+  font-size: 12px;
+  color: #ede9fe;
+  line-height: 1.45;
+}
+
+.gemini-sensory-box[hidden] {
+  display: none;
+}
+
+.gemini-sensory-box strong {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #c4b5fd;
+}
+
+.gemini-sensory-box p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.gemini-po-sensory-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  background: rgba(15, 23, 42, 0.65);
+}
+
+.gemini-po-sensory-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 190px;
+}
+
+.gemini-po-sensory-field.is-note {
+  flex: 2 1 240px;
+}
+
+.gemini-po-sensory-field label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.gemini-po-sensory-field select,
+.gemini-po-sensory-field input {
+  background: #090d13;
+  border: 1px solid #334155;
+  color: #f8fafc;
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-family: inherit;
+  font-size: max(12.5px, 0.8rem);
+  min-block-size: 36px;
+  inline-size: 100%;
+}
+
+.gemini-po-sensory-field select:focus-visible,
+.gemini-po-sensory-field input:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .gemini-qa-pill {
+    min-block-size: 44px;
+    padding: 6px 12px;
+  }
+  .gemini-po-sensory-field select,
+  .gemini-po-sensory-field input {
+    min-block-size: 44px;
+  }
+}
