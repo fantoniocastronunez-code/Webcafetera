@@ -7,6 +7,10 @@ const GEMINI_MODEL_STORAGE = 'esp_gemini_model';
 const GEMINI_FILE_SEARCH_STORE_STORAGE = 'esp_gemini_file_search_store';
 const GEMINI_USE_LIBRARY_STORAGE = 'esp_gemini_use_library';
 const GEMINI_LIBRARY_DOCS_STORAGE = 'esp_gemini_library_docs_cache';
+const GEMINI_PLAYBOOK_STORAGE = 'esp_gemini_library_playbook';
+const GEMINI_USE_PLAYBOOK_STORAGE = 'esp_gemini_use_playbook';
+const GEMINI_PLAYBOOK_META_STORAGE = 'esp_gemini_library_playbook_meta';
+const GEMINI_PLAYBOOK_MAX_CHARS = 4500;
 const GEMINI_DEFAULT_MODEL = 'gemini-4-hydrogen';
 
 const GEMINI_MODELS = [
@@ -155,7 +159,7 @@ const GEMINI_BARISTA_SYSTEM_INSTRUCTION = [
   '4) Uso de Memoria de Calibración, Gold Shots y Biblioteca (File Search):',
   '   - Si existe REFERENCIA GOLD SHOT para el grano/canasta, úsala como referencia empírica real de esta máquina y explica las diferencias clave (1ª gota, caudal, tiempo de flujo, T°) respecto a ese estándar.',
   '   - Revisa SIEMPRE la MEMORIA DE CALIBRACIÓN (ajustes previos y su resultado real): si el último ajuste en una dirección provocó rebote al extremo opuesto (ej. pasó de agrio a amargo o disparó canalización), NO insistas en la misma dirección; bisecta o corrige primero preparación/pre-infusión/ratio.',
-  '   - Si dispones de libros o guías vía herramienta file_search, apóyate en sus principios físicos de extracción para fundamentar el diagnóstico sin inventar citas.'
+  '   - Si se adjunta un PLAYBOOK ESTUDIADO DE TUS LIBROS y/o dispones de la herramienta file_search, prioriza esas reglas y busca activamente en file_search los síntomas puntuales de este shot (canalización, caudal cola, KH/GH, tueste, etc.) para fundamentar el diagnóstico sin inventar citas.'
 ].join('\n');
 
 function sanitizeGeminiModel(rawModel) {
@@ -536,6 +540,11 @@ function construirPromptAnalisisExtraccion(ctx) {
     recentShots.forEach((r) => lines.push(`- ${r}`));
   }
 
+  const playbookTxt = (c.playbookText !== undefined) ? String(c.playbookText || '').trim() : getActivePlaybookText();
+  if (playbookTxt) {
+    lines.push('', '=== REGLAS ESTUDIADAS DE TU BIBLIOTECA (PLAYBOOK DEL BARISTA) ===', playbookTxt);
+  }
+
   lines.push(
     '',
     '=== CURVA TEMPORAL COMPLETA (MUESTREO 0.5s) ===',
@@ -640,6 +649,105 @@ function getActiveFileSearchStoreNames() {
   return [storeName];
 }
 
+function getStoredGeminiPlaybook() {
+  try {
+    return String(localStorage.getItem(GEMINI_PLAYBOOK_STORAGE) || '');
+  } catch {
+    return '';
+  }
+}
+
+function setStoredGeminiPlaybook(text) {
+  try {
+    const clean = String(text || '').trim();
+    if (clean) localStorage.setItem(GEMINI_PLAYBOOK_STORAGE, clean.slice(0, GEMINI_PLAYBOOK_MAX_CHARS));
+    else localStorage.removeItem(GEMINI_PLAYBOOK_STORAGE);
+  } catch { }
+}
+
+function getGeminiUsePlaybookEnabled() {
+  try {
+    const raw = localStorage.getItem(GEMINI_USE_PLAYBOOK_STORAGE);
+    return raw === null ? true : raw === '1';
+  } catch {
+    return true;
+  }
+}
+
+function setGeminiUsePlaybookEnabled(val) {
+  try {
+    localStorage.setItem(GEMINI_USE_PLAYBOOK_STORAGE, val ? '1' : '0');
+  } catch { }
+}
+
+function getStoredGeminiPlaybookMeta() {
+  try {
+    const raw = localStorage.getItem(GEMINI_PLAYBOOK_META_STORAGE);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return (parsed && typeof parsed === 'object') ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function setStoredGeminiPlaybookMeta(metaObj) {
+  try {
+    if (metaObj && typeof metaObj === 'object') {
+      localStorage.setItem(GEMINI_PLAYBOOK_META_STORAGE, JSON.stringify(metaObj));
+    } else {
+      localStorage.removeItem(GEMINI_PLAYBOOK_META_STORAGE);
+    }
+  } catch { }
+}
+
+function getActivePlaybookText() {
+  if (!getGeminiUsePlaybookEnabled()) return '';
+  return getStoredGeminiPlaybook().trim().slice(0, GEMINI_PLAYBOOK_MAX_CHARS);
+}
+
+function compilarPlaybookDesdePasadas(passResults, docList = []) {
+  const passes = Array.isArray(passResults) ? passResults : [];
+  const docNames = (Array.isArray(docList) ? docList : [])
+    .map((d) => String((d && (d.displayName || d.name)) || '').trim())
+    .filter(Boolean);
+
+  const sections = [];
+  const citedFiles = new Set(docNames);
+
+  passes.forEach((p) => {
+    if (!p || !p.text) return;
+    const cleaned = String(p.text || '')
+      .replace(/^```(?:markdown|text)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    if (!cleaned || /^SIN CONTENIDO/i.test(cleaned)) return;
+    if (Array.isArray(p.citations)) {
+      p.citations.forEach((c) => {
+        if (c && c.fileName) citedFiles.add(c.fileName);
+      });
+    }
+    const heading = p.title ? `[${p.title}]` : '';
+    sections.push(heading ? `${heading}\n${cleaned}` : cleaned);
+  });
+
+  if (sections.length === 0) {
+    return { text: '', booksCovered: Array.from(citedFiles), activeSections: 0 };
+  }
+
+  const header = citedFiles.size > 0
+    ? `Fuentes estudiadas: ${Array.from(citedFiles).join(', ')}\n`
+    : '';
+  let combined = `${header}${sections.join('\n\n')}`.trim();
+  if (combined.length > GEMINI_PLAYBOOK_MAX_CHARS) {
+    combined = combined.slice(0, GEMINI_PLAYBOOK_MAX_CHARS - 3).replace(/\s+\S*$/, '') + '...';
+  }
+  return {
+    text: combined,
+    booksCovered: Array.from(citedFiles),
+    activeSections: sections.length
+  };
+}
+
 function extractInteractionOutputText(interaction) {
   if (!interaction || typeof interaction !== 'object') return '';
   if (typeof interaction.output_text === 'string' && interaction.output_text.trim()) {
@@ -722,7 +830,8 @@ async function solicitarAnalisisGeminiApi(opts) {
   }
 
   const endpoint = fileSearchStores.length > 0 ? GEMINI_INTERACTIONS_BETA_ENDPOINT : GEMINI_INTERACTIONS_ENDPOINT;
-  const timeoutMs = fileSearchStores.length > 0 ? 65000 : 45000;
+  const defaultTimeout = fileSearchStores.length > 0 ? 65000 : 45000;
+  const timeoutMs = Number(opts && opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : defaultTimeout;
   const ctrl = new AbortController();
   const tid = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -1182,24 +1291,71 @@ function setGeminiLibProgressUi(visible, pct = null, label = '') {
   }
 }
 
+function actualizarBadgeBibliotecaYPlaybook(docsOverride = null) {
+  if (typeof document === 'undefined') return;
+  const docs = Array.isArray(docsOverride) ? docsOverride : getStoredLibraryDocsCache();
+  const badgeEl = document.getElementById('geminiLibBadge');
+  if (!badgeEl) return;
+  const useLib = getGeminiUseLibraryEnabled();
+  const pbActive = Boolean(getActivePlaybookText());
+  const parts = [];
+  if (docs.length > 0) {
+    parts.push(useLib ? `📚 ${docs.length} ${docs.length === 1 ? 'libro' : 'libros'}` : `📚 ${docs.length} (OFF)`);
+  }
+  if (pbActive) {
+    parts.push('📖 Playbook');
+  }
+  if (parts.length > 0) {
+    badgeEl.hidden = false;
+    badgeEl.textContent = parts.join(' · ');
+    badgeEl.className = (useLib && docs.length > 0) || pbActive ? 'gemini-status-pill is-lib' : 'gemini-status-pill';
+  } else {
+    badgeEl.hidden = true;
+  }
+}
+
+function renderizarPlaybookBibliotecaUi() {
+  if (typeof document === 'undefined') return;
+  const text = getStoredGeminiPlaybook();
+  const usePb = getGeminiUsePlaybookEnabled();
+  const meta = getStoredGeminiPlaybookMeta();
+  const chkEl = document.getElementById('geminiUsePlaybookChk');
+  const inpEl = document.getElementById('geminiLibPlaybookInp');
+  const metaEl = document.getElementById('geminiPlaybookMeta');
+  const clrBtn = document.getElementById('btnClearGeminiPlaybook');
+
+  if (chkEl) chkEl.checked = usePb;
+  if (inpEl && document.activeElement !== inpEl) {
+    inpEl.value = text;
+  }
+  if (clrBtn) {
+    clrBtn.hidden = !text.trim();
+  }
+  if (metaEl) {
+    if (!text.trim()) {
+      metaEl.textContent = 'Sin generar';
+      metaEl.className = 'gemini-qa-chip';
+    } else if (meta && meta.updatedAt) {
+      const dt = (typeof formatearFechaHoraShot === 'function') ? formatearFechaHoraShot(meta.updatedAt, true) : '';
+      metaEl.textContent = `✓ ${text.trim().length} car.${dt ? ' · ' + dt : ''}${usePb ? '' : ' (OFF)'}`;
+      metaEl.className = usePb ? 'gemini-qa-chip is-filled' : 'gemini-qa-chip';
+    } else {
+      metaEl.textContent = `✓ ${text.trim().length} caracteres${usePb ? '' : ' (OFF)'}`;
+      metaEl.className = usePb ? 'gemini-qa-chip is-filled' : 'gemini-qa-chip';
+    }
+  }
+  actualizarBadgeBibliotecaYPlaybook();
+}
+
 function renderizarListaBibliotecaGemini(docsOverride = null) {
   if (typeof document === 'undefined') return;
   const docs = Array.isArray(docsOverride) ? docsOverride : getStoredLibraryDocsCache();
   const listEl = document.getElementById('geminiLibDocList');
-  const badgeEl = document.getElementById('geminiLibBadge');
   const chkEl = document.getElementById('geminiUseLibraryChk');
   const useLib = getGeminiUseLibraryEnabled();
 
   if (chkEl) chkEl.checked = useLib;
-  if (badgeEl) {
-    if (docs.length > 0) {
-      badgeEl.hidden = false;
-      badgeEl.textContent = useLib ? `📚 ${docs.length} ${docs.length === 1 ? 'libro' : 'libros'} ON` : `📚 ${docs.length} (OFF)`;
-      badgeEl.className = useLib ? 'gemini-status-pill is-lib' : 'gemini-status-pill';
-    } else {
-      badgeEl.hidden = true;
-    }
-  }
+  actualizarBadgeBibliotecaYPlaybook(docs);
   if (!listEl) return;
   listEl.innerHTML = '';
 
@@ -1484,6 +1640,106 @@ async function eliminarDocumentoBibliotecaGemini(docName, label) {
   }
 }
 
+async function estudiarBibliotecaGeminiConPlaybook() {
+  if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+  const apiKey = getStoredGeminiApiKey();
+  if (!apiKey) {
+    const cfgDetails = document.getElementById('geminiApiConfigDetails');
+    if (cfgDetails) cfgDetails.open = true;
+    setGeminiLibStatusUi('Guarda primero tu API Key de Google AI Studio para estudiar tus libros.', true);
+    return;
+  }
+
+  const studyBtn = document.getElementById('btnStudyGeminiLibrary');
+  if (studyBtn) studyBtn.disabled = true;
+  setGeminiLibStatusUi('');
+  setGeminiLibProgressUi(true, 10, 'Verificando libros indexados en tu biblioteca...');
+
+  try {
+    let docs = await refrescarBibliotecaGemini(true);
+    let storeName = getStoredFileSearchStoreName();
+    if (!storeName || !Array.isArray(docs) || docs.length === 0) {
+      setGeminiLibStatusUi('No hay PDFs o documentos en tu biblioteca todavía. Sube al menos uno primero.', true);
+      return;
+    }
+
+    const model = getStoredGeminiModel();
+    const studySysInstr = [
+      'Eres un investigador experto en extracción de café (Q-Grader + físico de extracción).',
+      'Debes consultar EXCLUSIVAMENTE los documentos disponibles en tu herramienta file_search y destilar reglas prácticas, numéricas y accionables en español.',
+      'Contexto fijo del equipo del usuario: cafetera Oster 7200 PRO single-thermoblock con PID/SSR + Feed-Forward, perfiles BBW 9.0 bar / OPV 9.5 bar, canastas IKAPE 19g (alta extracción) y ALIKISS, molino Turin DF54 (muelas planas 54mm), agua de Ósmosis Inversa remineralizada (KH NaHCO3 / GH MgSO4) y filtrados Pour-Over.',
+      'NO inventes reglas si un tema no aparece en los documentos subidos.'
+    ].join('\n');
+
+    const passesPlan = [
+      {
+        title: 'ESPRESSO, PRESIÓN, CAUDAL Y CANALIZACIÓN',
+        pct: 33,
+        label: 'Pasada 1/3: estudiando física de espresso, pre-infusión y canalización...',
+        prompt: 'Usa file_search sobre los libros cargados y extrae entre 6 y 10 reglas densas y concretas (viñetas cortas con `- `) sobre: dinámica de extracción espresso, pre-infusión/bloom, tiempo de 1ª gota, caudal cabeza→cola, cómo distinguir sub-extracción vs canalización vs sobre-extracción, y estabilidad térmica en thermoblock/extracción a 9 bar. Si los documentos no contienen información sobre espresso, responde exactamente: SIN CONTENIDO'
+      },
+      {
+        title: 'MOLIENDA DF54, PREP DE PASTILLA, TUESTE Y AGUA RO',
+        pct: 66,
+        label: 'Pasada 2/3: estudiando granulometría, tueste, CO2 y química de agua...',
+        prompt: 'Usa file_search sobre los libros cargados y extrae entre 6 y 10 reglas densas y concretas (viñetas cortas con `- `) sobre: molienda con muelas planas / distribución de partículas y finos, preparación de pastilla (WDT, headspace, dosis, papel/puck screen), temperaturas según nivel de tueste, efecto de días de desgasificación (CO2), y química del agua (KH/alcalinidad vs GH/magnesio/calcio/TDS). Si los documentos no tratan estos temas, responde exactamente: SIN CONTENIDO'
+      },
+      {
+        title: 'POUR-OVER, PERCOLACIÓN Y CORRELACIÓN SENSORIAL',
+        pct: 100,
+        label: 'Pasada 3/3: estudiando Pour-Over, drawdown, bypass y cata sensorial...',
+        prompt: 'Usa file_search sobre los libros cargados y extrae entre 5 y 8 reglas densas y concretas (viñetas cortas con `- `) sobre: métodos Pour-Over/percolación (V60/Origami/inmersión), bloom, velocidad/pulsos de vertido, bypass, drawdown y correlación sensorial en taza (agrio vs amargo vs astringente vs aguado y ajuste correspondiente). Si los documentos no tratan estos temas, responde exactamente: SIN CONTENIDO'
+      }
+    ];
+
+    const passResults = [];
+    for (const step of passesPlan) {
+      setGeminiLibProgressUi(true, step.pct, step.label);
+      const res = await solicitarAnalisisGeminiApi({
+        apiKey,
+        model,
+        promptText: step.prompt,
+        useStructured: false,
+        systemInstruction: studySysInstr,
+        fileSearchStoreNames: [storeName],
+        timeoutMs: 75000
+      });
+      passResults.push({
+        title: step.title,
+        text: res && res.rawText ? res.rawText : '',
+        citations: res && Array.isArray(res.citations) ? res.citations : []
+      });
+    }
+
+    const compiled = compilarPlaybookDesdePasadas(passResults, docs);
+    if (!compiled.text) {
+      setGeminiLibStatusUi('⚠️ No se pudieron extraer reglas aplicables desde los documentos subidos.', true);
+      return;
+    }
+
+    setStoredGeminiPlaybook(compiled.text);
+    setGeminiUsePlaybookEnabled(true);
+    setStoredGeminiPlaybookMeta({
+      updatedAt: new Date().toISOString(),
+      model,
+      docCount: docs.length,
+      books: compiled.booksCovered
+    });
+    renderizarPlaybookBibliotecaUi();
+    refrescarPreviewPromptSiAbierto();
+
+    setGeminiLibStatusUi(`✅ Estudio completado (${compiled.activeSections}/3 bloques · ${compiled.text.length} caracteres). Ya se aplica en API y en «Copiar y Abrir Gemini Pro».`);
+    if (typeof mostrarToast === 'function') {
+      mostrarToast('🧠 Playbook de tus libros estudiado y activado ✔', '#10b981', 3500);
+    }
+  } catch (err) {
+    setGeminiLibStatusUi(`⚠️ Error estudiando libros: ${(err && err.message) || 'Error desconocido'}`, true);
+  } finally {
+    setGeminiLibProgressUi(false);
+    if (studyBtn) studyBtn.disabled = false;
+  }
+}
+
 function syncGeminiConfigUi() {
   const key = getStoredGeminiApiKey();
   const model = getStoredGeminiModel();
@@ -1512,6 +1768,7 @@ function syncGeminiConfigUi() {
     apiBtn.textContent = key ? '✨ Analizar directo con API' : '🔑 Configurar API Key / Analizar';
   }
   renderizarListaBibliotecaGemini();
+  renderizarPlaybookBibliotecaUi();
 }
 
 function mapTasteFeedbackToQaTaste(tf) {
@@ -2211,6 +2468,32 @@ async function revertirRecetaSugeridaGemini() {
     refrescarBibliotecaGemini(false);
   });
 
+  document.getElementById('btnStudyGeminiLibrary')?.addEventListener('click', estudiarBibliotecaGeminiConPlaybook);
+
+  document.getElementById('btnClearGeminiPlaybook')?.addEventListener('click', () => {
+    if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+    setStoredGeminiPlaybook('');
+    setStoredGeminiPlaybookMeta(null);
+    renderizarPlaybookBibliotecaUi();
+    refrescarPreviewPromptSiAbierto();
+    setGeminiLibStatusUi('🗑️ Playbook borrado.');
+  });
+
+  document.getElementById('geminiUsePlaybookChk')?.addEventListener('change', (e) => {
+    if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+    setGeminiUsePlaybookEnabled(Boolean(e.target.checked));
+    renderizarPlaybookBibliotecaUi();
+    refrescarPreviewPromptSiAbierto();
+  });
+
+  document.getElementById('geminiLibPlaybookInp')?.addEventListener('input', (e) => {
+    if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+    setStoredGeminiPlaybook(e.target.value || '');
+    setStoredGeminiPlaybookMeta({ updatedAt: new Date().toISOString(), manualEdit: true });
+    renderizarPlaybookBibliotecaUi();
+    refrescarPreviewPromptSiAbierto();
+  });
+
   document.getElementById('btnClearGeminiKey')?.addEventListener('click', () => {
     setStoredGeminiApiKey('');
     if (keyInp) keyInp.value = '';
@@ -2354,6 +2637,10 @@ function construirPromptAnalisisPourOver(brew, opts = {}) {
     lines.push('- Memoria de filtrados previos del mismo grano:');
     poMem.forEach((m) => lines.push(`  · ${m}`));
   }
+  const playbookTxt = (opts.playbookText !== undefined) ? String(opts.playbookText || '').trim() : getActivePlaybookText();
+  if (playbookTxt) {
+    lines.push('', '=== REGLAS ESTUDIADAS DE TU BIBLIOTECA (PLAYBOOK) ===', playbookTxt);
+  }
   if (pts) lines.push(`- Muestra curva peso/caudal (cada 5s): ${pts}`);
   lines.push('Evalúa bypass, velocidad de vertido/agitación, molienda (DF54 / M40 / Mavo R3 / Timemore Whirly), temperatura de hervidor y química de agua RO.');
   return lines.join('\n');
@@ -2453,6 +2740,8 @@ if (typeof module !== 'undefined' && module.exports) {
     GEMINI_INTERACTIONS_BETA_ENDPOINT,
     sanitizeGeminiModel,
     resolverMimeTypeBiblioteca,
+    getActivePlaybookText,
+    compilarPlaybookDesdePasadas,
     calcularMetricasFasesCurva,
     calcularMetricasFasesPourOver,
     construirMemoriaCalibracionEspresso,

@@ -1986,3 +1986,32 @@ dialog.report-dialog::backdrop {
   flex-direction: column;
   gap: 3px;
 }
+
+.gemini-playbook-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  background: rgba(17, 24, 39, 0.85);
+}
+
+.gemini-playbook-card textarea {
+  inline-size: 100%;
+  background: #090d13;
+  border: 1px solid #334155;
+  color: #e2e8f0;
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: max(12.5px, 0.8rem);
+  line-height: 1.45;
+  resize: vertical;
+  min-block-size: 110px;
+}
+
+.gemini-playbook-card textarea:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}

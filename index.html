@@ -1431,6 +1431,31 @@
             </div>
             <div id="geminiLibStatus" class="gemini-info-banner" role="status" aria-live="polite" hidden></div>
             <ul id="geminiLibDocList" class="gemini-lib-list" aria-label="Documentos indexados en tu biblioteca"></ul>
+
+            <div class="gemini-playbook-card" aria-label="Playbook de reglas destiladas de libros">
+              <div class="gemini-qa-head">
+                <span class="gemini-qa-title">🧠 Playbook Destilado (Estudio Profundo)</span>
+                <span id="geminiPlaybookMeta" class="gemini-qa-chip">Sin generar</span>
+              </div>
+              <p class="gemini-config-help">
+                Pulsa <b>Estudiar libros</b> para que Gemini recorra tus PDFs en 3 pasadas temáticas (Extracción y Canalización,
+                DF54 / Agua RO / Tueste, y Pour-Over) y destile reglas fijas calibradas a tu Oster 7200 PRO.
+                Se inyecta en <b>API directa</b> y en <b>«Copiar y Abrir Gemini Pro»</b>.
+              </p>
+              <div class="gemini-lib-btns">
+                <button type="button" id="btnStudyGeminiLibrary" class="gemini-btn is-primary">🧠 Estudiar libros y generar Playbook</button>
+                <button type="button" id="btnClearGeminiPlaybook" class="ikape-mini-btn" style="color:#fca5a5; border-color:rgba(248,113,113,0.4);" hidden>🗑️ Borrar Playbook</button>
+              </div>
+              <label for="geminiUsePlaybookChk" class="gemini-lib-toggle">
+                <input type="checkbox" id="geminiUsePlaybookChk" name="geminiUsePlaybook" checked>
+                <span>Inyectar Playbook destilado en Espresso y Pour-Over</span>
+              </label>
+              <div class="gemini-field">
+                <label for="geminiLibPlaybookInp">Reglas aprendidas de tus libros (editable manualmente)</label>
+                <textarea id="geminiLibPlaybookInp" name="geminiLibPlaybook" rows="6"
+                  placeholder="Aquí aparecerá el resumen técnico destilado tras pulsar «Estudiar libros» (también puedes pegar tus propias reglas o notas)."></textarea>
+              </div>
+            </div>
           </div>
         </details>
 

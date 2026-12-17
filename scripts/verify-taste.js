@@ -69,7 +69,12 @@ const requiredIds = [
   'geminiLibProgress',
   'geminiLibDocList',
   'geminiResSourcesBox',
-  'geminiResSourcesList'
+  'geminiResSourcesList',
+  'geminiPlaybookMeta',
+  'btnStudyGeminiLibrary',
+  'btnClearGeminiPlaybook',
+  'geminiUsePlaybookChk',
+  'geminiLibPlaybookInp'
 ];
 for (const id of requiredIds) {
   assert(html.includes(`id="${id}"`), `Falta id="${id}" en index.html`);
@@ -383,6 +388,32 @@ const gem = require(path.join(jsDir, 'gemini-analyzer.js'));
   assert.equal(gem.resolverMimeTypeBiblioteca({ name: 'libro.pdf', type: '' }), 'application/pdf');
   assert.equal(gem.resolverMimeTypeBiblioteca({ name: 'apuntes.md', type: '' }), 'text/markdown');
   assert.equal(gem.resolverMimeTypeBiblioteca({ name: 'notas.txt', type: 'application/octet-stream' }), 'text/plain');
+
+  const compiledPb = gem.compilarPlaybookDesdePasadas([
+    { title: 'ESPRESSO', text: '- Mantener headspace 2mm en canasta IKAPE\n- Si cola >1.45x corregir WDT', citations: [{ fileName: 'EspressoGuide.pdf' }] },
+    { title: 'AGUA', text: 'SIN CONTENIDO' },
+    { title: 'POUR-OVER', text: '- Bloom 3x dosis por 45s', citations: [] }
+  ], [{ displayName: 'ManualBarista.pdf' }]);
+  assert.equal(compiledPb.activeSections, 2, 'Debe descartar secciones SIN CONTENIDO');
+  assert(compiledPb.text.includes('Fuentes estudiadas: ManualBarista.pdf, EspressoGuide.pdf'));
+  assert(compiledPb.text.includes('[ESPRESSO]') && compiledPb.text.includes('[POUR-OVER]') && !compiledPb.text.includes('[AGUA]'));
+
+  const promptPb = gem.construirPromptAnalisisExtraccion({
+    shotLabel: '#8',
+    log: { duration: 28, maxP: 9.0, maxT: 93, temp: [93], pres: [9.0], weight: [36] },
+    stats: { n: 1, temps: [93], press: [9.0], weights: [36], flowArr: [1.5], maxW: 36, endW: 36, finalRatio: 2.0 },
+    meta: { grind: 2.4 },
+    recipe: { temp: 93, ratio: 2.0, grind: 2.4 },
+    playbookText: compiledPb.text
+  });
+  assert(promptPb.includes('REGLAS ESTUDIADAS DE TU BIBLIOTECA (PLAYBOOK DEL BARISTA)') && promptPb.includes('headspace 2mm'),
+    'Prompt Espresso debe inyectar Playbook destilado');
+
+  const poPromptPb = gem.construirPromptAnalisisPourOver({
+    method: 'v60', bean: 'Kenya AA', dose: 15, targetWater: 240, finalWeight: 238, elapsed: 170, peakFlow: 5.0, avgFlow: 1.4
+  }, { playbookText: compiledPb.text });
+  assert(poPromptPb.includes('REGLAS ESTUDIADAS DE TU BIBLIOTECA (PLAYBOOK)') && poPromptPb.includes('Bloom 3x dosis'),
+    'Prompt Pour-Over debe inyectar Playbook destilado');
 }
 console.log('   ✔ Prompt, parseo Interactions API y diff de receta Gemini verificados (Espresso + Pour-Over)');
 
