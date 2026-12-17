@@ -1284,6 +1284,7 @@
           <div class="gemini-title-wrap">
             <span class="gemini-title">✨ ANALISTA BARISTA GEMINI</span>
             <span id="geminiConfigBadge" class="gemini-status-pill is-nokey">⚠️ Sin API Key</span>
+            <span id="geminiLibBadge" class="gemini-status-pill" hidden>📚 0 libros</span>
           </div>
           <button type="button" id="btnCloseGeminiPanel" class="taste-undo-btn" aria-label="Ocultar panel Gemini">Ocultar</button>
         </div>
@@ -1401,6 +1402,38 @@
           </form>
         </details>
 
+        <details id="geminiLibraryDetails" class="gemini-config-details">
+          <summary>📚 Biblioteca de Libros / PDFs para Gemini (File Search RAG)</summary>
+          <div class="gemini-lib-body">
+            <p class="gemini-config-help">
+              Sube tus libros de café, manuales o guías técnicas (PDF, TXT, Markdown — máx. 100 MB c/u).
+              Se indexan en tu cuenta de Google AI Studio (almacenamiento gratuito) y Gemini consulta automáticamente
+              los capítulos relevantes cada vez que usas <b>Analizar directo con API</b> (Espresso y Pour-Over).
+            </p>
+            <label for="geminiUseLibraryChk" class="gemini-lib-toggle">
+              <input type="checkbox" id="geminiUseLibraryChk" name="geminiUseLibrary" checked>
+              <span>Consultar mi biblioteca de libros/PDFs al analizar con API</span>
+            </label>
+            <div class="gemini-lib-upload-row">
+              <div class="gemini-field" style="flex:1 1 230px;">
+                <label for="geminiLibFileInp">Seleccionar libro o guía (PDF, TXT, MD)</label>
+                <input type="file" id="geminiLibFileInp" name="geminiLibFile"
+                  accept=".pdf,.txt,.md,.markdown,.csv,.html,application/pdf,text/plain,text/markdown">
+              </div>
+              <div class="gemini-lib-btns">
+                <button type="button" id="btnUploadGeminiLib" class="gemini-btn is-primary">⬆️ Subir e indexar</button>
+                <button type="button" id="btnRefreshGeminiLib" class="gemini-btn">🔄 Actualizar</button>
+              </div>
+            </div>
+            <div id="geminiLibProgressWrap" class="gemini-lib-progress" hidden>
+              <label id="geminiLibProgressLabel" for="geminiLibProgress">Subiendo archivo...</label>
+              <progress id="geminiLibProgress" max="100" value="0"></progress>
+            </div>
+            <div id="geminiLibStatus" class="gemini-info-banner" role="status" aria-live="polite" hidden></div>
+            <ul id="geminiLibDocList" class="gemini-lib-list" aria-label="Documentos indexados en tu biblioteca"></ul>
+          </div>
+        </details>
+
         <div id="geminiPromptPreviewWrap" class="gemini-prompt-preview" hidden>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
             <label for="geminiPromptPreviewText" style="font-size:11px; font-weight:700; color:#94a3b8;">Prompt completo con curva 0.5s, grano, agua y PID</label>
@@ -1440,6 +1473,10 @@
             </div>
           </div>
           <div id="geminiResTips" class="gemini-tips-row" hidden></div>
+          <div id="geminiResSourcesBox" class="gemini-sources-box" hidden>
+            <strong>📚 Fuentes de tu biblioteca consultadas</strong>
+            <ul id="geminiResSourcesList"></ul>
+          </div>
           <div id="geminiSuggestedRecipeWrap" class="gemini-recipe-wrap" hidden>
             <div class="gemini-recipe-head">
               <strong>⚙️ Ajustes sugeridos para el próximo shot</strong>

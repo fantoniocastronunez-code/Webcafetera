@@ -59,7 +59,17 @@ const requiredIds = [
   'geminiQaPrepGroup',
   'geminiResSensoryBox',
   'poGeminiTasteSel',
-  'poGeminiNoteInp'
+  'poGeminiNoteInp',
+  'geminiLibBadge',
+  'geminiLibraryDetails',
+  'geminiUseLibraryChk',
+  'geminiLibFileInp',
+  'btnUploadGeminiLib',
+  'btnRefreshGeminiLib',
+  'geminiLibProgress',
+  'geminiLibDocList',
+  'geminiResSourcesBox',
+  'geminiResSourcesList'
 ];
 for (const id of requiredIds) {
   assert(html.includes(`id="${id}"`), `Falta id="${id}" en index.html`);
@@ -303,6 +313,76 @@ const gem = require(path.join(jsDir, 'gemini-analyzer.js'));
   });
   assert(poPrompt.includes('Etiopia Sidamo') && poPrompt.includes('238.5g') && poPrompt.includes('5.8 g/s'), 'Prompt Pour-Over incompleto');
   assert(poPrompt.includes('Cama fangosa al final') && poPrompt.includes('Cinética de vertido') && poPrompt.includes('Filtro SCA'), 'Prompt Pour-Over debe incluir sensorial, cinética y agua RO');
+
+  const calMem = gem.construirMemoriaCalibracionEspresso({
+    idx: 0,
+    currentLog: { duration: 29.0, maxP: 9.0, maxT: 94.0 },
+    currentMeta: { bean: 'Colombia Huila', target: 94, grind: 2.3, tRatio: 2.0, pre: 4, pausa: 3, sensoryQa: { taste: 'sour_bitter' } },
+    currentStats: { avgTVal: 93.6, avgFlow: 1.45, firstDropSec: 7.2, finalRatio: 2.02, maxW: 36.4 },
+    currentDose: 18.0,
+    currentRecipe: { temp: 94, ratio: 2.0, grind: 2.3, pre: 4, pausa: 3 },
+    history: [
+      { duration: 29.0, maxP: 9.0, maxT: 94.0, bean: 'Colombia Huila' },
+      { duration: 24.0, maxP: 8.4, maxT: 92.5, bean: 'Colombia Huila', savedDose: 18.0, weight: [0, 2, 18, 36], temp: [92, 92, 92, 92], pres: [3, 8.4, 8.2, 8.0] },
+      { isGolden: true, duration: 28.0, maxP: 9.0, maxT: 93.2, bean: 'Colombia Huila', savedDose: 18.0, weight: [0, 0.5, 16, 36], temp: [93, 93, 93, 93], pres: [3, 9.0, 9.0, 8.8] }
+    ],
+    metaList: [
+      { bean: 'Colombia Huila', target: 94, grind: 2.3, sensoryQa: { taste: 'sour_bitter' } },
+      { bean: 'Colombia Huila', target: 92, grind: 2.5, bbwProf: 1, tasteFeedback: { taste: 'sour_high', applied: true }, geminiAnalysis: { appliedToHardware: true } },
+      { isGolden: true, bean: 'Colombia Huila', target: 93, grind: 2.4, bbwProf: 1, sensoryQa: { taste: 'balanced' } }
+    ],
+    doseList: [18.0, 18.0, 18.0],
+    beanNameHint: 'Colombia Huila'
+  });
+  assert(calMem.goldShotRef && calMem.goldShotRef.sameBean, 'Debe encontrar Gold Shot del mismo grano');
+  assert(calMem.goldShotRef.deltasText.includes('Δduración +1.0s') && calMem.goldShotRef.summary.includes('Gold #1'), 'Debe calcular deltas vs Gold Shot');
+  assert(calMem.calibrationChain.some((line) => line.includes('DF54 2,5→2,3') && line.includes('[vía Gemini]') && line.includes('sour_high → sour_bitter')),
+    'Debe trazar cadena de ajustes y cambio de sabor');
+
+  const promptWithMem = gem.construirPromptAnalisisExtraccion({
+    shotLabel: '#3',
+    log: { duration: 29.0, maxP: 9.0, maxT: 94.0, temp: [93.5], pres: [9.0], weight: [36.4] },
+    stats: { n: 1, temps: [93.5], press: [9.0], weights: [36.4], flowArr: [1.4], maxW: 36.4, endW: 36.4, finalRatio: 2.02 },
+    meta: { bean: 'Colombia Huila', grind: 2.3 },
+    recipe: { temp: 94, ratio: 2.0, grind: 2.3 },
+    goldShotRef: calMem.goldShotRef,
+    calibrationChain: calMem.calibrationChain
+  });
+  assert(promptWithMem.includes('REFERENCIA GOLD SHOT DE TU MÁQUINA (MISMO GRANO)') && promptWithMem.includes('MEMORIA DE CALIBRACIÓN'),
+    'Prompt debe inyectar memoria de calibración y referencia Gold Shot');
+
+  const poMem = gem.construirMemoriaCalibracionPourOver(
+    { method: 'v60', bean: 'Etiopia Sidamo', dose: 15, finalWeight: 240, elapsed: 165, peakFlow: 5.5 },
+    [
+      { method: 'v60', bean: 'Etiopia Sidamo', dose: 15, finalWeight: 240, elapsed: 165, peakFlow: 5.5 },
+      { method: 'v60', bean: 'Etiopia Sidamo', dose: 15, finalWeight: 238, elapsed: 170, peakFlow: 5.0, sensory: { taste: 'balanced' }, geminiAnalysis: { data: { score_overall: 92 } } }
+    ],
+    0
+  );
+  assert(poMem.length === 1 && poMem[0].includes('Referencia dulce previa'), 'Debe detectar referencia dulce previa en Pour-Over');
+
+  const cites = gem.extractInteractionCitations({
+    outputs: [{
+      type: 'text',
+      text: 'ok',
+      annotations: [
+        { type: 'file_citation', file_name: 'Physics of Filter Coffee.pdf', source: 'Cap. 4 Extracción' },
+        { type: 'file_citation', file_name: 'Physics of Filter Coffee.pdf', source: 'Cap. 4 Extracción' }
+      ]
+    }],
+    steps: [{
+      type: 'model_output',
+      content: [{
+        type: 'text',
+        text: 'ok',
+        annotations: [{ type: 'file_citation', file_name: 'Espresso Guide.md', source: 'Channeling' }]
+      }]
+    }]
+  });
+  assert.equal(cites.length, 2, 'Debe extraer y deduplicar citas file_citation de outputs y steps');
+  assert.equal(gem.resolverMimeTypeBiblioteca({ name: 'libro.pdf', type: '' }), 'application/pdf');
+  assert.equal(gem.resolverMimeTypeBiblioteca({ name: 'apuntes.md', type: '' }), 'text/markdown');
+  assert.equal(gem.resolverMimeTypeBiblioteca({ name: 'notas.txt', type: 'application/octet-stream' }), 'text/plain');
 }
 console.log('   ✔ Prompt, parseo Interactions API y diff de receta Gemini verificados (Espresso + Pour-Over)');
 

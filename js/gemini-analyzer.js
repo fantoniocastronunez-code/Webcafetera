@@ -4,6 +4,9 @@
 
 const GEMINI_API_KEY_STORAGE = 'esp_gemini_api_key';
 const GEMINI_MODEL_STORAGE = 'esp_gemini_model';
+const GEMINI_FILE_SEARCH_STORE_STORAGE = 'esp_gemini_file_search_store';
+const GEMINI_USE_LIBRARY_STORAGE = 'esp_gemini_use_library';
+const GEMINI_LIBRARY_DOCS_STORAGE = 'esp_gemini_library_docs_cache';
 const GEMINI_DEFAULT_MODEL = 'gemini-4-hydrogen';
 
 const GEMINI_MODELS = [
@@ -15,6 +18,11 @@ const GEMINI_MODELS = [
 ];
 
 const GEMINI_INTERACTIONS_ENDPOINT = 'https://generativelanguage.googleapis.com/v1/interactions';
+const GEMINI_INTERACTIONS_BETA_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const GEMINI_FILES_V1BETA_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const GEMINI_UPLOAD_V1BETA_BASE = 'https://generativelanguage.googleapis.com/upload/v1beta';
+const GEMINI_LIB_DISPLAY_NAME = 'Webcafetera Barista Library';
+const GEMINI_MAX_LIB_FILE_BYTES = 100 * 1024 * 1024;
 
 const GEMINI_ANALYSIS_SCHEMA = {
   type: 'object',
@@ -143,7 +151,11 @@ const GEMINI_BARISTA_SYSTEM_INSTRUCTION = [
   '   - Frescura post-tueste: <6 días (CO2 activo: exige pre-infusión baja 2.5–3.0b y pausa 4–6s); >35 días (desgasificado: pide afinar DF54 -0,1 a -0,2 y algo más de carga/temp).',
   '3) Política de receta en Brew By Weight (BBW):',
   '   - Mantén bMaxP = 9.0 y pLim = 9.5 en suggested_recipe cuando el modo sea BBW (solo recomienda variar presión pico en Flow Profiling).',
-  '   - Propón cambios realistas, graduales y justificados en español claro, conectando cada síntoma sensorial del barista con los segundos reales de la curva.'
+  '   - Propón cambios realistas, graduales y justificados en español claro, conectando cada síntoma sensorial del barista con los segundos reales de la curva.',
+  '4) Uso de Memoria de Calibración, Gold Shots y Biblioteca (File Search):',
+  '   - Si existe REFERENCIA GOLD SHOT para el grano/canasta, úsala como referencia empírica real de esta máquina y explica las diferencias clave (1ª gota, caudal, tiempo de flujo, T°) respecto a ese estándar.',
+  '   - Revisa SIEMPRE la MEMORIA DE CALIBRACIÓN (ajustes previos y su resultado real): si el último ajuste en una dirección provocó rebote al extremo opuesto (ej. pasó de agrio a amargo o disparó canalización), NO insistas en la misma dirección; bisecta o corrige primero preparación/pre-infusión/ratio.',
+  '   - Si dispones de libros o guías vía herramienta file_search, apóyate en sus principios físicos de extracción para fundamentar el diagnóstico sin inventar citas.'
 ].join('\n');
 
 function sanitizeGeminiModel(rawModel) {
@@ -502,6 +514,23 @@ function construirPromptAnalisisExtraccion(ctx) {
     );
   }
 
+  if (c.goldShotRef) {
+    const g = c.goldShotRef;
+    lines.push(
+      '',
+      `=== REFERENCIA GOLD SHOT DE TU MÁQUINA (${g.sameBean ? 'MISMO GRANO' : 'OTRO GRANO DE REFERENCIA'}) ===`,
+      `- ${g.summary}`
+    );
+    if (g.deltasText) {
+      lines.push(`- Comparativa shot actual vs Gold Shot: ${g.deltasText}`);
+    }
+  }
+
+  if (Array.isArray(c.calibrationChain) && c.calibrationChain.length > 0) {
+    lines.push('', '=== MEMORIA DE CALIBRACIÓN (AJUSTES PREVIOS Y SU RESULTADO REAL) ===');
+    c.calibrationChain.forEach((step) => lines.push(`- ${step}`));
+  }
+
   if (recentShots.length > 0) {
     lines.push('', '=== HISTORIAL RECIENTE COMPARATIVO (MISMO GRANO / ÚLTIMOS SHOTS) ===');
     recentShots.forEach((r) => lines.push(`- ${r}`));
@@ -520,6 +549,95 @@ function construirPromptAnalisisExtraccion(ctx) {
   );
 
   return lines.join('\n');
+}
+
+function extractInteractionCitations(interaction) {
+  if (!interaction || typeof interaction !== 'object') return [];
+  const seen = new Set();
+  const out = [];
+  const pushAnnot = (a) => {
+    if (!a || a.type !== 'file_citation') return;
+    const fileName = String(a.file_name || a.fileName || a.title || 'Documento').trim();
+    const source = String(a.source || a.uri || '').trim();
+    const key = `${fileName}::${source.slice(0, 80)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ fileName, source });
+  };
+  if (Array.isArray(interaction.outputs)) {
+    interaction.outputs.forEach((item) => {
+      if (item && Array.isArray(item.annotations)) item.annotations.forEach(pushAnnot);
+      if (item && Array.isArray(item.content)) {
+        item.content.forEach((c) => {
+          if (c && Array.isArray(c.annotations)) c.annotations.forEach(pushAnnot);
+        });
+      }
+    });
+  }
+  if (Array.isArray(interaction.steps)) {
+    interaction.steps.forEach((step) => {
+      if (!step || !Array.isArray(step.content)) return;
+      step.content.forEach((c) => {
+        if (c && Array.isArray(c.annotations)) c.annotations.forEach(pushAnnot);
+      });
+    });
+  }
+  return out;
+}
+
+function getStoredFileSearchStoreName() {
+  try {
+    return String(localStorage.getItem(GEMINI_FILE_SEARCH_STORE_STORAGE) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function setStoredFileSearchStoreName(name) {
+  try {
+    const clean = String(name || '').trim();
+    if (clean) localStorage.setItem(GEMINI_FILE_SEARCH_STORE_STORAGE, clean);
+    else localStorage.removeItem(GEMINI_FILE_SEARCH_STORE_STORAGE);
+  } catch { }
+}
+
+function getGeminiUseLibraryEnabled() {
+  try {
+    const raw = localStorage.getItem(GEMINI_USE_LIBRARY_STORAGE);
+    return raw === null ? true : raw === '1';
+  } catch {
+    return true;
+  }
+}
+
+function setGeminiUseLibraryEnabled(val) {
+  try {
+    localStorage.setItem(GEMINI_USE_LIBRARY_STORAGE, val ? '1' : '0');
+  } catch { }
+}
+
+function getStoredLibraryDocsCache() {
+  try {
+    const raw = localStorage.getItem(GEMINI_LIBRARY_DOCS_STORAGE);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function setStoredLibraryDocsCache(docs) {
+  try {
+    localStorage.setItem(GEMINI_LIBRARY_DOCS_STORAGE, JSON.stringify(Array.isArray(docs) ? docs : []));
+  } catch { }
+}
+
+function getActiveFileSearchStoreNames() {
+  if (!getGeminiUseLibraryEnabled()) return [];
+  const storeName = getStoredFileSearchStoreName();
+  const docs = getStoredLibraryDocsCache();
+  if (!storeName || docs.length === 0) return [];
+  return [storeName];
 }
 
 function extractInteractionOutputText(interaction) {
@@ -576,8 +694,12 @@ async function solicitarAnalisisGeminiApi(opts) {
   const promptText = String((opts && opts.promptText) || '').trim();
   if (!promptText) throw new Error('No hay datos de extracción para analizar.');
   const useSchema = (opts && opts.useStructured !== false);
+  const useLibrary = (opts && opts.useLibrary !== false);
   const sysInstr = (opts && opts.systemInstruction) || GEMINI_BARISTA_SYSTEM_INSTRUCTION;
   const resSchema = (opts && opts.responseSchema) || GEMINI_ANALYSIS_SCHEMA;
+  const fileSearchStores = (opts && Array.isArray(opts.fileSearchStoreNames))
+    ? opts.fileSearchStoreNames.filter(Boolean)
+    : (useLibrary ? getActiveFileSearchStoreNames() : []);
 
   const body = {
     model,
@@ -585,6 +707,12 @@ async function solicitarAnalisisGeminiApi(opts) {
     system_instruction: sysInstr,
     input: promptText
   };
+  if (fileSearchStores.length > 0) {
+    body.tools = [{
+      type: 'file_search',
+      file_search_store_names: fileSearchStores
+    }];
+  }
   if (useSchema) {
     body.response_format = {
       type: 'text',
@@ -593,10 +721,12 @@ async function solicitarAnalisisGeminiApi(opts) {
     };
   }
 
+  const endpoint = fileSearchStores.length > 0 ? GEMINI_INTERACTIONS_BETA_ENDPOINT : GEMINI_INTERACTIONS_ENDPOINT;
+  const timeoutMs = fileSearchStores.length > 0 ? 65000 : 45000;
   const ctrl = new AbortController();
-  const tid = setTimeout(() => ctrl.abort(), 45000);
+  const tid = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const resp = await fetch(GEMINI_INTERACTIONS_ENDPOINT, {
+    const resp = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -614,19 +744,29 @@ async function solicitarAnalisisGeminiApi(opts) {
       if (resp.status === 400 && useSchema && /response_format|schema/i.test(String(apiMsg))) {
         return await solicitarAnalisisGeminiApi({ ...opts, useStructured: false });
       }
+      // Si la biblioteca File Search falló (ej. store borrado externamente), reintentar sin tools
+      if (fileSearchStores.length > 0 && (resp.status === 404 || resp.status === 400) && /file_search|fileSearchStore|not found|tool/i.test(String(apiMsg))) {
+        if (resp.status === 404) setStoredFileSearchStoreName('');
+        const fallback = await solicitarAnalisisGeminiApi({ ...opts, useLibrary: false, fileSearchStoreNames: [] });
+        fallback.libraryFallbackNotice = `Biblioteca PDF omitida temporalmente (${apiMsg}).`;
+        return fallback;
+      }
       throw new Error(apiMsg);
     }
     const text = extractInteractionOutputText(json);
     const parsed = parseGeminiAnalysisPayload(text);
+    const citations = extractInteractionCitations(json);
     return {
       model,
       analyzedAt: new Date().toISOString(),
       usage: json.usage || null,
+      citations,
+      usedLibrary: fileSearchStores.length > 0,
       ...parsed
     };
   } catch (err) {
     if (err && err.name === 'AbortError') {
-      throw new Error('Tiempo de espera agotado (45s) esperando respuesta de Gemini API.');
+      throw new Error(`Tiempo de espera agotado (${Math.round(timeoutMs / 1000)}s) esperando respuesta de Gemini API.`);
     }
     throw err;
   } finally {
@@ -635,8 +775,196 @@ async function solicitarAnalisisGeminiApi(opts) {
 }
 
 // ==========================================
-// CONTROLADOR UI EN EL MODAL DE REPORTE & HISTORIAL
+// MEMORIA DE CALIBRACIÓN (GOLD SHOTS + TRAZABILIDAD DE AJUSTES)
 // ==========================================
+
+function formatDeltaNum(val, unit = '', decimals = 1) {
+  if (!Number.isFinite(val)) return '';
+  const sign = val > 0 ? '+' : '';
+  return `${sign}${val.toFixed(decimals)}${unit}`;
+}
+
+function construirMemoriaCalibracionEspresso(params) {
+  const {
+    idx = null,
+    currentLog = null,
+    currentMeta = null,
+    currentStats = null,
+    currentDose = 0,
+    currentRecipe = null,
+    history = [],
+    metaList = [],
+    doseList = [],
+    beanNameHint = ''
+  } = params || {};
+
+  if (!Array.isArray(history) || history.length === 0 || !currentLog) {
+    return { goldShotRef: null, calibrationChain: [] };
+  }
+
+  const targetBean = String(beanNameHint || '').trim().toLowerCase();
+  const calcStatsFn = (typeof calcularAnalisisShot === 'function') ? calcularAnalisisShot : null;
+  const getTasteShort = (m) => {
+    if (!m) return '';
+    if (m.sensoryQa && m.sensoryQa.taste) return m.sensoryQa.taste;
+    if (m.tasteFeedback && !m.tasteFeedback.reverted && m.tasteFeedback.taste) return m.tasteFeedback.taste;
+    return '';
+  };
+
+  let bestGold = null;
+  const sameBeanEntries = [];
+
+  for (let i = 0; i < history.length; i++) {
+    const it = history[i];
+    if (!it || it.isSteam) continue;
+    const im = (metaList && metaList[i]) || it.savedMeta || {};
+    const d = parseFloat((doseList && doseList[i]) || it.savedDose || it.dose || 0) || 0;
+    const st = calcStatsFn ? calcStatsFn(it, d) : {};
+    const ib = String(im.bean || it.bean || '').trim().toLowerCase();
+    const sameBean = !targetBean || !ib || ib === targetBean || (ib.includes(targetBean) || targetBean.includes(ib));
+    const isGold = Boolean(it.isGolden || im.isGolden);
+
+    if (i !== idx && isGold) {
+      if (!bestGold || (sameBean && !bestGold.sameBean)) {
+        bestGold = { i, it, im, d, st, sameBean };
+      }
+    }
+    if (i !== idx && sameBean && sameBeanEntries.length < 4) {
+      sameBeanEntries.push({ i, it, im, d, st });
+    }
+  }
+
+  let goldShotRef = null;
+  if (bestGold) {
+    const { i, it, im, d, st, sameBean } = bestGold;
+    const gNum = `#${history.length - i}`;
+    const gDur = Number(it.contactTime > 0 ? it.contactTime : (it.duration || 0));
+    const gTemp = Number(st.avgTVal || it.maxT || 0);
+    const gGrind = (im.brewGrind !== undefined ? Number(im.brewGrind) : (im.grind !== undefined ? Number(im.grind) : null));
+    const gRatio = Number(st.finalRatio || 0);
+    const gFlow = Number(st.avgFlow || 0);
+    const gDrop = (st.firstDropSec !== null && st.firstDropSec !== undefined) ? Number(st.firstDropSec) : null;
+    const gPeakP = Number(st.peakPVal || it.maxP || 0);
+    const gTaste = getTasteShort(im);
+    const gBasket = Number(im.bbwProf) === 2 ? 'Canasta ALIKISS' : (Number(im.bbwProf) === 1 ? 'Canasta IKAPE 19g' : '');
+
+    const curDur = Number(currentLog.contactTime > 0 ? currentLog.contactTime : (currentLog.duration || 0));
+    const curTemp = Number((currentStats && currentStats.avgTVal) || currentLog.maxT || 0);
+    const curFlow = Number((currentStats && currentStats.avgFlow) || 0);
+    const curDrop = (currentStats && currentStats.firstDropSec !== null && currentStats.firstDropSec !== undefined)
+      ? Number(currentStats.firstDropSec)
+      : null;
+    const curGrind = (currentRecipe && currentRecipe.grind !== undefined)
+      ? Number(currentRecipe.grind)
+      : (currentMeta && currentMeta.grind !== undefined ? Number(currentMeta.grind) : null);
+    const curRatio = Number((currentStats && currentStats.finalRatio) || 0);
+
+    const deltaParts = [];
+    if (gDur > 0 && curDur > 0) deltaParts.push(`Δduración ${formatDeltaNum(curDur - gDur, 's')}`);
+    if (gDrop !== null && curDrop !== null) deltaParts.push(`Δ1ª gota ${formatDeltaNum(curDrop - gDrop, 's')}`);
+    if (gFlow > 0 && curFlow > 0) deltaParts.push(`Δcaudal prom ${formatDeltaNum(curFlow - gFlow, ' g/s', 2)}`);
+    if (gTemp > 20 && curTemp > 20) deltaParts.push(`ΔT° prom ${formatDeltaNum(curTemp - gTemp, '°C')}`);
+    if (gRatio > 0 && curRatio > 0) deltaParts.push(`Δratio ${formatDeltaNum(curRatio - gRatio, '', 2)}`);
+    if (gGrind !== null && curGrind !== null && Math.abs(curGrind - gGrind) >= 0.05) {
+      deltaParts.push(`ΔDF54 ${formatDeltaNum(curGrind - gGrind, '')}`);
+    }
+
+    goldShotRef = {
+      sameBean,
+      summary:
+        `Gold ${gNum} (${im.bean || it.bean || 'Grano'}): ${gDur.toFixed(1)}s` +
+        `${d > 0 ? `, ${d.toFixed(1)}g→${Number(st.maxW || 0).toFixed(1)}g` : `, ${Number(st.maxW || 0).toFixed(1)}g`}` +
+        `${gRatio > 0 ? ` (1:${gRatio.toFixed(2)})` : ''}` +
+        `, 1ªg ${gDrop !== null ? gDrop.toFixed(1) + 's' : '-'}` +
+        `, caudal ${gFlow > 0 ? gFlow.toFixed(2) + 'g/s' : '-'}` +
+        `, T° ${gTemp.toFixed(1)}°C (meta ${im.target ?? '-'}°C)` +
+        `, Pico ${gPeakP.toFixed(1)}b` +
+        `${gGrind !== null ? `, DF54 ${gGrind.toFixed(1).replace('.', ',')} (${Math.round(gGrind * 10)})` : ''}` +
+        `${gBasket ? `, ${gBasket}` : ''}` +
+        `${gTaste ? ` · Sabor: ${gTaste}` : ''}`,
+      deltasText: deltaParts.join(' · ')
+    };
+  }
+
+  // Cadena cronológica: más antiguo -> más reciente -> shot actual
+  const chrono = sameBeanEntries
+    .filter((e) => (idx === null || e.i > idx)) // shots anteriores cronológicamente (index mayor = más antiguo)
+    .reverse();
+
+  const curEntry = {
+    i: idx !== null ? idx : -1,
+    isCurrent: true,
+    it: currentLog,
+    im: currentMeta || {},
+    d: currentDose,
+    st: currentStats || {}
+  };
+  const seq = chrono.length > 0 ? [...chrono, curEntry] : [];
+  const calibrationChain = [];
+
+  for (let k = 1; k < seq.length; k++) {
+    const prev = seq[k - 1];
+    const cur = seq[k];
+    const pNum = `#${history.length - prev.i}`;
+    const cNum = cur.isCurrent ? 'ACTUAL' : `#${history.length - cur.i}`;
+
+    const pGrind = prev.im.brewGrind !== undefined ? Number(prev.im.brewGrind) : (prev.im.grind !== undefined ? Number(prev.im.grind) : null);
+    const cGrind = (cur.isCurrent && currentRecipe && currentRecipe.grind !== undefined)
+      ? Number(currentRecipe.grind)
+      : (cur.im.brewGrind !== undefined ? Number(cur.im.brewGrind) : (cur.im.grind !== undefined ? Number(cur.im.grind) : null));
+    const pTemp = prev.im.target !== undefined ? Number(prev.im.target) : null;
+    const cTemp = (cur.isCurrent && currentRecipe && currentRecipe.temp !== undefined)
+      ? Number(currentRecipe.temp)
+      : (cur.im.target !== undefined ? Number(cur.im.target) : null);
+    const pRatio = prev.im.tRatio !== undefined ? Number(prev.im.tRatio) : null;
+    const cRatio = (cur.isCurrent && currentRecipe && currentRecipe.ratio !== undefined)
+      ? Number(currentRecipe.ratio)
+      : (cur.im.tRatio !== undefined ? Number(cur.im.tRatio) : null);
+    const pPre = prev.im.pre !== undefined ? Number(prev.im.pre) : null;
+    const cPre = cur.im.pre !== undefined ? Number(cur.im.pre) : null;
+    const pPausa = prev.im.pausa !== undefined ? Number(prev.im.pausa) : null;
+    const cPausa = cur.im.pausa !== undefined ? Number(cur.im.pausa) : null;
+
+    const moves = [];
+    if (pGrind !== null && cGrind !== null && Math.abs(cGrind - pGrind) >= 0.05) {
+      const um = (typeof calcularMicrasDf54Js === 'function') ? calcularMicrasDf54Js(pGrind, cGrind) : 0;
+      moves.push(`DF54 ${pGrind.toFixed(1).replace('.', ',')}→${cGrind.toFixed(1).replace('.', ',')}${um ? ` (${um > 0 ? '+' : ''}${um}µm)` : ''}`);
+    }
+    if (pTemp && cTemp && pTemp !== cTemp) moves.push(`Temp ${pTemp}→${cTemp}°C`);
+    if (pRatio && cRatio && Math.abs(cRatio - pRatio) >= 0.05) moves.push(`Ratio 1:${pRatio.toFixed(1)}→1:${cRatio.toFixed(1)}`);
+    if (pPre !== null && cPre !== null && pPre !== cPre) moves.push(`Pre ${pPre}→${cPre}s`);
+    if (pPausa !== null && cPausa !== null && pPausa !== cPausa) moves.push(`Pausa ${pPausa}→${cPausa}s`);
+    if (prev.im.bbwProf && cur.im.bbwProf && Number(prev.im.bbwProf) !== Number(cur.im.bbwProf)) {
+      moves.push(`Canasta ${Number(prev.im.bbwProf) === 2 ? 'ALIKISS' : 'IKAPE'}→${Number(cur.im.bbwProf) === 2 ? 'ALIKISS' : 'IKAPE'}`);
+    }
+
+    let originTag = '';
+    if (prev.im.geminiAnalysis && prev.im.geminiAnalysis.appliedToHardware) originTag = 'vía Gemini';
+    else if (prev.im.tasteFeedback && !prev.im.tasteFeedback.reverted && prev.im.tasteFeedback.applied) originTag = 'vía Asistente Sabor';
+    else if (prev.im.espHasAdvice) originTag = `vía ESP32 (${prev.im.espGrindReason || 'auto'})`;
+    else if (moves.length > 0) originTag = 'ajuste manual';
+
+    const pDur = Number(prev.it.duration || 0);
+    const cDur = Number(cur.it.duration || 0);
+    const pFlow = Number(prev.st.avgFlow || 0);
+    const cFlow = Number(cur.st.avgFlow || 0);
+    const pTaste = getTasteShort(prev.im);
+    const cTaste = cur.isCurrent
+      ? ((cur.im.sensoryQa && cur.im.sensoryQa.taste) || getTasteShort(cur.im))
+      : getTasteShort(cur.im);
+
+    if (moves.length > 0 || pTaste || cTaste) {
+      const outcomeParts = [`duración ${pDur.toFixed(1)}→${cDur.toFixed(1)}s`];
+      if (pFlow > 0 && cFlow > 0) outcomeParts.push(`caudal ${pFlow.toFixed(2)}→${cFlow.toFixed(2)} g/s`);
+      if (pTaste || cTaste) outcomeParts.push(`sabor: ${pTaste || '?'} → ${cTaste || 'pendiente'}`);
+      calibrationChain.push(
+        `${pNum} → ${cNum}: ${moves.length > 0 ? moves.join(', ') : 'sin cambio de parámetros'}${originTag ? ` [${originTag}]` : ''} ⇒ resultado: ${outcomeParts.join(' · ')}`
+      );
+    }
+  }
+
+  return { goldShotRef, calibrationChain };
+}
 
 function recolectarContextoShotParaGemini(idxOverride = null) {
   let idx = idxOverride;
@@ -716,6 +1044,19 @@ function recolectarContextoShotParaGemini(idxOverride = null) {
     : ((meta && meta.sensoryQa) || (meta && meta.geminiAnalysis && meta.geminiAnalysis.sensoryQa) || null);
   const phaseMetrics = calcularMetricasFasesCurva(log, stats, meta, recipe);
 
+  const calibration = construirMemoriaCalibracionEspresso({
+    idx,
+    currentLog: log,
+    currentMeta: { ...(meta || {}), ...(sensoryQa ? { sensoryQa } : {}) },
+    currentStats: stats,
+    currentDose: dosis,
+    currentRecipe: recipe,
+    history: (typeof globalHistory !== 'undefined' && Array.isArray(globalHistory)) ? globalHistory : [],
+    metaList: (typeof metaPorShot !== 'undefined') ? metaPorShot : [],
+    doseList: (typeof dosisPorShot !== 'undefined') ? dosisPorShot : [],
+    beanNameHint
+  });
+
   return {
     idx,
     log,
@@ -733,6 +1074,8 @@ function recolectarContextoShotParaGemini(idxOverride = null) {
     waterChem,
     pid,
     recentShots,
+    goldShotRef: calibration.goldShotRef,
+    calibrationChain: calibration.calibrationChain,
     sensoryQa,
     userNote
   };
@@ -789,6 +1132,358 @@ function guardarAnalisisGeminiEnShot(idx, meta, geminiAnalysis) {
   return nextMeta;
 }
 
+// ==========================================
+// BIBLIOTECA DE LIBROS / PDFs CON GEMINI FILE SEARCH (RAG)
+// ==========================================
+
+function resolverMimeTypeBiblioteca(file) {
+  if (!file) return 'application/pdf';
+  const rawType = String(file.type || '').trim();
+  const name = String(file.name || '').toLowerCase();
+  if (rawType && rawType !== 'application/octet-stream') return rawType;
+  if (name.endsWith('.pdf')) return 'application/pdf';
+  if (name.endsWith('.md') || name.endsWith('.markdown')) return 'text/markdown';
+  if (name.endsWith('.csv')) return 'text/csv';
+  if (name.endsWith('.html') || name.endsWith('.htm')) return 'text/html';
+  if (name.endsWith('.json')) return 'application/json';
+  return 'text/plain';
+}
+
+function formatBytesCorto(bytes) {
+  const n = Number(bytes || 0);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function setGeminiLibStatusUi(msg, isError = false) {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('geminiLibStatus');
+  if (!el) return;
+  const clean = String(msg || '').trim();
+  el.hidden = !clean;
+  el.textContent = clean;
+  el.className = isError ? 'gemini-error-banner' : 'gemini-info-banner';
+}
+
+function setGeminiLibProgressUi(visible, pct = null, label = '') {
+  if (typeof document === 'undefined') return;
+  const wrap = document.getElementById('geminiLibProgressWrap');
+  const bar = document.getElementById('geminiLibProgress');
+  const lbl = document.getElementById('geminiLibProgressLabel');
+  if (!wrap || !bar) return;
+  wrap.hidden = !visible;
+  if (lbl) lbl.textContent = label || 'Procesando archivo...';
+  if (pct === null || pct === undefined) {
+    bar.removeAttribute('value');
+  } else {
+    bar.value = Math.max(0, Math.min(100, Number(pct) || 0));
+  }
+}
+
+function renderizarListaBibliotecaGemini(docsOverride = null) {
+  if (typeof document === 'undefined') return;
+  const docs = Array.isArray(docsOverride) ? docsOverride : getStoredLibraryDocsCache();
+  const listEl = document.getElementById('geminiLibDocList');
+  const badgeEl = document.getElementById('geminiLibBadge');
+  const chkEl = document.getElementById('geminiUseLibraryChk');
+  const useLib = getGeminiUseLibraryEnabled();
+
+  if (chkEl) chkEl.checked = useLib;
+  if (badgeEl) {
+    if (docs.length > 0) {
+      badgeEl.hidden = false;
+      badgeEl.textContent = useLib ? `📚 ${docs.length} ${docs.length === 1 ? 'libro' : 'libros'} ON` : `📚 ${docs.length} (OFF)`;
+      badgeEl.className = useLib ? 'gemini-status-pill is-lib' : 'gemini-status-pill';
+    } else {
+      badgeEl.hidden = true;
+    }
+  }
+  if (!listEl) return;
+  listEl.innerHTML = '';
+
+  docs.forEach((doc) => {
+    if (!doc || !doc.name) return;
+    const li = document.createElement('li');
+    li.className = 'gemini-lib-item';
+
+    const info = document.createElement('div');
+    info.className = 'gemini-lib-item-info';
+
+    const title = document.createElement('span');
+    title.className = 'gemini-lib-item-name';
+    title.textContent = `📖 ${doc.displayName || doc.name.split('/').pop() || 'Documento'}`;
+
+    const metaParts = [];
+    if (doc.mimeType) metaParts.push(doc.mimeType);
+    const szTxt = formatBytesCorto(doc.sizeBytes);
+    if (szTxt) metaParts.push(szTxt);
+    if (doc.state) {
+      const stClean = String(doc.state).replace(/^STATE_/, '');
+      metaParts.push(stClean === 'ACTIVE' ? '✔ Listo' : (stClean === 'PENDING' ? '⏳ Indexando...' : stClean));
+    }
+    const metaSpan = document.createElement('span');
+    metaSpan.className = 'gemini-lib-item-meta';
+    metaSpan.textContent = metaParts.join(' · ') || 'Indexado en File Search';
+
+    info.appendChild(title);
+    info.appendChild(metaSpan);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'ikape-mini-btn';
+    delBtn.style.cssText = 'color:#fca5a5; border-color:rgba(248,113,113,0.4);';
+    delBtn.textContent = '🗑️ Quitar';
+    delBtn.addEventListener('click', () => eliminarDocumentoBibliotecaGemini(doc.name, doc.displayName || 'documento'));
+
+    li.appendChild(info);
+    li.appendChild(delBtn);
+    listEl.appendChild(li);
+  });
+}
+
+async function ensureGeminiFileSearchStore(apiKey) {
+  const existingName = getStoredFileSearchStoreName();
+  if (existingName) {
+    const chk = await fetch(`${GEMINI_FILES_V1BETA_BASE}/${existingName}`, {
+      headers: { 'x-goog-api-key': apiKey }
+    });
+    if (chk.ok) return existingName;
+    if (chk.status === 404) setStoredFileSearchStoreName('');
+  }
+
+  const listResp = await fetch(`${GEMINI_FILES_V1BETA_BASE}/fileSearchStores?pageSize=20`, {
+    headers: { 'x-goog-api-key': apiKey }
+  });
+  if (listResp.ok) {
+    const listJson = await listResp.json().catch(() => ({}));
+    const stores = Array.isArray(listJson.fileSearchStores) ? listJson.fileSearchStores : [];
+    const matched = stores.find((s) => s && s.displayName === GEMINI_LIB_DISPLAY_NAME);
+    if (matched && matched.name) {
+      setStoredFileSearchStoreName(matched.name);
+      return matched.name;
+    }
+  }
+
+  const createResp = await fetch(`${GEMINI_FILES_V1BETA_BASE}/fileSearchStores`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey
+    },
+    body: JSON.stringify({ displayName: GEMINI_LIB_DISPLAY_NAME })
+  });
+  const createJson = await createResp.json().catch(() => ({}));
+  if (!createResp.ok || !createJson.name) {
+    throw new Error((createJson.error && createJson.error.message) || `No se pudo crear la biblioteca (HTTP ${createResp.status}).`);
+  }
+  setStoredFileSearchStoreName(createJson.name);
+  return createJson.name;
+}
+
+async function refrescarBibliotecaGemini(silent = false) {
+  const apiKey = getStoredGeminiApiKey();
+  if (!apiKey) {
+    if (!silent) setGeminiLibStatusUi('Guarda primero tu API Key de Google AI Studio para sincronizar tu biblioteca.', true);
+    renderizarListaBibliotecaGemini([]);
+    return [];
+  }
+  let storeName = getStoredFileSearchStoreName();
+  try {
+    if (!storeName) {
+      const listResp = await fetch(`${GEMINI_FILES_V1BETA_BASE}/fileSearchStores?pageSize=20`, {
+        headers: { 'x-goog-api-key': apiKey }
+      });
+      if (listResp.ok) {
+        const listJson = await listResp.json().catch(() => ({}));
+        const matched = (listJson.fileSearchStores || []).find((s) => s && s.displayName === GEMINI_LIB_DISPLAY_NAME);
+        if (matched && matched.name) {
+          storeName = matched.name;
+          setStoredFileSearchStoreName(storeName);
+        }
+      }
+    }
+    if (!storeName) {
+      setStoredLibraryDocsCache([]);
+      renderizarListaBibliotecaGemini([]);
+      if (!silent) setGeminiLibStatusUi('Aún no has subido libros. Selecciona un PDF/TXT/MD para crear tu biblioteca.');
+      return [];
+    }
+
+    const resp = await fetch(`${GEMINI_FILES_V1BETA_BASE}/${storeName}/documents?pageSize=20`, {
+      headers: { 'x-goog-api-key': apiKey }
+    });
+    const json = await resp.json().catch(() => ({}));
+    if (resp.status === 404) {
+      setStoredFileSearchStoreName('');
+      setStoredLibraryDocsCache([]);
+      renderizarListaBibliotecaGemini([]);
+      if (!silent) setGeminiLibStatusUi('La biblioteca previa ya no existe; se creará una nueva al subir tu próximo libro.');
+      return [];
+    }
+    if (!resp.ok) {
+      throw new Error((json.error && json.error.message) || `HTTP ${resp.status}`);
+    }
+    const docs = Array.isArray(json.documents) ? json.documents.map((d) => ({
+      name: d.name,
+      displayName: d.displayName || d.name.split('/').pop(),
+      mimeType: d.mimeType || '',
+      sizeBytes: d.sizeBytes || 0,
+      state: d.state || 'STATE_ACTIVE',
+      updateTime: d.updateTime || ''
+    })) : [];
+    setStoredLibraryDocsCache(docs);
+    renderizarListaBibliotecaGemini(docs);
+    if (!silent) {
+      setGeminiLibStatusUi(`✔ Biblioteca sincronizada (${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'}).`);
+    }
+    return docs;
+  } catch (err) {
+    if (!silent) {
+      setGeminiLibStatusUi(`⚠️ No se pudo leer tu biblioteca: ${(err && err.message) || 'Error de red'}`, true);
+    }
+    return getStoredLibraryDocsCache();
+  }
+}
+
+async function subirArchivoBibliotecaGemini(file) {
+  if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+  const apiKey = getStoredGeminiApiKey();
+  if (!apiKey) {
+    const cfgDetails = document.getElementById('geminiApiConfigDetails');
+    if (cfgDetails) cfgDetails.open = true;
+    setGeminiLibStatusUi('Necesitas guardar tu API Key de Google AI Studio antes de subir libros.', true);
+    return;
+  }
+  if (!file) {
+    setGeminiLibStatusUi('Selecciona un archivo PDF, TXT o Markdown primero.', true);
+    document.getElementById('geminiLibFileInp')?.focus();
+    return;
+  }
+  if (file.size > GEMINI_MAX_LIB_FILE_BYTES) {
+    setGeminiLibStatusUi('El archivo supera el límite de 100 MB de Gemini File Search.', true);
+    return;
+  }
+
+  const upBtn = document.getElementById('btnUploadGeminiLib');
+  const fileInp = document.getElementById('geminiLibFileInp');
+  if (upBtn) upBtn.disabled = true;
+  setGeminiLibStatusUi('');
+  setGeminiLibProgressUi(true, 5, `Conectando biblioteca para «${file.name}»...`);
+
+  try {
+    const storeName = await ensureGeminiFileSearchStore(apiKey);
+    const mimeType = resolverMimeTypeBiblioteca(file);
+
+    const startResp = await fetch(`${GEMINI_UPLOAD_V1BETA_BASE}/${storeName}:uploadToFileSearchStore`, {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': apiKey,
+        'X-Goog-Upload-Protocol': 'resumable',
+        'X-Goog-Upload-Command': 'start',
+        'X-Goog-Upload-Header-Content-Length': String(file.size),
+        'X-Goog-Upload-Header-Content-Type': mimeType,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        displayName: file.name,
+        mimeType
+      })
+    });
+    if (!startResp.ok) {
+      const errJ = await startResp.json().catch(() => ({}));
+      throw new Error((errJ.error && errJ.error.message) || `Error iniciando subida (HTTP ${startResp.status})`);
+    }
+    const uploadUrl = startResp.headers.get('x-goog-upload-url') || startResp.headers.get('X-Goog-Upload-URL');
+    if (!uploadUrl) {
+      throw new Error('Google Upload API no devolvió la URL de subida reanudable (CORS/headers).');
+    }
+
+    const CHUNK_SIZE = 8 * 1024 * 1024;
+    let offset = 0;
+    let finalOp = null;
+    while (offset < file.size || (file.size === 0 && offset === 0)) {
+      const end = Math.min(offset + CHUNK_SIZE, file.size);
+      const chunk = file.slice(offset, end);
+      const isFinal = end >= file.size;
+      const pct = file.size > 0 ? Math.round((end / file.size) * 100) : 100;
+      setGeminiLibProgressUi(true, Math.max(10, pct), `Subiendo «${file.name}» (${pct}%)...`);
+
+      const chunkResp = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: {
+          'X-Goog-Upload-Command': isFinal ? 'upload, finalize' : 'upload',
+          'X-Goog-Upload-Offset': String(offset)
+        },
+        body: chunk
+      });
+      if (!chunkResp.ok) {
+        const errT = await chunkResp.text().catch(() => '');
+        throw new Error(`Fallo subiendo fragmento (HTTP ${chunkResp.status}) ${errT.slice(0, 120)}`);
+      }
+      if (isFinal) {
+        finalOp = await chunkResp.json().catch(() => ({}));
+        break;
+      }
+      offset = end;
+    }
+
+    if (finalOp && !finalOp.done && finalOp.name) {
+      setGeminiLibProgressUi(true, null, `Indexando «${file.name}» y creando embeddings en Gemini...`);
+      const startedAt = Date.now();
+      let opState = finalOp;
+      while (!opState.done && Date.now() - startedAt < 120000) {
+        await new Promise((r) => setTimeout(r, 2500));
+        const opResp = await fetch(`${GEMINI_FILES_V1BETA_BASE}/${opState.name}`, {
+          headers: { 'x-goog-api-key': apiKey }
+        });
+        if (!opResp.ok) break;
+        opState = await opResp.json().catch(() => opState);
+      }
+      if (opState && opState.error) {
+        throw new Error(opState.error.message || 'Error indexando el documento en File Search.');
+      }
+    }
+
+    setGeminiUseLibraryEnabled(true);
+    await refrescarBibliotecaGemini(true);
+    if (fileInp) fileInp.value = '';
+    setGeminiLibStatusUi(`✅ «${file.name}» indexado y activo en tu biblioteca para Espresso y Pour-Over.`);
+    if (typeof mostrarToast === 'function') {
+      mostrarToast(`📚 Libro «${file.name}» añadido a Gemini ✔`, '#10b981', 3200);
+    }
+  } catch (err) {
+    setGeminiLibStatusUi(`⚠️ Error subiendo archivo: ${(err && err.message) || 'Error desconocido'}`, true);
+  } finally {
+    setGeminiLibProgressUi(false);
+    if (upBtn) upBtn.disabled = false;
+  }
+}
+
+async function eliminarDocumentoBibliotecaGemini(docName, label) {
+  if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+  const apiKey = getStoredGeminiApiKey();
+  if (!apiKey || !docName) return;
+  try {
+    setGeminiLibStatusUi(`Eliminando «${label}»...`);
+    const resp = await fetch(`${GEMINI_FILES_V1BETA_BASE}/${docName}?force=true`, {
+      method: 'DELETE',
+      headers: { 'x-goog-api-key': apiKey }
+    });
+    if (!resp.ok && resp.status !== 404) {
+      const errJ = await resp.json().catch(() => ({}));
+      throw new Error((errJ.error && errJ.error.message) || `HTTP ${resp.status}`);
+    }
+    const filtered = getStoredLibraryDocsCache().filter((d) => d && d.name !== docName);
+    setStoredLibraryDocsCache(filtered);
+    renderizarListaBibliotecaGemini(filtered);
+    setGeminiLibStatusUi(`🗑️ «${label}» eliminado de la biblioteca.`);
+  } catch (err) {
+    setGeminiLibStatusUi(`⚠️ No se pudo eliminar: ${(err && err.message) || 'Error'}`, true);
+  }
+}
+
 function syncGeminiConfigUi() {
   const key = getStoredGeminiApiKey();
   const model = getStoredGeminiModel();
@@ -816,6 +1511,7 @@ function syncGeminiConfigUi() {
   if (apiBtn) {
     apiBtn.textContent = key ? '✨ Analizar directo con API' : '🔑 Configurar API Key / Analizar';
   }
+  renderizarListaBibliotecaGemini();
 }
 
 function mapTasteFeedbackToQaTaste(tf) {
@@ -994,6 +1690,8 @@ function renderizarResultadoGemini(analysis, meta) {
   const findingsList = document.getElementById('geminiResFindings');
   const recsList = document.getElementById('geminiResRecs');
   const tipsRow = document.getElementById('geminiResTips');
+  const sourcesBox = document.getElementById('geminiResSourcesBox');
+  const sourcesList = document.getElementById('geminiResSourcesList');
   const recipeWrap = document.getElementById('geminiSuggestedRecipeWrap');
   const diffRow = document.getElementById('geminiSuggestedDiffs');
   const rationaleEl = document.getElementById('geminiSuggestedRationale');
@@ -1006,7 +1704,8 @@ function renderizarResultadoGemini(analysis, meta) {
     ? formatearFechaHoraShot(analysis.analyzedAt, true)
     : '';
   const tokTxt = (analysis.usage && analysis.usage.total_tokens) ? ` · ${analysis.usage.total_tokens} tokens` : '';
-  if (metaEl) metaEl.textContent = `${analysis.model || GEMINI_DEFAULT_MODEL}${dtTxt ? ' · ' + dtTxt : ''}${tokTxt}`;
+  const libTag = analysis.usedLibrary ? ' · 📚 Biblioteca RAG' : '';
+  if (metaEl) metaEl.textContent = `${analysis.model || GEMINI_DEFAULT_MODEL}${dtTxt ? ' · ' + dtTxt : ''}${tokTxt}${libTag}`;
 
   if (!analysis.structured || !analysis.data) {
     if (titleEl) titleEl.textContent = '✨ Análisis de Gemini';
@@ -1016,6 +1715,7 @@ function renderizarResultadoGemini(analysis, meta) {
     if (findingsList) findingsList.parentElement.hidden = true;
     if (recsList) recsList.parentElement.hidden = true;
     if (tipsRow) tipsRow.hidden = true;
+    if (sourcesBox) sourcesBox.hidden = true;
     if (recipeWrap) recipeWrap.hidden = true;
     if (rawEl) {
       rawEl.hidden = false;
@@ -1086,6 +1786,17 @@ function renderizarResultadoGemini(analysis, meta) {
       div.appendChild(strong);
       div.appendChild(span);
       tipsRow.appendChild(div);
+    });
+  }
+
+  if (sourcesBox && sourcesList) {
+    const cites = Array.isArray(analysis.citations) ? analysis.citations : [];
+    sourcesList.innerHTML = '';
+    sourcesBox.hidden = cites.length === 0;
+    cites.forEach((c) => {
+      const li = document.createElement('li');
+      li.textContent = c.source ? `${c.fileName} (${c.source})` : c.fileName;
+      sourcesList.appendChild(li);
     });
   }
 
@@ -1173,6 +1884,9 @@ function abrirPanelGeminiEnModal(autoRunIfKey = false) {
   });
 
   const apiKey = getStoredGeminiApiKey();
+  if (apiKey && getStoredFileSearchStoreName() && getStoredLibraryDocsCache().length === 0) {
+    refrescarBibliotecaGemini(true);
+  }
   if (autoRunIfKey && apiKey && !existing) {
     ejecutarAnalisisGeminiDirecto();
   } else if (!apiKey && !existing) {
@@ -1473,11 +2187,29 @@ async function revertirRecetaSugeridaGemini() {
       syncGeminiConfigUi();
       const cfgDetails = document.getElementById('geminiApiConfigDetails');
       if (raw && cfgDetails) cfgDetails.open = false;
+      if (raw) refrescarBibliotecaGemini(true);
       if (typeof mostrarToast === 'function') {
         mostrarToast(raw ? '🔑 API Key guardada en este navegador ✔' : 'API Key eliminada', raw ? '#10b981' : '#94a3b8', 2600);
       }
     });
   }
+
+  document.getElementById('geminiUseLibraryChk')?.addEventListener('change', (e) => {
+    if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+    setGeminiUseLibraryEnabled(Boolean(e.target.checked));
+    renderizarListaBibliotecaGemini();
+  });
+
+  document.getElementById('btnUploadGeminiLib')?.addEventListener('click', () => {
+    const inp = document.getElementById('geminiLibFileInp');
+    const file = inp && inp.files ? inp.files[0] : null;
+    subirArchivoBibliotecaGemini(file);
+  });
+
+  document.getElementById('btnRefreshGeminiLib')?.addEventListener('click', () => {
+    if (typeof pausarAutoCierreChart === 'function') pausarAutoCierreChart();
+    refrescarBibliotecaGemini(false);
+  });
 
   document.getElementById('btnClearGeminiKey')?.addEventListener('click', () => {
     setStoredGeminiApiKey('');
@@ -1542,6 +2274,38 @@ function calcularMetricasFasesPourOver(brew) {
   return { bloomWeight45s, bloomPctDose, pourPulses, lastActivePourSec, drawdownSec };
 }
 
+function construirMemoriaCalibracionPourOver(brew, historyList, currentIdx = -1) {
+  if (!brew || !Array.isArray(historyList) || historyList.length === 0) return [];
+  const targetBean = String(brew.bean || '').trim().toLowerCase();
+  const targetMethod = String(brew.method || '').trim().toLowerCase();
+  const notes = [];
+  let goldCandidate = null;
+  const recentSameBean = [];
+
+  for (let i = 0; i < historyList.length; i++) {
+    if (i === currentIdx) continue;
+    const it = historyList[i];
+    if (!it) continue;
+    const ib = String(it.bean || '').trim().toLowerCase();
+    const sameBean = !targetBean || !ib || ib === targetBean || ib.includes(targetBean) || targetBean.includes(ib);
+    if (!sameBean) continue;
+    const ratio = it.dose > 0 ? (it.finalWeight / it.dose).toFixed(2) : '--';
+    const sc = (it.geminiAnalysis && it.geminiAnalysis.data && Number(it.geminiAnalysis.data.score_overall)) || 0;
+    const taste = (it.sensory && it.sensory.taste) || '';
+    const line = `${(it.method || 'V60').toUpperCase()}: ${it.dose}g→${it.finalWeight}g (1:${ratio}) en ${it.elapsed}s, pico ${it.peakFlow}g/s` +
+      `${taste ? `, sabor: ${taste}` : ''}${sc > 0 ? `, Score ${sc}/100` : ''}`;
+    if ((taste === 'balanced' || sc >= 84) && !goldCandidate) {
+      goldCandidate = `Referencia dulce previa (${line})`;
+    } else if (recentSameBean.length < 2) {
+      const sameM = String(it.method || '').trim().toLowerCase() === targetMethod;
+      recentSameBean.push(`${sameM ? 'Previo mismo método' : 'Otro método'} (${line})`);
+    }
+  }
+  if (goldCandidate) notes.push(goldCandidate);
+  recentSameBean.forEach((n) => notes.push(n));
+  return notes;
+}
+
 function construirPromptAnalisisPourOver(brew, opts = {}) {
   const wArr = Array.isArray(brew.weight) ? brew.weight : [];
   const fArr = Array.isArray(brew.flow) ? brew.flow : [];
@@ -1554,6 +2318,9 @@ function construirPromptAnalisisPourOver(brew, opts = {}) {
     ? resolverContextoGranoCsv({ beanName: brew.bean || '', dose: brew.dose || 0 })
     : null);
   const water = opts.waterChem || (typeof calcularGotasAguaHervidor === 'function' ? calcularGotasAguaHervidor() : null);
+  const poMem = Array.isArray(opts.calibrationMemory)
+    ? opts.calibrationMemory
+    : construirMemoriaCalibracionPourOver(brew, typeof poHistoryItems !== 'undefined' ? poHistoryItems : [], opts.histIdx ?? -1);
 
   const lines = [
     'Analiza esta sesión de café filtrado / Pour-Over en español como barista campeón de Brewers Cup:',
@@ -1583,6 +2350,10 @@ function construirPromptAnalisisPourOver(brew, opts = {}) {
       `- Agua RO preparada: ${water.profileLabel} (~${water.actualKh} ppm KH · ~${water.actualGh} ppm GH · ~${water.approxTds} ppm TDS)`
     );
   }
+  if (poMem.length > 0) {
+    lines.push('- Memoria de filtrados previos del mismo grano:');
+    poMem.forEach((m) => lines.push(`  · ${m}`));
+  }
   if (pts) lines.push(`- Muestra curva peso/caudal (cada 5s): ${pts}`);
   lines.push('Evalúa bypass, velocidad de vertido/agitación, molienda (DF54 / M40 / Mavo R3 / Timemore Whirly), temperatura de hervidor y química de agua RO.');
   return lines.join('\n');
@@ -1611,6 +2382,9 @@ async function analizarPourOverConGemini(histIdx, forceRefresh = false) {
     const findings = Array.isArray(d.key_findings) ? d.key_findings.map((x) => `<li>${escapeHtmlSafe(x)}</li>`).join('') : '';
     const recs = Array.isArray(d.recommendations) ? d.recommendations.map((x) => `<li>${escapeHtmlSafe(x)}</li>`).join('') : '';
     const corr = d.sensory_correlation ? `<div style="margin:6px 0 8px;padding:7px 9px;border-radius:7px;background:rgba(139,92,246,0.10);border:1px solid rgba(167,139,250,0.35);"><b>👅 Correlación sabor ↔ curva:</b> ${escapeHtmlSafe(d.sensory_correlation)}</div>` : '';
+    const citesHtml = Array.isArray(res.citations) && res.citations.length > 0
+      ? `<div style="margin-top:6px;font-size:11px;color:#7dd3fc;"><b>📚 Fuentes biblioteca:</b> ${res.citations.map((c) => escapeHtmlSafe(c.fileName)).join(' · ')}</div>`
+      : '';
     bodyEl.innerHTML = `
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;align-items:center;">
         <b style="color:#fde68a;">${escapeHtmlSafe(d.verdict_title || 'Diagnóstico')}</b>
@@ -1625,6 +2399,7 @@ async function analizarPourOverConGemini(histIdx, forceRefresh = false) {
       ${recs ? `<b>🎯 Mejoras próximas:</b><ul style="margin:4px 0 8px 18px;">${recs}</ul>` : ''}
       <div><b>🫖 Vertido:</b> ${escapeHtmlSafe(d.pouring_tip || '')}</div>
       <div><b>⚙️ Molienda &amp; Agua:</b> ${escapeHtmlSafe(d.grind_water_tip || '')}</div>
+      ${citesHtml}
     `;
   };
 
@@ -1639,7 +2414,7 @@ async function analizarPourOverConGemini(histIdx, forceRefresh = false) {
 
   brew.sensory = curSensory;
   const key = getStoredGeminiApiKey();
-  const promptText = construirPromptAnalisisPourOver(brew, { sensory: curSensory });
+  const promptText = construirPromptAnalisisPourOver(brew, { sensory: curSensory, histIdx });
   if (!key) {
     const copied = await copiarTextoSeguro(promptText);
     bodyEl.innerHTML = `
@@ -1675,13 +2450,18 @@ if (typeof module !== 'undefined' && module.exports) {
     GEMINI_DEFAULT_MODEL,
     GEMINI_MODELS,
     GEMINI_INTERACTIONS_ENDPOINT,
+    GEMINI_INTERACTIONS_BETA_ENDPOINT,
     sanitizeGeminiModel,
+    resolverMimeTypeBiblioteca,
     calcularMetricasFasesCurva,
     calcularMetricasFasesPourOver,
+    construirMemoriaCalibracionEspresso,
+    construirMemoriaCalibracionPourOver,
     construirSerieCurvaCompacta,
     construirPromptAnalisisExtraccion,
     construirPromptAnalisisPourOver,
     extractInteractionOutputText,
+    extractInteractionCitations,
     parseGeminiAnalysisPayload,
     calcularCambiosSugeridosGemini
   };
