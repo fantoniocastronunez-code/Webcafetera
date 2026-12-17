@@ -805,14 +805,41 @@ function manejarTramaWebBlePourover(event) {
   if (!dv || dv.byteLength === 0) return;
   const bytes = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
 
-  // Protocolo Timemore Dot (A5 5A)
-  if (bytes.length >= 10 && bytes[0] === 0xA5 && bytes[1] === 0x5A) {
+  // Protocolo Timemore Dot (A5 5A [op] [cmd] [lenH] [lenL] [payload...] [crc2])
+  if (bytes.length >= 8 && bytes[0] === 0xA5 && bytes[1] === 0x5A) {
     poWebBle.model = 'timemore';
     if (!/timemore/i.test(poWebBle.label)) poWebBle.label = 'Timemore BLE';
-    poWebBle.bat = bytes[5];
-    let rawDeci = (bytes[8] << 8) | bytes[9];
-    if (rawDeci & 0x8000) rawDeci -= 0x10000;
-    poWebBle.rawGrams = rawDeci / 10.0;
+    let pos = 0;
+    while (pos + 6 <= bytes.length) {
+      if (bytes[pos] !== 0xA5 || bytes[pos + 1] !== 0x5A) {
+        pos++;
+        continue;
+      }
+      const opcode = bytes[pos + 2];
+      const cmdId = bytes[pos + 3];
+      const payLen = (bytes[pos + 4] << 8) | bytes[pos + 5];
+      if (payLen > 64) {
+        pos++;
+        continue;
+      }
+      let frameLen = 0;
+      if (pos + 8 + payLen <= bytes.length) frameLen = 8 + payLen;
+      else if (pos + 6 + payLen <= bytes.length) frameLen = 6 + payLen;
+      else break;
+
+      if (opcode !== 0x03) {
+        const payOff = pos + 6;
+        if (cmdId === 0x01 && payLen >= 4) {
+          const rawDeci = (bytes[payOff] << 24) | (bytes[payOff + 1] << 16) | (bytes[payOff + 2] << 8) | bytes[payOff + 3];
+          poWebBle.rawGrams = rawDeci / 10.0;
+        } else if (cmdId === 0x05 && payLen >= 1) {
+          const pct = (payLen >= 2) ? bytes[payOff + 1] : bytes[payOff];
+          if (pct >= 0 && pct <= 100) poWebBle.bat = pct;
+          else if (payLen >= 2 && bytes[payOff] <= 100) poWebBle.bat = bytes[payOff];
+        }
+      }
+      pos += frameLen;
+    }
     return;
   }
 
@@ -893,7 +920,7 @@ async function conectarBalanzaDirectaPourover() {
         { namePrefix: 'TES' },
         { services: [PO_BLE_SERVICE_UUID] }
       ],
-      optionalServices: [PO_BLE_SERVICE_UUID]
+      optionalServices: [PO_BLE_SERVICE_UUID, 0x180F]
     });
 
     if (poWebBle.device && poWebBle.device !== device) {
@@ -944,6 +971,19 @@ async function conectarBalanzaDirectaPourover() {
       await escribirComandoWebBle(new Uint8Array([0xA7, 0x00, 0x01, 0x02, 0x18, 0x00, 0x1B, 0x7A]));
       await new Promise((r) => setTimeout(r, 100));
       await escribirComandoWebBle(new Uint8Array([0xA7, 0x00, 0x01, 0x02, 0xA5, 0x01, 0xA9, 0x7A]));
+    } else if (writeChar && poWebBle.model === 'timemore') {
+      await new Promise((r) => setTimeout(r, 250));
+      await escribirComandoWebBle(new Uint8Array([0xA5, 0x5A, 0x02, 0x05, 0x00, 0x00, 0x5A, 0x51]));
+    }
+    if (poWebBle.bat === null) {
+      try {
+        const battSvc = await server.getPrimaryService(0x180F);
+        const battChr = await battSvc.getCharacteristic(0x2A19);
+        const dv = await battChr.readValue();
+        if (dv && dv.byteLength >= 1 && dv.getUint8(0) <= 100) {
+          poWebBle.bat = dv.getUint8(0);
+        }
+      } catch { }
     }
 
     actualizarBtnWebBlePourover();
@@ -1011,7 +1051,7 @@ function obtenerEstadoBalanzaPourover() {
       connected: timemoreHasBle,
       rawWeight: Number(lastStatusData?.peso || 0),
       flow: null,
-      bat: (typeof lastStatusData !== 'undefined' && lastStatusData && lastStatusData.bat !== undefined) ? lastStatusData.bat : null
+      bat: (typeof lastStatusData !== 'undefined' && lastStatusData && lastStatusData.bat !== undefined && Number(lastStatusData.bat) >= 0) ? lastStatusData.bat : null
     };
   }
   return { pref, source: 'none', label: 'Sin balanza', online: false, connected: false, rawWeight: 0, flow: 0, bat: null };
@@ -1023,7 +1063,7 @@ function actualizarBadgeBalanzaPourover(src, netWeight) {
   const s = src || obtenerEstadoBalanzaPourover();
   if (s.connected) {
     const w = (netWeight !== undefined && netWeight !== null) ? netWeight : s.rawWeight;
-    const batTxt = (s.bat !== null && s.bat !== undefined && Number(s.bat) > 0) ? ` · 🔋${s.bat}%` : '';
+    const batTxt = (s.bat !== null && s.bat !== undefined && Number(s.bat) >= 0) ? ` · 🔋${s.bat}%` : '';
     el.textContent = `🟢 ${s.label}: ${Number(w).toFixed(1)}g${batTxt}`;
     el.style.color = '#6ee7b7';
   } else if (s.online) {

@@ -455,10 +455,14 @@ function procesarStatusOster(d, source = 'http') {
     }
 
     let batEl = document.getElementById('valBat');
-    if (d.ble == 1 && d.bat !== undefined) {
+    if (d.ble == 1 && d.bat !== undefined && Number(d.bat) >= 0) {
       batEl.style.display = 'inline';
       batEl.innerText = '(🔋 ' + d.bat + '%)';
-      batEl.style.color = d.bat < 20 ? '#e74c3c' : '#2ecc71';
+      batEl.style.color = Number(d.bat) < 20 ? '#e74c3c' : '#2ecc71';
+    } else if (d.ble == 1) {
+      batEl.style.display = 'inline';
+      batEl.innerText = '(BLE)';
+      batEl.style.color = '#94a3b8';
     } else {
       batEl.style.display = 'none';
     }
