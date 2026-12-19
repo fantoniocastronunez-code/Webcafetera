@@ -414,11 +414,30 @@ function calcularAnalisisShot(log, dosis) {
     }
   }
 
-  // Métricas de peso, 1ª gota, caudal y ratio
+  // Métricas de peso, 1ª gota (1ª lectura de peso desde bomba ON), caudal y ratio
   const maxW = weights.length ? Math.max(...weights) : 0;
   const endW = weights.length ? weights[weights.length - 1] : 0;
-  const firstDropIdx = weights.findIndex((w) => w >= 0.3);
+  // Usa >= 0.2g o >= 0.1g sostenido en 2 muestras seguidas (evita falsos disparos por vibración de 0.1g aislado)
+  let firstDropIdx = -1;
+  for (let i = 0; i < weights.length; i++) {
+    const w = Number(weights[i] || 0);
+    if (w >= 0.2) { firstDropIdx = i; break; }
+    if (w >= 0.1 && i + 1 < weights.length && Number(weights[i + 1] || 0) >= 0.1) {
+      firstDropIdx = i;
+      break;
+    }
+  }
   const firstDropSec = firstDropIdx >= 0 ? firstDropIdx * 0.5 : null;
+  // Detecta si la Timemore retuvo 0.0g por filtro/auto-zero interno y luego saltó de golpe (ventana hasta +1.0s)
+  const prevDropW = firstDropIdx > 0 ? Number(weights[firstDropIdx - 1] || 0) : 0;
+  const atDropW = firstDropIdx >= 0 ? Number(weights[firstDropIdx] || 0) : 0;
+  const nextDropW = (firstDropIdx >= 0 && firstDropIdx + 1 < weights.length) ? Number(weights[firstDropIdx + 1] || 0) : atDropW;
+  const next2DropW = (firstDropIdx >= 0 && firstDropIdx + 2 < weights.length) ? Number(weights[firstDropIdx + 2] || 0) : nextDropW;
+  const step0G = atDropW - prevDropW;
+  const step1G = nextDropW - atDropW;
+  const step2G = next2DropW - nextDropW;
+  const firstDropJumpG = firstDropIdx >= 0 ? Math.max(step0G, step1G, step2G) : 0;
+  const firstDropMayLag = firstDropIdx >= 0 && (step0G >= 0.5 || step1G >= 1.2 || step2G >= 1.2);
   const flowTimeSec = (firstDropIdx >= 0 && n > firstDropIdx) ? Math.max(0.5, (n - 1 - firstDropIdx) * 0.5) : 0;
   const avgFlow = (firstDropIdx >= 0 && flowTimeSec > 0) ? Math.max(0, (maxW - Math.max(0, weights[firstDropIdx])) / flowTimeSec) : 0;
   const peakFlow = flowArr.length ? Math.max(...flowArr) : 0;
@@ -440,7 +459,7 @@ function calcularAnalisisShot(log, dosis) {
     n, weights, temps, press, flowArr, ratioArr,
     minTVal, maxTVal, avgTVal, deltaTVal,
     avgPVal, avgPMain, mainPresSec, peakPVal, peakPIdx,
-    maxW, endW, firstDropIdx, firstDropSec, flowTimeSec,
+    maxW, endW, firstDropIdx, firstDropSec, firstDropMayLag, firstDropJumpG, flowTimeSec,
     avgFlow, peakFlow, finalRatio, ebfPct, ratioMilestones
   };
 }
@@ -2279,9 +2298,16 @@ function renderReportModalView(cfg) {
       const pumpTotalTxt = (log.contactTime > 0 && Math.abs(Number(log.duration || 0) - log.contactTime) >= 0.4)
         ? ` · Bomba: ${Number(log.duration).toFixed(1)}s`
         : ` · Flujo: ${stats.flowTimeSec.toFixed(1)}s`;
-      document.getElementById('statDurSub').innerText = `1ª gota: ${stats.firstDropSec.toFixed(1)}s${pumpTotalTxt}`;
+      const dropTxt = stats.firstDropMayLag ? `≤${stats.firstDropSec.toFixed(1)}s*` : `${stats.firstDropSec.toFixed(1)}s`;
+      const durSubEl = document.getElementById('statDurSub');
+      durSubEl.innerText = `1ª lectura peso: ${dropTxt}${pumpTotalTxt}`;
+      durSubEl.title = stats.firstDropMayLag
+        ? `Primera lectura >=0,2g en la Timemore desde bomba ON (t=0). La balanza saltó +${Number(stats.firstDropJumpG || 0).toFixed(1)}g de golpe; la gota real probablemente cayó antes.`
+        : 'Primera lectura >=0,2g (o >=0,1g sostenida) en la Timemore contando desde bomba ON (t=0).';
     } else {
-      document.getElementById('statDurSub').innerText = '1ª gota: --';
+      const durSubEl = document.getElementById('statDurSub');
+      durSubEl.innerText = '1ª gota: --';
+      durSubEl.title = '';
     }
 
     document.getElementById('statFlowAvg').innerText = stats.avgFlow > 0 ? `${stats.avgFlow.toFixed(2)} g/s` : '-- g/s';
@@ -2309,10 +2335,15 @@ function renderReportModalView(cfg) {
   if (stats.firstDropSec !== null) {
     const chip = document.createElement('span');
     chip.className = 'milestone-chip';
-    chip.style.borderColor = 'rgba(16, 185, 129, 0.5)';
-    chip.style.background = 'rgba(16, 185, 129, 0.12)';
-    chip.style.color = '#34d399';
-    chip.innerText = `💧 1ª gota: ${stats.firstDropSec.toFixed(1)}s`;
+    chip.style.borderColor = stats.firstDropMayLag ? 'rgba(245, 158, 11, 0.5)' : 'rgba(16, 185, 129, 0.5)';
+    chip.style.background = stats.firstDropMayLag ? 'rgba(245, 158, 11, 0.12)' : 'rgba(16, 185, 129, 0.12)';
+    chip.style.color = stats.firstDropMayLag ? '#fbbf24' : '#34d399';
+    chip.innerText = stats.firstDropMayLag
+      ? `💧 1ª gota (peso): ≤${stats.firstDropSec.toFixed(1)}s*`
+      : `💧 1ª gota (peso): ${stats.firstDropSec.toFixed(1)}s`;
+    chip.title = stats.firstDropMayLag
+      ? `Lectura >=0,2g desde bomba ON (t=0). La balanza saltó +${Number(stats.firstDropJumpG || 0).toFixed(1)}g de golpe, así que la gota real pudo caer ~2–4s antes.`
+      : 'Primera lectura >=0,2g (o >=0,1g sostenida) en la Timemore contando desde bomba ON (t=0).';
     msContainer.appendChild(chip);
   }
   if (brakeInfo) {

@@ -91,11 +91,24 @@ function analizarFisicaShotParaSabor(log, stats, meta, fallbackTargetTemp) {
     : 0;
 
   let firstDropSec = (meta && Number(meta.sDropS) > 0.1) ? roundTaste1(Number(meta.sDropS)) : null;
+  let firstDropMayLag = Boolean(stats && stats.firstDropMayLag);
   if (firstDropSec === null && stats && stats.firstDropSec !== null && stats.firstDropSec !== undefined) {
     firstDropSec = roundTaste1(Number(stats.firstDropSec));
   } else if (firstDropSec === null && log && Array.isArray(log.weight)) {
-    const idxDrop = log.weight.findIndex((w, idx) => idx >= 2 && Number(w) >= 0.3);
-    if (idxDrop >= 0) firstDropSec = roundTaste1(idxDrop * 0.5);
+    let idxDrop = -1;
+    for (let i = 2; i < log.weight.length; i++) {
+      const w = Number(log.weight[i] || 0);
+      if (w >= 0.2) { idxDrop = i; break; }
+      if (w >= 0.1 && i + 1 < log.weight.length && Number(log.weight[i + 1] || 0) >= 0.1) { idxDrop = i; break; }
+    }
+    if (idxDrop >= 0) {
+      firstDropSec = roundTaste1(idxDrop * 0.5);
+      const prevW = idxDrop > 0 ? Number(log.weight[idxDrop - 1] || 0) : 0;
+      const atW = Number(log.weight[idxDrop] || 0);
+      const nextW = idxDrop + 1 < log.weight.length ? Number(log.weight[idxDrop + 1] || 0) : atW;
+      const next2W = idxDrop + 2 < log.weight.length ? Number(log.weight[idxDrop + 2] || 0) : nextW;
+      firstDropMayLag = ((atW - prevW) >= 0.5) || ((nextW - atW) >= 1.2) || ((next2W - nextW) >= 1.2);
+    }
   }
 
   const avgP = Number((stats && (stats.avgPMain || stats.avgPVal)) || 0);
@@ -113,6 +126,7 @@ function analizarFisicaShotParaSabor(log, stats, meta, fallbackTargetTemp) {
     startTempDrop,
     coldStart: startTempDrop >= 1.5,
     firstDropSec,
+    firstDropMayLag,
     puckResistance,
     flowSpikeRatio,
     flowSurge: flowSpikeRatio >= 1.85
@@ -299,8 +313,9 @@ function calcularAjustePorSabor(rawTaste, ctx) {
     reason = 'Presión principal fija en 9,0b (OPV 9,5b). Alargamos pre-infusión suave (2,5b + 1ª gota) y pausa Bloom para saturar parejo la pastilla sin canalizar.';
   } else if (esSaborAcido(taste)) {
     const isSevere = (taste === 'sour_high');
+    const trustFirstDrop = (firstDropSec !== null && !physics.firstDropMayLag);
     const fastPreDrop = (firstDropSec !== null && firstDropSec > 0.5 && firstDropSec < 3.0);
-    const slowPreDrop = (firstDropSec !== null && firstDropSec >= 10.5);
+    const slowPreDrop = (trustFirstDrop && firstDropSec >= 10.5);
     const isChannelingFast = (dur > 4 && dur < expTime - 4 && peakP < 5.5) || Boolean(physics.flowSurge && dur < expTime - 1) || (fastPreDrop && dur < expTime - 2);
     const isFast = (dur > 4 && dur < expTime - 2.0 && !isChannelingFast);
     const isSlowOrOnTime = !isChannelingFast && !isFast;
@@ -419,7 +434,8 @@ function calcularAjustePorSabor(rawTaste, ctx) {
     }
   } else if (esSaborAmargo(taste)) {
     const isSevere = (taste === 'bitter_high');
-    const isSlowOrHighP = (dur > expTime + 2.0 || peakP >= 9.4 || (firstDropSec !== null && firstDropSec >= 11.0));
+    const trustFirstDrop = (firstDropSec !== null && !physics.firstDropMayLag);
+    const isSlowOrHighP = (dur > expTime + 2.0 || peakP >= 9.4 || (trustFirstDrop && firstDropSec >= 11.0));
     const coldAvg = (avgTemp > 20 && avgTemp < targetTemp - 1.5);
 
     // Prioridad sabor > curva térmica: nunca bloquear el recorte de °C en un shot amargo
@@ -878,7 +894,7 @@ function renderizarPanelSaborModal(cfg) {
     if (!existingTf.reverted) {
       const mPills = ['🔒 Presión 9,0b · OPV 9,5b'];
       if (ph && ph.firstDropSec !== null && ph.firstDropSec !== undefined) {
-        mPills.push(`1ª gota: ${Number(ph.firstDropSec).toFixed(1)}s`);
+        mPills.push(`1ª gota (peso): ${ph.firstDropMayLag ? '≤' : ''}${Number(ph.firstDropSec).toFixed(1)}s${ph.firstDropMayLag ? '* (lag)' : ''}`);
       }
       if (ph && ph.puckResistance !== null && ph.puckResistance !== undefined) {
         mPills.push(`Resistencia pastilla: ${Number(ph.puckResistance).toFixed(1)} bar/(g/s)²`);
