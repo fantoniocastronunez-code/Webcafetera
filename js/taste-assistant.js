@@ -307,9 +307,8 @@ function calcularAjustePorSabor(rawTaste, ctx) {
     const coldAvg = (avgTemp > 20 && avgTemp < targetTemp - 1.2);
     const coldSag = Boolean(physics.coldStart);
 
-    // 1. Temperatura (respetando rango del tueste + caída térmica real)
-    let tempStep = isSevere ? 2 : 1;
-    if (!isSevere && (coldAvg || coldSag || recipe.temp <= 91)) tempStep = 2;
+    // 1. Temperatura (prioridad sabor > curva térmica: nunca subir +2°C por caída normal del thermoblock)
+    const tempStep = isSlowOrOnTime ? 1 : ((isSevere && recipe.temp <= minT) ? 1 : 0);
     let candTemp = clampTasteNum(recipe.temp + tempStep, minT, maxT);
 
     // 2. Ratio BBW
@@ -376,6 +375,7 @@ function calcularAjustePorSabor(rawTaste, ctx) {
     }
 
     const grindDiff = roundTaste1(candGrind - brewedGrind);
+    const tempChanged = (candTemp !== recipe.temp);
     if (Math.abs(grindDiff) >= 0.05) {
       const um = calcularMicrasDf54Js(brewedGrind, candGrind);
       grindAdvice = {
@@ -395,33 +395,35 @@ function calcularAjustePorSabor(rawTaste, ctx) {
         delta: 0,
         microns: 0,
         alreadyAppliedByEsp: false,
-        note: `Mantén DF54 en ${fmtTasteComma(brewedGrind)}: el tiempo (${dur.toFixed(1)}s) ya está en rango; subimos extracción con Temperatura, Pre-infusión y Ratio a 9,0b.`
+        note: `Mantén DF54 en ${fmtTasteComma(brewedGrind)}: el tiempo (${dur.toFixed(1)}s) ya está en rango; subimos extracción con ${tempChanged ? 'Pre-infusión, Ratio y Temp (+1°C)' : 'Pre-infusión y Ratio'} a 9,0b.`
       };
     }
 
+    const thermalTip = (coldSag || coldAvg)
+      ? ` La caída térmica (${coldSag ? `inicio -${physics.startTempDrop.toFixed(1)}°C` : `prom ${avgTemp.toFixed(1)}°C vs ${targetTemp}°C`}) es normal en thermoblock: no subimos °C extra para evitar amargor; haz pre-flush de 4s para templar el grupo.`
+      : '';
     if (usedBisection) {
       headline = '🎯 Convergencia multi-shot (punto medio Ácido ↔ Amargo)';
       reason = 'Interpolamos Temperatura, Ratio, Pre-infusión, Pausa y Tiempo Meta con tu shot amargo previo para caer en el punto dulce a 9,0b (OPV 9,5b).';
     } else if (isChannelingFast) {
       headline = '🍋 Ácido por flujo rápido / canalización (9,0b fijo)';
-      reason = `Salió rápido (${dur.toFixed(1)}s${firstDropSec !== null ? ` · 1ª gota ${firstDropSec.toFixed(1)}s` : ''} | Pico ${peakP.toFixed(1)}b). Subimos temperatura, pre-infusión suave + 1ª gota y afinamos DF54.`;
+      reason = `Salió rápido (${dur.toFixed(1)}s${firstDropSec !== null ? ` · 1ª gota ${firstDropSec.toFixed(1)}s` : ''} | Pico ${peakP.toFixed(1)}b). Priorizamos pre-infusión suave + 1ª gota y afinar DF54${tempChanged ? ' (+1°C suave)' : ' sin subir °C para evitar amargor'}.${thermalTip}`;
     } else if (isFast) {
       headline = isSevere ? '🍋 Muy ácido por sub-extracción rápida' : '🍊 Algo ácido por flujo rápido';
-      reason = `Terminó antes de la meta (${dur.toFixed(1)}s vs ${expTime}s). Subimos Temperatura, Tiempo Meta, Pre-infusión y afinamos DF54 manteniendo 9,0b (OPV 9,5b).`;
+      reason = `Terminó antes de la meta (${dur.toFixed(1)}s vs ${expTime}s). Priorizamos afinar DF54, Tiempo Meta y Pre-infusión${tempChanged ? ' (+1°C suave)' : ' sin subir °C'} manteniendo 9,0b (OPV 9,5b).${thermalTip}`;
     } else {
       headline = isSevere
-        ? '🍋 Muy ácido con tiempo en rango → Boost térmico y pre-infusión'
+        ? '🍋 Muy ácido con tiempo en rango → Pre-infusión, Ratio y ajuste suave'
         : '🍊 Algo ácido con tiempo en rango → Ajuste fino hacia dulzor';
-      const coldNote = coldSag ? ` Detectamos caída térmica inicial de -${physics.startTempDrop.toFixed(1)}°C.` : '';
-      reason = `Tiempo (${dur.toFixed(1)}s) y presión (${peakP.toFixed(1)}b) estables.${coldNote} Subimos Temperatura, Pre-infusión/Bloom y Ratio a 9,0b constantes para extraer dulzor sin amargor.`;
+      reason = `Tiempo (${dur.toFixed(1)}s) y presión (${peakP.toFixed(1)}b) estables. Priorizamos Pre-infusión/Bloom y Ratio${tempChanged ? ` con solo +${candTemp - recipe.temp}°C` : ' manteniendo °C'} a 9,0b constantes para buscar dulzor sin irnos a amargo.${thermalTip}`;
     }
   } else if (esSaborAmargo(taste)) {
     const isSevere = (taste === 'bitter_high');
     const isSlowOrHighP = (dur > expTime + 2.0 || peakP >= 9.4 || (firstDropSec !== null && firstDropSec >= 11.0));
     const coldAvg = (avgTemp > 20 && avgTemp < targetTemp - 1.5);
 
-    let tempStep = isSevere ? (recipe.temp >= 93 ? 2 : 1) : 1;
-    if (coldAvg && tempStep > 1) tempStep = 1;
+    // Prioridad sabor > curva térmica: nunca bloquear el recorte de °C en un shot amargo
+    const tempStep = isSevere ? ((recipe.temp - minT >= 2) ? 2 : 1) : 1;
     let candTemp = clampTasteNum(recipe.temp - tempStep, minT, maxT);
 
     const ratioStep = isSlowOrHighP ? 0.1 : (isSevere ? 0.2 : 0.1);
@@ -498,12 +500,13 @@ function calcularAjustePorSabor(rawTaste, ctx) {
       headline = '🎯 Convergencia multi-shot (punto medio Amargo ↔ Ácido)';
       reason = 'Interpolamos Temperatura, Ratio, Pre-infusión, Pausa y Tiempo Meta con tu shot ácido previo manteniendo 9,0b (OPV 9,5b).';
     } else {
+      const curveOverrideNote = coldAvg ? ` (Priorizamos sabor: bajamos °C aunque el promedio térmico estuvo en ${avgTemp.toFixed(1)}°C vs ${targetTemp}°C.)` : '';
       headline = isSlowOrHighP
         ? '🪵 Amargo por sobre-extracción lenta (9,0b fijo)'
         : (isSevere ? '🪵 Muy amargo → Recorte de Temp, Pre-infusión y Ratio' : '🍫 Algo amargo → Ajuste fino de cola y temperatura');
-      reason = isSlowOrHighP
+      reason = (isSlowOrHighP
         ? `Extracción lenta (${dur.toFixed(1)}s vs ${expTime}s | Pico ${peakP.toFixed(1)}b). Bajamos Temperatura, acortamos Pre-infusión/Ratio/Meta y engrosamos DF54 a 9,0b constantes.`
-        : `Tiempo en rango (${dur.toFixed(1)}s). Bajamos Temperatura, acortamos Ratio, Pre-infusión y Tiempo Meta manteniendo 9,0b (OPV 9,5b) para limpiar la astringencia.`;
+        : `Tiempo en rango (${dur.toFixed(1)}s). Bajamos Temperatura, acortamos Ratio, Pre-infusión y Tiempo Meta manteniendo 9,0b (OPV 9,5b) para limpiar la astringencia.`) + curveOverrideNote;
     }
   }
 

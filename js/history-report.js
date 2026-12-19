@@ -664,7 +664,7 @@ function construirDiagnosticoShot(log, stats, meta, dosis) {
       badge: '⚠ SHOT REGULAR · ESTABILIDAD MEJORABLE',
       shortBadge: `⚠ Regular (T:${sTemp}% P:${sPres}%)`,
       summary: `Tiempo en rango (${dur.toFixed(1)}s${yieldTxt}${ratioTxt} | Pico ${peakP.toFixed(1)} bar), pero estabilidad baja (T:${sTemp}% / P:${sPres}%).`,
-      adjustment: `Mantén la molienda${curGrind ? ` (DF54 ${curGrind})` : ''} y ajusta perfil de presión o precalentamiento.`,
+      adjustment: `Mantén la molienda${curGrind ? ` (DF54 ${curGrind})` : ''}. Si el sabor estuvo bien, no subas la °C; para mejorar la curva usa pre-flush/precalentamiento del grupo.`,
       detail,
       toastText: `Shot regular (${dur.toFixed(1)}s | T:${sTemp}% P:${sPres}%).`,
       source: 'web'

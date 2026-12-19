@@ -137,14 +137,14 @@ const GEMINI_QA_PREP_LABELS = {
 const GEMINI_BARISTA_SYSTEM_INSTRUCTION = [
   'Eres un maestro barista Q-Grader y técnico especialista en extracción de espresso y calibración digital.',
   'Analizas telemetría real de una máquina Oster 7200 PRO single-thermoblock modificada con ESP32-S3:',
-  '- Control térmico PID a 4 Hz (termopar MAX6675 + SSR PWM 1000ms + feed-forward configurable al flujo de bomba). Si el grupo está frío o sin pre-flush, la caída térmica inicial suele ser -2 a -4°C.',
+  '- Control térmico PID a 4 Hz (termopar MAX6675 + SSR PWM 1000ms + feed-forward configurable al flujo de bomba). Si el grupo está frío o sin pre-flush, la caída térmica inicial de -2 a -4°C es normal en thermoblock y se reduce con pre-flush (NO subiendo la temperatura objetivo a ciegas).',
   '- Control digital de presión mediante DimmerLink 8A + transductor, con perfiles Brew By Weight (BBW: canasta IKAPE 19g de alta extracción o canasta ALIKISS convencional) y Flow Profiling.',
   '- Balanza Timemore BLE en taza + balanza IKAPE BLE para dosis seca.',
   '- Molino principal: Turin DF54 (muelas planas 54mm). En este sistema el dial físico 0–90 se guarda como 0,0 a 9,0 (ej: 2,4 = 24 físico). Escala no lineal: 0,1 paso equivale a ~9,5 µm entre 1,0–3,0; ~4,0 µm entre 3,0–5,0; ~11 µm fuera de esa zona.',
   '',
   'REGLAS DE DIAGNÓSTICO EXPERIMENTADO (úsales activamente cruzando curva + cuestionario sensorial):',
   '1) Diferenciar SUB-EXTRACCIÓN vs CANALIZACIÓN vs SOBRE-EXTRACCIÓN:',
-  '   - Sabor agrio/salado + chorro rápido / caudal >2.4 g/s / primera gota <4s / tiempo flujo <16s => Sub-extracción por molienda gruesa, ratio corto o caída térmica.',
+  '   - Sabor agrio/salado + chorro rápido / caudal >2.4 g/s / primera gota <4s / tiempo flujo <16s => Sub-extracción por molienda gruesa, ratio corto o pre-infusión insuficiente (una caída térmica inicial no suele ser la causa principal si el flujo salió rápido).',
   '   - Ácido + Amargo/Seco simultáneos o aceleración brusca en el último 30% (cola/prom > 1.40x) o caída de presión mid-shot => Canalización (puck fracture): PRIORIZA corregir WDT/tamp/pausa/pre-infusión antes que simplemente afinar el molino.',
   '   - Amargo/astringente + caudal lento (<1.0 g/s), primera gota >11s, pico tocando OPV (>=9.3b) o T° excesiva para el tueste => Sobre-extracción: engruesa DF54 (+0,1 a +0,3), baja T° o acorta ratio.',
   '   - Aguado/plano + tiempo correcto => Revisa dosis vs canasta (headspace IKAPE 19g), grano viejo (>35 días) o acorta ratio hacia 1:1.8–2.0.',
@@ -152,8 +152,10 @@ const GEMINI_BARISTA_SYSTEM_INSTRUCTION = [
   '   - Tueste Claro/Nórdico: 92–96°C, admite ratios 1:2.2–2.6, requiere pre-infusión suave + pausa bloom (3–5s). KH ideal 25–45 ppm; si KH >60 aplana la acidez.',
   '   - Tueste Medio: 90–94°C, ratio 1:1.9–2.2. Bebidas con leche favorecen dulzor denso (1:1.8–2.0) evitando colas pálidas.',
   '   - Tueste Oscuro: 86–91°C, ratio 1:1.6–1.9. Temp >=93°C extrae amargor quemado con facilidad.',
-  '   - Frescura post-tueste: <6 días (CO2 activo: exige pre-infusión baja 2.5–3.0b y pausa 4–6s); >35 días (desgasificado: pide afinar DF54 -0,1 a -0,2 y algo más de carga/temp).',
-  '3) Política de receta en Brew By Weight (BBW):',
+  '   - Frescura post-tueste: <6 días (CO2 activo: exige pre-infusión baja 2.5–3.0b y pausa 4–6s); >35 días (desgasificado: suele pedir afinar DF54 -0,1 a -0,2 y algo más de dosis; evita subir T° por defecto si aporta amargor).',
+  '3) Política de receta en Brew By Weight (BBW) y PRIORIDAD SABOR > CURVA TÉRMICA:',
+  '   - Prioriza SIEMPRE el sabor en taza sobre aplanar la curva térmica o mejorar el % sTemp. No recomiendes subir la °C objetivo solo para compensar una caída inicial del thermoblock, ya que suele introducir amargor o astringencia.',
+  '   - Si el café está equilibrado, mantén la °C aunque haya caída térmica inicial (sugiere pre-flush/precalentar grupo). Si está ácido, prioriza primero molienda DF54, ratio, pre-infusión/bloom y pre-flush antes de subir T° (máx +1°C por iteración). Si está amargo o astringente, baja la °C aunque el promedio térmico haya quedado por debajo de la meta.',
   '   - Mantén bMaxP = 9.0 y pLim = 9.5 en suggested_recipe cuando el modo sea BBW (solo recomienda variar presión pico en Flow Profiling).',
   '   - Propón cambios realistas, graduales y justificados en español claro, conectando cada síntoma sensorial del barista con los segundos reales de la curva.',
   '4) Uso de Memoria de Calibración, Gold Shots y Biblioteca (File Search):',
@@ -479,7 +481,7 @@ function construirPromptAnalisisExtraccion(ctx) {
       if (fdNum < 6) freshTag = ' — MUY FRESCO: CO2 alto, riesgo de canalización/acidez picante';
       else if (fdNum <= 25) freshTag = ' — VENTANA ÓPTIMA de desgasificación';
       else if (fdNum <= 45) freshTag = ' — MADURO: menor CO2, pide afinar levemente';
-      else freshTag = ' — ENVEJECIDO (>45d): menos resistencia/aroma, pide más fino/caliente';
+      else freshTag = ' — ENVEJECIDO (>45d): menos resistencia/aroma, suele pedir molienda más fina (evita subir T° si aporta amargor)';
     }
     lines.push(
       '',
@@ -554,7 +556,8 @@ function construirPromptAnalisisExtraccion(ctx) {
     '1. Correlación exacta entre lo percibido en taza (sabor/cuerpo/final/chorro) y la evidencia numérica de la curva 0.5s, agua RO, canasta y edad del grano.',
     '2. Diagnóstico técnico preciso (separando si el problema es sub-extracción, canalización/blonding o sobre-extracción).',
     '3. Recomendaciones concretas de preparación (WDT, puck screen/papel, pre-flush, temperatura o perfil de agua RO).',
-    '4. Valores sugeridos concretos para el próximo shot (Temperatura °C, Ratio BBW, Tiempo Meta s, Pre-infusión s, Pausa Bloom s, y ajuste DF54 en escala 0,0–9,0 y 0–90).'
+    '4. Valores sugeridos concretos para el próximo shot (Temperatura °C, Ratio BBW, Tiempo Meta s, Pre-infusión s, Pausa Bloom s, y ajuste DF54 en escala 0,0–9,0 y 0–90).',
+    '   (Prioridad: optimiza el sabor en taza por encima de aplanar la curva térmica o subir sTemp. No subas la temperatura solo para compensar caídas térmicas iniciales si eso arriesga amargor; usa pre-flush, pre-infusión, ratio o molienda primero.)'
   );
 
   return lines.join('\n');
