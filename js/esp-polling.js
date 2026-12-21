@@ -817,6 +817,11 @@ function procesarStatusOster(d, source = 'http') {
         liveExtraction = null;
       }
     }
+    const prevShotSettle = Number(window._prevShotSettle || 0);
+    window._prevShotSettle = Number(d.shotSettle || 0);
+    if (prevShotSettle === 1 && Number(d.shotSettle || 0) === 0 && typeof fetchAndRenderHistory === 'function') {
+      setTimeout(() => fetchAndRenderHistory(), 250);
+    }
     wasPumpOn = state.pmp;
     wasSteamOn = state.stm;
 

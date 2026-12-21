@@ -191,7 +191,8 @@ function mergeAndSortGlobalHistory(incomingShots, opts = {}) {
   const {
     liveShotMode = false,
     nowIso = new Date().toISOString(),
-    allowApproxMatch = false
+    allowApproxMatch = false,
+    preferIncomingFinalW = false
   } = opts;
 
   const pool = [];
@@ -212,6 +213,9 @@ function mergeAndSortGlobalHistory(incomingShots, opts = {}) {
     cand.temp = Array.isArray(cand.temp) ? cand.temp : [];
     cand.pres = Array.isArray(cand.pres) ? cand.pres : [];
     cand.weight = Array.isArray(cand.weight) ? cand.weight : [];
+    const candCurveMaxW = cand.weight.length ? Math.max(...cand.weight.map((v) => Number(v || 0))) : 0;
+    const candRawFinalW = Number(cand.finalW || 0);
+    cand.finalW = isSteam ? 0 : Number(Math.max(candRawFinalW, candCurveMaxW, 0).toFixed(1));
     cand.count = Number(cand.count || Math.max(cand.temp.length, cand.pres.length, cand.weight.length));
     cand.dose = Number(Number(cand.dose || cand.savedDose || 0).toFixed(1));
     if (!isSteam && cand.dose > 0 && !cand.savedDose) cand.savedDose = cand.dose.toFixed(1);
@@ -281,6 +285,16 @@ function mergeAndSortGlobalHistory(incomingShots, opts = {}) {
     }
     let tasteChanged = false;
     if (cand.taste && aplicarTasteRemotoEnEntry(ex, cand.taste)) tasteChanged = true;
+    if (!ex.isSteam) {
+      const exCurveMaxW = Array.isArray(ex.weight) && ex.weight.length ? Math.max(...ex.weight.map((v) => Number(v || 0))) : 0;
+      const exFinalW = Number(Math.max(Number(ex.finalW || 0), exCurveMaxW, 0).toFixed(1));
+      const cFinalW = Number(cand.finalW || 0);
+      if (cFinalW > 0 && ((preferIncomingFinalW && Math.abs(cFinalW - exFinalW) > 0.05) || cFinalW > exFinalW + 0.05)) {
+        ex.finalW = cFinalW;
+      } else {
+        ex.finalW = exFinalW;
+      }
+    }
     if (cand.count > ex.count && cand.temp.length > 0) {
       ex.temp = cand.temp;
       ex.pres = cand.pres;
@@ -289,6 +303,9 @@ function mergeAndSortGlobalHistory(incomingShots, opts = {}) {
       ex.duration = cand.duration;
       ex.maxT = cand.maxT;
       ex.maxP = cand.maxP;
+      ex.sig = calcHistorySig(ex);
+    } else if (preferIncomingFinalW && cand.duration > 0.5 && Math.abs(cand.duration - Number(ex.duration || 0)) > 0.05 && cand.count >= ex.count) {
+      ex.duration = cand.duration;
       ex.sig = calcHistorySig(ex);
     }
     return { added: false, tasteChangedIdx: tasteChanged ? matchIdx : -1 };
@@ -316,9 +333,9 @@ function mergeAndSortGlobalHistory(incomingShots, opts = {}) {
   sanitizeCollidingMidnightTimestamps(pool);
   pool.sort(compareShotsNewestFirst);
 
-  const prevSigs = Array.isArray(globalHistory) ? globalHistory.map((g) => `${calcHistorySig(g)}@${getShotEpochSec(g)}`).join('|') : '';
+  const prevSigs = Array.isArray(globalHistory) ? globalHistory.map((g) => `${calcHistorySig(g)}@${getShotEpochSec(g)}@${Number(g.finalW || 0).toFixed(1)}`).join('|') : '';
   globalHistory = pool.slice(0, MAX_CACHED_HISTORY);
-  const nextSigs = globalHistory.map((g) => `${calcHistorySig(g)}@${getShotEpochSec(g)}`).join('|');
+  const nextSigs = globalHistory.map((g) => `${calcHistorySig(g)}@${getShotEpochSec(g)}@${Number(g.finalW || 0).toFixed(1)}`).join('|');
   const changed = addedCount > 0 || tasteUpdated || prevSigs !== nextSigs;
   if (changed) {
     persistirHistorialLocal();
@@ -415,8 +432,11 @@ function calcularAnalisisShot(log, dosis) {
   }
 
   // Métricas de peso, 1ª gota (1ª lectura de peso desde bomba ON), caudal y ratio
-  const maxW = weights.length ? Math.max(...weights) : 0;
+  const curveMaxW = weights.length ? Math.max(...weights) : 0;
   const endW = weights.length ? weights[weights.length - 1] : 0;
+  const rawFinalW = Number((log && log.finalW) || 0);
+  const finalW = (rawFinalW > curveMaxW) ? rawFinalW : curveMaxW;
+  const maxW = finalW;
   // Usa >= 0.2g o >= 0.1g sostenido en 2 muestras seguidas (evita falsos disparos por vibración de 0.1g aislado)
   let firstDropIdx = -1;
   for (let i = 0; i < weights.length; i++) {
@@ -439,7 +459,7 @@ function calcularAnalisisShot(log, dosis) {
   const firstDropJumpG = firstDropIdx >= 0 ? Math.max(step0G, step1G, step2G) : 0;
   const firstDropMayLag = firstDropIdx >= 0 && (step0G >= 0.5 || step1G >= 1.2 || step2G >= 1.2);
   const flowTimeSec = (firstDropIdx >= 0 && n > firstDropIdx) ? Math.max(0.5, (n - 1 - firstDropIdx) * 0.5) : 0;
-  const avgFlow = (firstDropIdx >= 0 && flowTimeSec > 0) ? Math.max(0, (maxW - Math.max(0, weights[firstDropIdx])) / flowTimeSec) : 0;
+  const avgFlow = (firstDropIdx >= 0 && flowTimeSec > 0) ? Math.max(0, (curveMaxW - Math.max(0, weights[firstDropIdx])) / flowTimeSec) : 0;
   const peakFlow = flowArr.length ? Math.max(...flowArr) : 0;
   const finalRatio = (dosis > 0 && maxW > 0) ? (maxW / dosis) : 0;
   const ebfPct = (dosis > 0 && maxW > 0) ? ((dosis / maxW) * 100) : 0;
@@ -459,7 +479,7 @@ function calcularAnalisisShot(log, dosis) {
     n, weights, temps, press, flowArr, ratioArr,
     minTVal, maxTVal, avgTVal, deltaTVal,
     avgPVal, avgPMain, mainPresSec, peakPVal, peakPIdx,
-    maxW, endW, firstDropIdx, firstDropSec, firstDropMayLag, firstDropJumpG, flowTimeSec,
+    maxW, finalW, curveMaxW, endW, firstDropIdx, firstDropSec, firstDropMayLag, firstDropJumpG, flowTimeSec,
     avgFlow, peakFlow, finalRatio, ebfPct, ratioMilestones
   };
 }
@@ -871,19 +891,20 @@ function scheduleHistorySyncAfterShot(expectSavedGraph) {
     clearTimeout(historyRetryTimer);
     historyRetryTimer = null;
   }
-  let retriesLeft = expectSavedGraph ? 2 : 0;
+  let retriesLeft = expectSavedGraph ? 8 : 0;
   const attempt = () => {
+    const stillSettling = Boolean(typeof lastStatusData !== 'undefined' && lastStatusData && Number(lastStatusData.shotSettle || 0) === 1);
     fetchAndRenderHistory().then((updated) => {
-      if (!updated && pendingShotMeta && retriesLeft > 0) {
+      if ((stillSettling || (!updated && pendingShotMeta)) && retriesLeft > 0) {
         retriesLeft--;
-        historyRetryTimer = setTimeout(attempt, 800);
+        historyRetryTimer = setTimeout(attempt, 900);
       } else if (pendingShotMeta && retriesLeft === 0) {
         pendingShotMeta = null;
         pendingLinkDose = false;
       }
     });
   };
-  historyRetryTimer = setTimeout(attempt, 600);
+  historyRetryTimer = setTimeout(attempt, 700);
 }
 
 function aplicarTasteRemotoEnEntry(entry, rawTaste) {
@@ -954,7 +975,8 @@ function fetchAndRenderHistory() {
       const mergeRes = mergeAndSortGlobalHistory(logs, {
         liveShotMode: isLiveNew,
         nowIso: new Date().toISOString(),
-        allowApproxMatch: false
+        allowApproxMatch: false,
+        preferIncomingFinalW: true
       });
       shifted = mergeRes.addedCount > 0 || (isLiveNew && mergeRes.changed);
       if (isLiveNew) {
@@ -991,6 +1013,21 @@ function fetchAndRenderHistory() {
       if (savedD > 0) activeReportDosis = savedD;
       const btnEdit = document.getElementById('btnEditDose');
       if (btnEdit) btnEdit.style.display = 'inline-block';
+    } else if (modal && modal.open && chartModalMode === 'post_shot' && globalHistory[0] && !globalHistory[0].isSteam && activeReportLog && Number(activeReportLog.finalW || 0) !== Number(globalHistory[0].finalW || 0)) {
+      currentChartId = 0;
+      activeReportLog = globalHistory[0];
+      const refDosis = parseFloat(dosisPorShot[0]) || activeReportDosis || 0;
+      const refStats = calcularAnalisisShot(activeReportLog, refDosis);
+      const refMeta = metaPorShot[0] || activeReportMeta;
+      renderReportModalView({
+        mode: 'post_shot',
+        title: 'RESUMEN DE EXTRACCIÓN',
+        log: activeReportLog,
+        stats: refStats,
+        dosis: refDosis,
+        meta: refMeta,
+        diag: refMeta ? (refMeta.diag || null) : null
+      });
     }
     return shifted;
   }).catch(e => {
@@ -1811,6 +1848,23 @@ function renderReportCanvas(log, stats, dosis, options = {}) {
         fillColor: 'rgba(16, 185, 129, 0.10)',
         baseY: botTop + botH
       });
+      if (!isLiveRunning && stats.finalW > stats.curveMaxW + 0.3) {
+        const fy = yForW(stats.finalW);
+        hCtx.save();
+        hCtx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+        hCtx.lineWidth = 1.5;
+        hCtx.setLineDash([5, 4]);
+        hCtx.beginPath();
+        hCtx.moveTo(pad.left, fy);
+        hCtx.lineTo(pad.left + plotW, fy);
+        hCtx.stroke();
+        hCtx.setLineDash([]);
+        hCtx.fillStyle = '#34d399';
+        hCtx.font = 'bold 10px ui-monospace, monospace';
+        hCtx.textAlign = 'right';
+        hCtx.fillText(`Taza ${stats.finalW.toFixed(1)} g`, pad.left + plotW - 6, Math.max(botTop + 12, fy - 4));
+        hCtx.restore();
+      }
     }
     if (reportLayers.temp) {
       drawSeriesArr(stats.temps, stats.n, '#f43f5e', 2.2, yForT);
@@ -2289,8 +2343,12 @@ function renderReportModalView(cfg) {
     else if (liveStatus.pOverride == 1) presHint = `Manual Vivo (${tgtP.toFixed(1)}b) · Dimmer ${dimPct}%`;
     document.getElementById('statPresSub').innerText = presHint;
   } else {
-    document.getElementById('statMaxW').innerText = stats.maxW > 0 ? `${stats.maxW.toFixed(1)} g` : '-- g';
-    document.getElementById('statEndW').innerText = stats.maxW > 0 ? `Final: ${stats.endW.toFixed(1)} g` : 'Sin balanza';
+    document.getElementById('statMaxW').innerText = stats.finalW > 0 ? `${stats.finalW.toFixed(1)} g` : '-- g';
+    document.getElementById('statEndW').innerText = stats.finalW > 0
+      ? (stats.finalW > stats.curveMaxW + 0.3
+          ? `Corte: ${stats.curveMaxW.toFixed(1)} g (+${(stats.finalW - stats.curveMaxW).toFixed(1)} g goteo)`
+          : `Final: ${stats.endW.toFixed(1)} g`)
+      : 'Sin balanza';
 
     const shownDur = (log.contactTime > 0) ? log.contactTime : Number(log.duration || 0);
     document.getElementById('statDur').innerText = `${shownDur.toFixed(1)} s`;
@@ -2726,6 +2784,8 @@ function serializarShotParaHmi(log, idx) {
   const tasteCode = (meta && meta.tasteFeedback && !meta.tasteFeedback.reverted && meta.tasteFeedback.taste)
     ? String(meta.tasteFeedback.taste)
     : String(log.taste || '');
+  const curveMaxW = weight.length ? Math.max(...weight) : 0;
+  const finalW = Boolean(log.isSteam) ? 0 : Number(Math.max(Number(log.finalW || 0), curveMaxW, 0).toFixed(1));
   return {
     id: Number(log.id || 0),
     ts: tsSec > 1700000000 ? tsSec : 0,
@@ -2733,6 +2793,7 @@ function serializarShotParaHmi(log, idx) {
     isGolden: Boolean(log.isGolden || (meta && meta.isGolden)),
     duration: Number(Number(log.duration || 0).toFixed(1)),
     dose: Number(doseVal.toFixed(1)),
+    finalW,
     bean: beanName,
     taste: tasteCode.slice(0, 15),
     maxT: Number(Number(log.maxT || (temp.length ? Math.max(...temp) : 0)).toFixed(1)),
@@ -2784,7 +2845,7 @@ function sincronizarHistorialConHmi7B(manual = false) {
           allIncoming.push(x);
         });
       }
-      const mRes = mergeAndSortGlobalHistory(allIncoming, { liveShotMode: false, allowApproxMatch: true });
+      const mRes = mergeAndSortGlobalHistory(allIncoming, { liveShotMode: false, allowApproxMatch: true, preferIncomingFinalW: true });
       pulled = mRes.addedCount;
       renderHistoryCards();
       if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
