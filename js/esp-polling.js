@@ -270,18 +270,24 @@ function procesarStatusOster(d, source = 'http') {
         pendingExtModeVal = null;
       }
     }
-    const effExtMode = (Date.now() < lockExtModeUntil && pendingExtModeVal !== null) ? pendingExtModeVal : d.extMode;
+    const effExtMode = Number((Date.now() < lockExtModeUntil && pendingExtModeVal !== null) ? pendingExtModeVal : d.extMode);
     if (typeof fallbackExtModeVal !== 'undefined' && Date.now() >= lockExtModeUntil && d.extMode !== undefined) {
-      fallbackExtModeVal = Number(d.extMode) ? 1 : 0;
+      fallbackExtModeVal = Number(d.extMode) || 0;
     }
-    const isBbwMode = (effExtMode == 1);
+    const isBbwMode = (effExtMode === 1);
+    const isSpMode = (effExtMode === 2);
+    if (typeof actualizarTelemetriaSprofiler === 'function') {
+      actualizarTelemetriaSprofiler(d);
+    }
+    const spStageLabel = (d.spPh > 0 && d.spTot > 0) ? `SP F${d.spPh}/${d.spTot}` : 'SPROFILER';
     const stageLabels = {
       1: pressureCfg.b1Drop ? 'E1 PRE (1ª GOTA)' : 'E1 PRE-INF',
       2: isBbwMode ? (pressureCfg.bFlowCap ? '🛡️ TOPE CAUDAL' : 'EXTRACCIÓN BBW') : 'E2 PRINCIPAL',
       3: isBbwMode ? `DECLINACIÓN -${Number(pressureCfg.bTailG || 8).toFixed(0)}g` : `E3 -${Number(pressureCfg.pTailG).toFixed(0)}g`,
       4: (!isBbwMode && pressureCfg.pProf) ? 'MANUAL VIVO' : 'FIJA',
       5: 'FRENO',
-      6: 'PAUSA BLOOM'
+      6: 'PAUSA BLOOM',
+      7: spStageLabel
     };
     const stageTag = stageLabels[pressureCfg.pStage] || '';
 
@@ -324,9 +330,13 @@ function procesarStatusOster(d, source = 'http') {
 
     // Actualizar tarjeta contextual de modo y barra de control en vivo
     const pCardTitle = document.getElementById('presCardTitle');
-    if (pCardTitle) pCardTitle.innerText = isBbwMode ? '⚖️ BREW BY WEIGHT' : '🎚️ FLOW PROFILING';
+    if (pCardTitle) pCardTitle.innerText = isSpMode ? '📂 PERFILES SPROFILER' : (isBbwMode ? '⚖️ BREW BY WEIGHT' : '🎚️ FLOW PROFILING');
     const basketBar = document.getElementById('quickBbwBasketBar');
     if (basketBar) basketBar.hidden = !isBbwMode;
+    const spBox = document.getElementById('quickSprofilerBox');
+    if (spBox) spBox.hidden = !isSpMode;
+    const sliderWrap = document.getElementById('quickPresSliderWrap');
+    if (sliderWrap) sliderWrap.hidden = (isSpMode && d.bomba != 1);
 
     const activeCeil = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 10.0);
     const dimBadge = document.getElementById('valDimmerBadge');
@@ -334,7 +344,11 @@ function procesarStatusOster(d, source = 'http') {
 
     const qSum = document.getElementById('quickPresSummary');
     if (qSum) {
-      if (isBbwMode) {
+      if (isSpMode) {
+        qSum.innerText = (d.bomba == 1 && d.spPh > 0)
+          ? `Ejecutando ${d.spName || 'Perfil'} · Fase ${d.spPh}/${d.spTot} · Agua est. ${Number(d.spWater || 0).toFixed(1)} mL`
+          : `OPV ${Number(pressureCfg.pLim || 9.5).toFixed(1)}b · Presión y flujo controlados por perfil .json`;
+      } else if (isBbwMode) {
         const preSec = Number(d.pre ?? 3);
         const pauSec = Number(d.pausa ?? 3);
         const preStr = pressureCfg.b1Drop
@@ -354,7 +368,7 @@ function procesarStatusOster(d, source = 'http') {
     }
     const cfgBtn = document.getElementById('btnOpenModeConfig');
     if (cfgBtn) {
-      cfgBtn.innerText = isBbwMode ? '⚖️ Configurar Brew By Weight' : '🎚️ Configurar Flow Profiling';
+      cfgBtn.innerText = isSpMode ? '📂 Abrir Biblioteca de Perfiles JSON' : (isBbwMode ? '⚖️ Configurar Brew By Weight' : '🎚️ Configurar Flow Profiling');
     }
     const btnQAuto = document.getElementById('btnQuickPresAuto');
     const btnLAuto = document.getElementById('btnLiveChartAuto');
@@ -421,11 +435,18 @@ function procesarStatusOster(d, source = 'http') {
     const doseTargetPill = document.getElementById('atelierDoseTargetPill');
     if (doseTargetPill) {
       const dTxt = curDosePill >= 5.0 ? `${curDosePill.toFixed(1)}g` : '-- g';
-      const mTxt = (d.extMode == 1 && effW > 0) ? `${effW.toFixed(1)}g` : (d.extMode == 1 ? '-- g' : 'Flow');
+      const spW = Number(d.spTargetW || 0);
+      const mTxt = isSpMode
+        ? (spW > 0.5 ? `${spW.toFixed(0)}g` : 'JSON')
+        : ((d.extMode == 1 && effW > 0) ? `${effW.toFixed(1)}g` : (d.extMode == 1 ? '-- g' : 'Flow'));
       doseTargetPill.textContent = `${dTxt} → ${mTxt}`;
     }
     if (ratioHintEl) {
-      if (d.extMode == 1 && d.useRatio == 1 && Number(d.dose || ultimaDosisPesada) >= 5.0) {
+      if (isSpMode) {
+        const spW = Number(d.spTargetW || 0);
+        ratioHintEl.innerText = `Perfil JSON: ${d.spName || 'Sprofiler'}${spW > 0.5 ? ' · ' + spW.toFixed(0) + 'g' : ''}`;
+        ratioHintEl.style.color = '#c4b5fd';
+      } else if (d.extMode == 1 && d.useRatio == 1 && Number(d.dose || ultimaDosisPesada) >= 5.0) {
         ratioHintEl.innerText = `Meta BBW: ${effW.toFixed(1)}g (1:${Number(d.tRatio || 2.0).toFixed(1)})`;
         ratioHintEl.style.color = '#10b981';
       } else if (d.extMode == 1) {
@@ -912,20 +933,8 @@ function procesarStatusOster(d, source = 'http') {
     }
 
     // Botones de Modo Visuales (Atelier)
-    if (isBbwMode) {
-      document.getElementById('btnModo1').style.background = 'var(--accent)';
-      document.getElementById('btnModo1').style.color = '#13100e';
-      document.getElementById('btnModo1').style.borderColor = 'var(--accent)';
-      document.getElementById('btnModo0').style.background = '#241d18';
-      document.getElementById('btnModo0').style.color = 'var(--muted)';
-      document.getElementById('btnModo0').style.borderColor = '#3b3028';
-    } else {
-      document.getElementById('btnModo0').style.background = 'var(--accent)';
-      document.getElementById('btnModo0').style.color = '#13100e';
-      document.getElementById('btnModo0').style.borderColor = 'var(--accent)';
-      document.getElementById('btnModo1').style.background = '#241d18';
-      document.getElementById('btnModo1').style.color = 'var(--muted)';
-      document.getElementById('btnModo1').style.borderColor = '#3b3028';
+    if (typeof aplicarEstadoModoVisual === 'function') {
+      aplicarEstadoModoVisual(effExtMode);
     }
 
     // --- ACTUALIZAR PANEL DE TANQUE, NOTA Y MOLIENDA DF54 ---

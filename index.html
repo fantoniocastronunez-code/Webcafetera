@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/report.css">
   <link rel="stylesheet" href="css/ikape-pourover.css">
   <link rel="stylesheet" href="css/pressure-dimmer.css">
+  <link rel="stylesheet" href="css/sprofiler.css">
 </head>
 
 <body>
@@ -356,11 +357,10 @@
             </div>
 
             <div class="ctrl-section-label">MODO DE EXTRACCIÓN</div>
-            <div class="dual-btn-grid" style="margin-bottom:10px;">
-              <button id="btnModo0" class="btn" style="font-size:11px; padding:10px 6px;"
-                onclick="setModoExtrac(0)">Flow Profiling</button>
-              <button id="btnModo1" class="btn" style="font-size:11px; padding:10px 6px;"
-                onclick="setModoExtrac(1)">Brew By Weight</button>
+            <div class="mode-btn-grid-3">
+              <button id="btnModo0" class="btn" onclick="setModoExtrac(0)">Flow Profiling</button>
+              <button id="btnModo1" class="btn" onclick="setModoExtrac(1)">Brew By Weight</button>
+              <button id="btnModo2" class="btn" onclick="setModoExtrac(2)">Perfiles JSON</button>
             </div>
 
             <!-- TARJETA CONTEXTUAL DEL MODO ACTIVO -->
@@ -379,6 +379,15 @@
                     onclick="seleccionarCanastaBbw(2)">Canasta ALIKISS</button>
                 </div>
               </div>
+              <div id="quickSprofilerBox" class="sp-quick-box" hidden>
+                <div class="sp-quick-head">
+                  <span id="spQuickName" class="sp-quick-name">Leva 9 v0.9</span>
+                </div>
+                <div id="spQuickPills" class="sp-quick-pills"></div>
+                <div id="spQuickChartHost"></div>
+                <div id="spQuickDesc" class="sp-quick-desc"></div>
+              </div>
+              <div id="quickPresSliderWrap">
               <div
                 style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11px; color:var(--muted);">
                 <label for="quickPresSlider" id="quickPresLabel">Presión Principal (E2)</label>
@@ -392,6 +401,7 @@
                   step="0.1" value="9.0">
                 <button type="button" class="ikape-mini-btn" style="padding:3px 8px;"
                   onclick="ajustarPresionDelta(0.5)">+0.5</button>
+              </div>
               </div>
               <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px;">
                 <div id="quickPresSummary" style="font-size:10px; color:var(--muted); line-height:1.35;">
@@ -1998,8 +2008,46 @@
     </div>
   </dialog>
 
+  <dialog id="sprofilerDialog" class="sprofiler-dialog" aria-labelledby="spDlgTitle">
+    <div class="sp-dlg-shell">
+      <div class="sp-dlg-header">
+        <div>
+          <h2 id="spDlgTitle" class="sp-dlg-title">📂 PERFILES SPROFILER.IO (.JSON)</h2>
+          <div class="sp-dlg-sub">Sube perfiles descargados de sprofiler.io, interpreta sus fases y actívalos en tu Oster</div>
+        </div>
+        <button type="button" class="sp-dlg-close" onclick="cerrarBibliotecaSprofiler()">✖</button>
+      </div>
+      <div class="sp-dlg-body">
+        <div id="spDropZone" class="sp-upload-zone">
+          <div>
+            <div style="font-size:13px; font-weight:700; color:#ddd6fe;">Subir perfil .json de sprofiler.io</div>
+            <div style="font-size:11px; color:#94a3b8;">Arrastra un archivo aquí o selecciónalo desde tu dispositivo</div>
+          </div>
+          <label class="btn" style="margin:0; padding:8px 14px; font-size:12px; background:rgba(167,139,250,0.2); color:#ddd6fe; border-color:rgba(167,139,250,0.5); cursor:pointer;">
+            ⬆️ Elegir archivo .json
+            <input type="file" accept=".json,application/json" hidden onchange="manejarArchivoSprofiler(this.files); this.value='';">
+          </label>
+        </div>
+
+        <div class="sp-options-bar">
+          <label for="spOptApplyTemp">
+            <input type="checkbox" id="spOptApplyTemp" checked onchange="actualizarOpcionesSprofiler()">
+            <span>🌡️ Aplicar temperatura del perfil automáticamente</span>
+          </label>
+          <label for="spOptFallbackWeight">
+            <input type="checkbox" id="spOptFallbackWeight" checked onchange="actualizarOpcionesSprofiler()">
+            <span>⚖️ Si el JSON trae peso = 0, cortar con mi peso/ratio BBW activo</span>
+          </label>
+        </div>
+
+        <div id="spProfileList" class="sp-profile-list"></div>
+      </div>
+    </div>
+  </dialog>
+
   <script defer src="js/espresso-core.js"></script>
   <script defer src="js/pressure-dimmer.js"></script>
+  <script defer src="js/sprofiler.js"></script>
   <script defer src="js/taste-assistant.js"></script>
   <script defer src="js/gemini-analyzer.js"></script>
   <script defer src="js/history-report.js"></script>

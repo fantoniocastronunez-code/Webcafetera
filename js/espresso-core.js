@@ -256,8 +256,10 @@ function abrirAjustesMaquina(tabId = 't-maq') {
 }
 
 function abrirConfigModoActivo() {
-  const isBbw = isModoBbwActivo();
-  if (isBbw) {
+  const mode = getModoExtracActivo();
+  if (mode === 2) {
+    if (typeof abrirBibliotecaSprofiler === 'function') abrirBibliotecaSprofiler();
+  } else if (mode === 1) {
     if (lastStatusData && typeof sincronizarPerfilBbwDesdeEsp === 'function' && !perfilesBbw[perfilActivo]?._saved &&
         resolverTargetPerfilPolling(lastStatusData, perfilActivo) === perfilActivo) {
       sincronizarPerfilBbwDesdeEsp(lastStatusData, perfilActivo, false);
@@ -354,37 +356,57 @@ let lockExtModeUntil = 0;
 let pendingExtModeVal = null;
 let fallbackExtModeVal = 0;
 
-function isModoBbwActivo() {
+function getModoExtracActivo() {
   if (Date.now() < lockExtModeUntil && pendingExtModeVal !== null) {
-    return pendingExtModeVal == 1;
+    return Number(pendingExtModeVal);
   }
   if (lastStatusData && lastStatusData.extMode !== undefined) {
-    return lastStatusData.extMode == 1;
+    return Number(lastStatusData.extMode);
   }
-  return fallbackExtModeVal == 1;
+  return Number(fallbackExtModeVal || 0);
 }
 
-function aplicarEstadoModoVisual(isBbwMode) {
+function isModoBbwActivo() {
+  return getModoExtracActivo() === 1;
+}
+
+function aplicarEstadoModoVisual(modeOrBool) {
+  const modeVal = (typeof modeOrBool === 'boolean') ? (modeOrBool ? 1 : 0) : Number(modeOrBool);
+  const isBbwMode = (modeVal === 1);
+  const isSpMode = (modeVal === 2);
   const btn0 = document.getElementById('btnModo0');
   const btn1 = document.getElementById('btnModo1');
-  if (btn1 && btn0) {
-    btn1.style.background = isBbwMode ? 'var(--accent)' : '#222';
-    btn1.style.color = isBbwMode ? '#000' : '#aaa';
-    btn0.style.background = isBbwMode ? '#222' : 'var(--accent)';
-    btn0.style.color = isBbwMode ? '#aaa' : '#000';
-  }
+  const btn2 = document.getElementById('btnModo2');
+  const paintBtn = (btn, active, activeBg, activeFg) => {
+    if (!btn) return;
+    btn.style.background = active ? activeBg : '#241d18';
+    btn.style.color = active ? activeFg : 'var(--muted)';
+    btn.style.borderColor = active ? activeBg : '#3b3028';
+  };
+  paintBtn(btn0, modeVal === 0, 'var(--accent)', '#13100e');
+  paintBtn(btn1, modeVal === 1, 'var(--accent)', '#13100e');
+  paintBtn(btn2, modeVal === 2, '#a78bfa', '#13100e');
+
   const pCardTitle = document.getElementById('presCardTitle');
-  if (pCardTitle) pCardTitle.innerText = isBbwMode ? '⚖️ BREW BY WEIGHT' : '🎚️ FLOW PROFILING';
+  if (pCardTitle) pCardTitle.innerText = isSpMode ? '📂 PERFILES SPROFILER' : (isBbwMode ? '⚖️ BREW BY WEIGHT' : '🎚️ FLOW PROFILING');
   const basketBar = document.getElementById('quickBbwBasketBar');
   if (basketBar) basketBar.hidden = !isBbwMode;
+  const spBox = document.getElementById('quickSprofilerBox');
+  if (spBox) spBox.hidden = !isSpMode;
+  const sliderWrap = document.getElementById('quickPresSliderWrap');
+  if (sliderWrap) sliderWrap.hidden = (isSpMode && !state.pmp);
+  if (isSpMode && typeof actualizarTarjetaQuickSprofiler === 'function') actualizarTarjetaQuickSprofiler();
+
   if (typeof actualizarUiQuickCanastaBbw === 'function') actualizarUiQuickCanastaBbw();
   const cfgBtn = document.getElementById('btnOpenModeConfig');
-  if (cfgBtn) cfgBtn.innerText = isBbwMode ? '⚖️ Configurar Brew By Weight' : '🎚️ Configurar Flow Profiling';
+  if (cfgBtn) {
+    cfgBtn.innerText = isSpMode ? '📂 Abrir Biblioteca de Perfiles JSON' : (isBbwMode ? '⚖️ Configurar Brew By Weight' : '🎚️ Configurar Flow Profiling');
+  }
   const qLbl = document.getElementById('quickPresLabel');
   if (qLbl && !state.pmp) {
     qLbl.innerText = isBbwMode ? 'Límite Extracción BBW' : 'Presión Principal (E2)';
   }
-  if (!state.pmp) {
+  if (!state.pmp && !isSpMode) {
     const activeBar = isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pStg2 || 9.0);
     const qs = document.getElementById('quickPresSlider');
     if (qs) {
@@ -402,12 +424,12 @@ function aplicarEstadoModoVisual(isBbwMode) {
 }
 
 function setModoExtrac(m) {
-  const mVal = Number(m) ? 1 : 0;
+  const mVal = Math.max(0, Math.min(2, Math.round(Number(m) || 0)));
   pendingExtModeVal = mVal;
   fallbackExtModeVal = mVal;
   lockExtModeUntil = Date.now() + 4500;
   if (lastStatusData) lastStatusData.extMode = mVal;
-  aplicarEstadoModoVisual(mVal === 1);
+  aplicarEstadoModoVisual(mVal);
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 3000);
@@ -419,6 +441,9 @@ function setModoExtrac(m) {
     })
     .then(() => {
       pedirDatos();
+      if (mVal === 2 && typeof sincronizarCatalogoSprofilerDesdeEsp === 'function') {
+        sincronizarCatalogoSprofilerDesdeEsp();
+      }
     })
     .catch(() => {
       clearTimeout(timer);
