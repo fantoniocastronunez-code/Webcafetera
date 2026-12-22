@@ -645,6 +645,54 @@ function construirDiagnosticoShot(log, stats, meta, dosis) {
     };
   }
 
+  // Evaluación dedicada para Perfiles Sprofiler.io (extMode == 2):
+  // Los perfiles de palanca/blooming duran naturalmente 32-55s; se evalúan por caudal real y estabilidad, no por expTime de BBW.
+  if (Number(meta?.extMode) === 2) {
+    const spName = (meta?.spName || lastStatusData?.spName || 'Perfil JSON');
+    const avgFlow = Number(stats?.avgFlow || (dur > 0 && stats?.maxW > 0 ? stats.maxW / dur : 0));
+    const firstDrop = Number(stats?.firstDropSec || 0);
+    const postDropSec = Math.max(1, dur - firstDrop);
+    const effFlow = (stats?.maxW > 0) ? (stats.maxW / postDropSec) : avgFlow;
+    const spDetail = `${spName} · ${dur.toFixed(1)}s${yieldTxt}${ratioTxt} · Q ${effFlow.toFixed(2)} g/s · Pico ${peakP.toFixed(1)}b`;
+
+    if (effFlow > 0 && effFlow < 0.75 && dur > 48) {
+      const nextG = (meta?.grind !== undefined) ? fmtComma(Math.min(9.0, Number(meta.grind) + 0.1)) : null;
+      return {
+        status: 'adjust',
+        badge: `📂 ${spName.toUpperCase()} · FLUJO ALGO RESTRINGIDO`,
+        shortBadge: '📂 Perfil · Un toque más grueso',
+        summary: `Perfil ejecutado (${dur.toFixed(1)}s${yieldTxt}${ratioTxt} | Flujo post-gota ${effFlow.toFixed(2)} g/s | Pico ${peakP.toFixed(1)} bar).`,
+        adjustment: `En perfiles declinantes un tiempo largo es normal, pero el flujo final cayó lento. Si notaste astringencia, sube solo 0,5–1 punto${nextG ? ` (ej. DF54 ${nextG})` : ''}.`,
+        detail: spDetail,
+        toastText: `${spName}: ${dur.toFixed(1)}s (${effFlow.toFixed(2)} g/s)`,
+        source: 'web'
+      };
+    }
+    if (effFlow > 2.3 || dur < 22) {
+      const nextG = (meta?.grind !== undefined) ? fmtComma(Math.max(0.0, Number(meta.grind) - 0.1)) : null;
+      return {
+        status: 'adjust',
+        badge: `📂 ${spName.toUpperCase()} · FLUJO RÁPIDO`,
+        shortBadge: '📂 Perfil · Un toque más fino',
+        summary: `Perfil ejecutado rápido (${dur.toFixed(1)}s${yieldTxt}${ratioTxt} | Flujo ${effFlow.toFixed(2)} g/s | Pico ${peakP.toFixed(1)} bar).`,
+        adjustment: `Si salió ácido o ligero, afina suavemente 0,5–1 punto${nextG ? ` (ej. DF54 ${nextG})` : ''} para mayor cuerpo.`,
+        detail: spDetail,
+        toastText: `${spName}: rápido (${dur.toFixed(1)}s)`,
+        source: 'web'
+      };
+    }
+    return {
+      status: 'good',
+      badge: `📂 ${spName.toUpperCase()} · PERFIL COMPLETADO`,
+      shortBadge: `📂 ${spName} ✔`,
+      summary: `Perfil completado (${dur.toFixed(1)}s${yieldTxt}${ratioTxt} | Flujo post-gota ${effFlow.toFixed(2)} g/s | Pico ${peakP.toFixed(1)} bar).`,
+      adjustment: `Curva ejecutada dentro de rango para perfiles avanzados. Ajusta molienda (±0,5 pt) solo según sabor en taza.`,
+      detail: spDetail,
+      toastText: `${spName} completado (${dur.toFixed(1)}s)`,
+      source: 'web'
+    };
+  }
+
   if (dur < expT - 4 && peakP < 4.5) {
     return {
       status: 'bad',
@@ -1243,7 +1291,9 @@ function descargarCSV() {
   const dtIso = (log && log.recordedAt) || (meta && meta.recordedAt) || '';
   const dtTxt = dtIso ? formatearFechaHoraShot(dtIso, false) : '';
   const extModeVal = (meta && meta.extMode !== undefined) ? Number(meta.extMode) : Number(lastStatusData?.extMode ?? -1);
-  const modoStr = extModeVal === 1 ? 'Brew By Weight' : (extModeVal === 0 ? 'Flow Profiling' : '');
+  const modoStr = extModeVal === 2
+    ? `Perfil JSON (${meta?.spName || lastStatusData?.spName || 'Sprofiler'})`
+    : (extModeVal === 1 ? 'Brew By Weight' : (extModeVal === 0 ? 'Flow Profiling' : ''));
   const grindVal = (meta && meta.grind !== undefined) ? Number(meta.grind).toFixed(1) : (lastStatusData?.grind !== undefined ? Number(lastStatusData.grind).toFixed(1) : '');
   const tempMetaVal = (meta && meta.target > 0) ? String(Math.round(meta.target)) : (lastStatusData?.objetivo !== undefined ? String(Math.round(lastStatusData.objetivo)) : '');
   const firstDropStr = (stats && stats.firstDropSec !== null && stats.firstDropSec !== undefined) ? Number(stats.firstDropSec).toFixed(1) : '';
@@ -2266,7 +2316,10 @@ function renderReportModalView(cfg) {
   if (meta) {
     if (meta.bean) metaParts.push(`Grano: ${meta.bean}`);
     if (meta.grind !== undefined) metaParts.push(`Molienda DF54: ${String(meta.grind).replace('.', ',')}`);
-    if (meta.extMode !== undefined) metaParts.push(meta.extMode == 1 ? 'Modo: BBW' : 'Modo: Flow Profiling');
+    if (meta.extMode !== undefined) {
+      const mLbl = meta.extMode == 2 ? `Perfil JSON (${meta.spName || lastStatusData?.spName || 'Sprofiler'})` : (meta.extMode == 1 ? 'Modo: BBW' : 'Modo: Flow Profiling');
+      metaParts.push(mLbl);
+    }
     if (meta.target) metaParts.push(`Meta: ${meta.target}°C`);
     if (meta.sTemp > 0 || meta.sPres > 0) metaParts.push(`Nota T:${meta.sTemp}% P:${meta.sPres}%`);
   }
@@ -2442,7 +2495,7 @@ function obtenerLiveHint(d, shot) {
   const pTarget = Number(d.pTarget !== undefined ? d.pTarget : 9.0);
   const dimPct = Number(d.dimmer || 0);
   const tailG = Number(d.pTailG || 10.0);
-  let phase = (d.extMode == 1) ? 'BREW BY WEIGHT' : 'FLOW PROFILING';
+  let phase = (d.extMode == 2) ? `📂 ${(d.spName || 'PERFIL JSON').toUpperCase()}` : ((d.extMode == 1) ? 'BREW BY WEIGHT' : 'FLOW PROFILING');
   if (d.freno == 1 || pStage === 5) phase = 'FRENO ACTIVO';
   else if (d.pOverride == 1 || pStage === 4) phase = (d.pProf == 1) ? 'MANUAL EN VIVO' : 'PRESIÓN FIJA';
   else if (d.extMode == 1 && d.bFlowCap == 1) phase = '🛡️ TOPE CAUDAL ANTI-CANAL';
