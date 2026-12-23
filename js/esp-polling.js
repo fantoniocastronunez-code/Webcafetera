@@ -264,6 +264,10 @@ function procesarStatusOster(d, source = 'http') {
       actualizarUiCalibracionCeroBar();
     }
 
+    if (typeof actualizarUiCalibracionOffsetAgua === 'function' && document.getElementById('waterOffsetDialog')?.open) {
+      actualizarUiCalibracionOffsetAgua(d);
+    }
+
     if (Date.now() < lockExtModeUntil && pendingExtModeVal !== null) {
       if (d.extMode == pendingExtModeVal) {
         lockExtModeUntil = 0;

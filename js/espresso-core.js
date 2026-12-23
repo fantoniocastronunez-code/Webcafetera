@@ -1245,8 +1245,248 @@ function ajustarInputBbwGrind(delta) {
   if (next !== null) inp.value = next.toFixed(1);
 }
 
+// --- CALIBRACIÓN DE OFFSET TÉRMICO DEL AGUA (PUNTO DE EBULLICIÓN, 90–125 °C) ---
+const waterOffsetCalibState = {
+  active: false,
+  target: 100.0,
+  savedOffset: -5.0,
+  closingAfterSave: false,
+  lockSliderUntil: 0,
+  sendTimer: null,
+  pingTimer: null
+};
+
+function detenerPingCalibOffsetAgua() {
+  if (waterOffsetCalibState.pingTimer) {
+    clearInterval(waterOffsetCalibState.pingTimer);
+    waterOffsetCalibState.pingTimer = null;
+  }
+}
+
+function iniciarPingCalibOffsetAgua() {
+  detenerPingCalibOffsetAgua();
+  waterOffsetCalibState.pingTimer = setInterval(() => {
+    const dlg = document.getElementById('waterOffsetDialog');
+    if (!waterOffsetCalibState.active || !dlg || !dlg.open) {
+      detenerPingCalibOffsetAgua();
+      return;
+    }
+    fetch('http://192.168.1.189/calibrateWaterOffset?action=ping').catch(() => { });
+  }, 30000);
+}
+
+function calcularNuevoOffsetAgua() {
+  const refInp = document.getElementById('wCalBoilRef');
+  const boilRef = Math.max(90, Math.min(101, parseFloat(String(refInp?.value ?? '100').replace(',', '.')) || 100));
+  const rawOffset = boilRef - waterOffsetCalibState.target;
+  const rounded = Math.round(rawOffset * 2) / 2;
+  return Math.max(-25, Math.min(15, rounded));
+}
+
+function actualizarUiCalibracionOffsetAgua(d) {
+  const data = d || (typeof lastStatusData !== 'undefined' ? lastStatusData : null);
+  const sld = document.getElementById('wCalTempSlider');
+  if (data) {
+    if (data.wCal !== undefined) waterOffsetCalibState.active = Number(data.wCal) === 1;
+    if (waterOffsetCalibState.active && Date.now() >= waterOffsetCalibState.lockSliderUntil && data.objetivo !== undefined) {
+      const srvT = Math.max(95, Math.min(125, Math.round(Number(data.objetivo) * 2) / 2));
+      waterOffsetCalibState.target = srvT;
+      if (sld && document.activeElement !== sld) sld.value = String(srvT);
+    }
+  }
+  const rawT = data
+    ? (data.rawTemp !== undefined ? Number(data.rawTemp) : Number(data.actual || 0) - Number(data.offset || 0))
+    : NaN;
+  const target = waterOffsetCalibState.target;
+  const newOff = calcularNuevoOffsetAgua();
+  const offSign = newOff > 0 ? `+${newOff.toFixed(1)}` : newOff.toFixed(1);
+  const savedOffSign = waterOffsetCalibState.savedOffset > 0
+    ? `+${waterOffsetCalibState.savedOffset.toFixed(1)}`
+    : waterOffsetCalibState.savedOffset.toFixed(1);
+
+  const badge = document.getElementById('wCalHeroBadge');
+  if (badge) {
+    const isStable = Number.isFinite(rawT) && Math.abs(rawT - target) <= 0.8;
+    badge.className = 'cal-hero-badge' + (waterOffsetCalibState.active ? ' is-on' : '');
+    if (!waterOffsetCalibState.active) {
+      badge.innerText = '⏳ ACTIVANDO MODO CALIBRACIÓN...';
+    } else if (isStable) {
+      badge.innerText = '● ESTABILIZADA — PULSA PROBAR AGUA (3s)';
+    } else if (Number.isFinite(rawT) && rawT < target) {
+      badge.innerText = '🔥 CALENTANDO HACIA LA META CRUDA...';
+    } else {
+      badge.innerText = '❄️ BAJANDO HACIA LA META CRUDA...';
+    }
+  }
+
+  const bigTemp = document.getElementById('wCalBigTemp');
+  if (bigTemp) bigTemp.innerText = Number.isFinite(rawT) ? `${rawT.toFixed(1)} °C` : '--.- °C';
+
+  const subInfo = document.getElementById('wCalSubInfo');
+  if (subInfo) subInfo.innerText = `Meta cruda: ${target.toFixed(1)} °C · Offset guardado actual: ${savedOffSign} °C`;
+
+  const liveRaw = document.getElementById('wCalLiveRaw');
+  if (liveRaw) liveRaw.innerText = Number.isFinite(rawT) ? `${rawT.toFixed(1)} °C` : '--.- °C';
+
+  const liveTarget = document.getElementById('wCalLiveTarget');
+  if (liveTarget) liveTarget.innerText = `${target.toFixed(1)} °C`;
+
+  const liveOff = document.getElementById('wCalLiveCalcOffset');
+  if (liveOff) liveOff.innerText = `${offSign} °C`;
+
+  const sldLbl = document.getElementById('wCalSliderLabel');
+  if (sldLbl) sldLbl.innerText = `${target.toFixed(1)} °C`;
+
+  const btnSave = document.getElementById('btnWCalSave');
+  if (btnSave) btnSave.innerText = `✅ AQUÍ CHISPORROTEA — GUARDAR OFFSET (${offSign} °C)`;
+
+  const btnFlush = document.getElementById('btnWCalFlush');
+  if (btnFlush && data) {
+    const flushing = Number(data.preFlush || 0) === 1;
+    btnFlush.disabled = flushing;
+    btnFlush.innerText = flushing ? '💧 PROBANDO AGUA EN DUCHA...' : '💧 PROBAR AGUA EN DUCHA (3s)';
+  }
+}
+
+function enviarTempCalibAgua(val, immediate = false) {
+  const clamped = Math.max(95, Math.min(125, Math.round(Number(val) * 2) / 2));
+  waterOffsetCalibState.target = clamped;
+  waterOffsetCalibState.lockSliderUntil = Date.now() + 1800;
+  const sld = document.getElementById('wCalTempSlider');
+  if (sld) sld.value = String(clamped);
+  actualizarUiCalibracionOffsetAgua();
+
+  const send = () => {
+    fetch(`http://192.168.1.189/calibrateWaterOffset?action=set&val=${clamped.toFixed(1)}`)
+      .then(r => r.json())
+      .then(res => {
+        if (res && res.ok) {
+          waterOffsetCalibState.active = Number(res.wCal) === 1;
+          actualizarUiCalibracionOffsetAgua();
+        }
+      })
+      .catch(() => mostrarToast('⚠️ Sin conexión (.189) al ajustar temperatura', '#e74c3c', 2200));
+  };
+  if (waterOffsetCalibState.sendTimer) clearTimeout(waterOffsetCalibState.sendTimer);
+  if (immediate) send();
+  else waterOffsetCalibState.sendTimer = setTimeout(send, 120);
+}
+
+function ajustarTempCalibAgua(delta) {
+  enviarTempCalibAgua(waterOffsetCalibState.target + Number(delta || 0), true);
+}
+
+function abrirPantallaCalibracionOffsetAgua() {
+  const dlg = document.getElementById('waterOffsetDialog');
+  if (!dlg) return;
+  waterOffsetCalibState.closingAfterSave = false;
+  const curOff = (typeof lastStatusData !== 'undefined' && lastStatusData && lastStatusData.offset !== undefined)
+    ? Number(lastStatusData.offset)
+    : (parseFloat(valNum('offset')) || -5.0);
+  waterOffsetCalibState.savedOffset = curOff;
+
+  const rawNow = (typeof lastStatusData !== 'undefined' && lastStatusData)
+    ? (lastStatusData.rawTemp !== undefined ? Number(lastStatusData.rawTemp) : Number(lastStatusData.actual || 100) - curOff)
+    : 100;
+  const startTemp = Math.max(100, Math.min(120, Math.round((Number.isFinite(rawNow) ? rawNow : 100) * 2) / 2));
+  waterOffsetCalibState.target = startTemp;
+  waterOffsetCalibState.lockSliderUntil = Date.now() + 2000;
+  const sld = document.getElementById('wCalTempSlider');
+  if (sld) sld.value = String(startTemp);
+
+  actualizarUiCalibracionOffsetAgua();
+  if (!dlg.open) dlg.showModal();
+
+  fetch(`http://192.168.1.189/calibrateWaterOffset?action=start&val=${startTemp.toFixed(1)}`)
+    .then(r => r.json())
+    .then(res => {
+      if (!res || !res.ok) {
+        mostrarToast('⚠️ Detén vapor o extracción antes de calibrar el offset de agua', '#f59e0b', 3200);
+        waterOffsetCalibState.closingAfterSave = true;
+        if (dlg.open) dlg.close();
+        return;
+      }
+      waterOffsetCalibState.active = true;
+      if (res.savedOffset !== undefined) waterOffsetCalibState.savedOffset = Number(res.savedOffset);
+      if (res.target !== undefined) {
+        waterOffsetCalibState.target = Number(res.target);
+        if (sld) sld.value = String(waterOffsetCalibState.target);
+      }
+      iniciarPingCalibOffsetAgua();
+      actualizarUiCalibracionOffsetAgua();
+    })
+    .catch(() => {
+      mostrarToast('⚠️ Sin conexión con cafetera (.189)', '#e74c3c', 2600);
+    });
+}
+
+function cerrarPantallaCalibracionOffsetAgua() {
+  const dlg = document.getElementById('waterOffsetDialog');
+  if (dlg && dlg.open) dlg.close();
+}
+
+function probarAguaCalibOffset() {
+  const btn = document.getElementById('btnWCalFlush');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = '💧 PROBANDO AGUA EN DUCHA...';
+  }
+  fetch('http://192.168.1.189/preFlush?sec=3')
+    .then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json().catch(() => ({}));
+    })
+    .catch(() => {
+      mostrarToast('⚠️ No se pudo purgar (revisa tanque o estado)', '#f59e0b', 2500);
+      if (btn) {
+        btn.disabled = false;
+        btn.innerText = '💧 PROBAR AGUA EN DUCHA (3s)';
+      }
+    });
+}
+
+function guardarOffsetAguaCalibrado() {
+  const newOff = calcularNuevoOffsetAgua();
+  const offSign = newOff > 0 ? `+${newOff.toFixed(1)}` : newOff.toFixed(1);
+  waterOffsetCalibState.closingAfterSave = true;
+  waterOffsetCalibState.active = false;
+  detenerPingCalibOffsetAgua();
+
+  fetch(`http://192.168.1.189/calibrateWaterOffset?action=save&offset=${newOff.toFixed(1)}`)
+    .then(r => r.json())
+    .then(() => {
+      const offInp = document.getElementById('offset');
+      if (offInp) offInp.value = newOff.toFixed(1);
+      mostrarToast(`✅ Offset Térmico guardado en ${offSign} °C`, '#10b981', 3500);
+      cerrarPantallaCalibracionOffsetAgua();
+    })
+    .catch(() => {
+      waterOffsetCalibState.closingAfterSave = false;
+      mostrarToast('⚠️ Error guardando offset en cafetera (.189)', '#e74c3c', 3000);
+    });
+}
+
 if (typeof document !== 'undefined') {
   actualizarUiMoliendaGlobal();
+  const wCalSld = document.getElementById('wCalTempSlider');
+  if (wCalSld) {
+    wCalSld.addEventListener('input', () => enviarTempCalibAgua(wCalSld.value, false));
+  }
+  const wCalDlg = document.getElementById('waterOffsetDialog');
+  if (wCalDlg) {
+    wCalDlg.addEventListener('close', () => {
+      detenerPingCalibOffsetAgua();
+      if (waterOffsetCalibState.sendTimer) {
+        clearTimeout(waterOffsetCalibState.sendTimer);
+        waterOffsetCalibState.sendTimer = null;
+      }
+      if (!waterOffsetCalibState.closingAfterSave && waterOffsetCalibState.active) {
+        waterOffsetCalibState.active = false;
+        fetch('http://192.168.1.189/calibrateWaterOffset?action=stop').catch(() => { });
+      }
+      waterOffsetCalibState.closingAfterSave = false;
+    });
+  }
 }
 
 if (typeof module !== 'undefined' && module.exports) {

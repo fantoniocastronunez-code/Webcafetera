@@ -1033,6 +1033,10 @@
             <button type="button" class="btn"
               style="background:#1e293b; color:#38bdf8; border-color:#0284c7; font-size:12px;"
               onclick="recargarTanqueWeb()">💧 Tanque Lleno 1L</button>
+            <button type="button" class="btn"
+              style="grid-column: 1 / -1; background:#2b1810; color:#fdba74; border-color:#f97316; font-size:12px;"
+              onclick="document.getElementById('modalEng').style.display='none'; abrirPantallaCalibracionOffsetAgua();">🌡️
+              Calibración Offset Agua (hasta 125 °C)</button>
           </div>
 
           <hr style="border: 0; border-top: 1px solid #333; margin: 10px 0;">
@@ -1075,6 +1079,10 @@
               max="100"></div>
           <div class="setting-group"><label>Offset Térmico (°C)</label><input type="number" id="offset" step="0.5">
           </div>
+          <button type="button" class="btn"
+            style="width:100%; margin-top:6px; background:#2b1810; color:#fdba74; border-color:#f97316; font-size:12px;"
+            onclick="document.getElementById('modalEng').style.display='none'; abrirPantallaCalibracionOffsetAgua();">🌡️
+            Calibrar Offset Agua (Punto de Ebullición)</button>
         </div>
 
         <!-- Pestaña Extracción -->
@@ -1925,6 +1933,87 @@
             0.50 V fábrica</button>
         </div>
       </details>
+    </div>
+  </dialog>
+
+  <!-- PANTALLA DEDICADA: CALIBRACIÓN DE OFFSET TÉRMICO DEL AGUA (PUNTO DE EBULLICIÓN) -->
+  <dialog id="waterOffsetDialog" class="app-dialog" closedby="closerequest" aria-labelledby="waterOffsetDialogTitle"
+    style="inline-size: min(95vw, 520px);">
+    <div class="app-dialog-shell">
+      <div class="report-header">
+        <div class="report-header-info">
+          <h1 id="waterOffsetDialogTitle" class="report-title-heading">🌡️ CALIBRACIÓN OFFSET AGUA</h1>
+          <div style="font-size:11px; color:#94a3b8; margin-top:2px;">
+            Modo extendido (90–125 °C crudos) · Offset temporal en 0 °C para encontrar el chisporroteo exacto
+          </div>
+        </div>
+        <button type="button" class="chart-close-btn" aria-label="Cerrar calibración de offset de agua"
+          onclick="cerrarPantallaCalibracionOffsetAgua()">✖</button>
+      </div>
+
+      <div
+        style="font-size:12px; color:#cbd5e1; background:#141a24; border:1px solid #2b3545; border-radius:6px; padding:9px 11px; line-height:1.45;">
+        1) Retira el portafiltro y coloca un vaso debajo · 2) Sube la meta de a <b>+1 °C</b>, espera a que estabilice y
+        pulsa <b>💧 PROBAR AGUA (3s)</b> · 3) Cuando el agua salga <b>chisporroteando con vapor</b>, pulsa <b>✅ GUARDAR
+          OFFSET</b>.
+      </div>
+
+      <div class="cal-hero-box">
+        <span id="wCalHeroBadge" class="cal-hero-badge">⏳ INICIANDO CALIBRACIÓN...</span>
+        <div id="wCalBigTemp" class="cal-big-pct" style="color:#fb923c;">--.- °C</div>
+        <div id="wCalSubInfo" style="font-size:12px; color:#94a3b8;">Meta cruda: 100.0 °C · Offset guardado: -5.0 °C</div>
+        <div class="cal-live-grid" style="inline-size:100%; margin-top:6px;">
+          <div class="cal-live-cell">
+            <span>Termopar Crudo</span>
+            <b id="wCalLiveRaw" style="color:#fb923c;">--.- °C</b>
+          </div>
+          <div class="cal-live-cell">
+            <span>Meta Cruda</span>
+            <b id="wCalLiveTarget" style="color:#38bdf8;">100.0 °C</b>
+          </div>
+          <div class="cal-live-cell">
+            <span>Offset Nuevo</span>
+            <b id="wCalLiveCalcOffset" style="color:#10b981;">0.0 °C</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="vault-field">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#94a3b8;">
+          <label for="wCalTempSlider">Temperatura Meta Cruda (sin offset)</label>
+          <span id="wCalSliderLabel" style="color:#fbbf24; font-weight:bold;">100.0 °C</span>
+        </div>
+        <div class="pres-slider-row">
+          <button type="button" class="ikape-mini-btn" style="padding:6px 8px;"
+            onclick="ajustarTempCalibAgua(-2)">-2°</button>
+          <button type="button" class="ikape-mini-btn" style="padding:6px 8px;"
+            onclick="ajustarTempCalibAgua(-1)">-1°</button>
+          <input type="range" id="wCalTempSlider" class="pres-slider" min="95" max="125" step="0.5" value="100">
+          <button type="button" class="ikape-mini-btn" style="padding:6px 8px;"
+            onclick="ajustarTempCalibAgua(1)">+1°</button>
+          <button type="button" class="ikape-mini-btn" style="padding:6px 8px;"
+            onclick="ajustarTempCalibAgua(2)">+2°</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; gap:8px; margin-top:4px;">
+          <button type="button" class="ikape-mini-btn" style="flex:1; padding:6px;"
+            onclick="ajustarTempCalibAgua(-0.5)">-0.5 °C</button>
+          <button type="button" class="ikape-mini-btn" style="flex:1; padding:6px;"
+            onclick="ajustarTempCalibAgua(0.5)">+0.5 °C</button>
+        </div>
+      </div>
+
+      <button type="button" id="btnWCalFlush" class="btn"
+        style="background:#1e3a5f; border-color:#38bdf8; color:#e0f2fe; font-size:14px; margin-bottom:2px;"
+        onclick="probarAguaCalibOffset()">💧 PROBAR AGUA EN DUCHA (3s)</button>
+
+      <div class="setting-group" style="margin:2px 0;">
+        <label for="wCalBoilRef" style="font-size:12px;">Punto de ebullición local (°C)</label>
+        <input type="number" id="wCalBoilRef" min="90" max="101" step="0.5" value="100.0" style="width:82px;"
+          oninput="actualizarUiCalibracionOffsetAgua()">
+      </div>
+
+      <button type="button" id="btnWCalSave" class="btn-save" style="margin-top:2px; font-size:14px;"
+        onclick="guardarOffsetAguaCalibrado()">✅ AQUÍ CHISPORROTEA — GUARDAR OFFSET (0.0 °C)</button>
     </div>
   </dialog>
 
