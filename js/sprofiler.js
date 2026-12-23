@@ -132,6 +132,9 @@ function spAnalizarPerfil(raw) {
   }
 
   const parts = [];
+  if (raw.description && String(raw.description).trim()) {
+    parts.push(`${String(raw.description).trim()}.`);
+  }
   parts.push(`${style} de ${phases.length} fase${phases.length === 1 ? '' : 's'} a ${temp.toFixed(0)} °C.`);
   if (hasPre) parts.push('Incluye pre-infusión suave para saturar la pastilla.');
   if (peakP > 0) {
@@ -483,6 +486,115 @@ async function eliminarPerfilSprofiler(id) {
   mostrarToast('Perfil eliminado', '#94a3b8', 1800);
 }
 
+function spNormalizarCurvaStr(curve) {
+  const c = String(curve || 'INSTANT').toUpperCase().replace(/-/g, '_');
+  if (c === 'LINEAR') return 'LINEAR';
+  if (c === 'EASE_IN') return 'EASE_IN';
+  if (c === 'EASE_OUT') return 'EASE_OUT';
+  if (c === 'EASE_IN_OUT') return 'EASE_IN_OUT';
+  return 'INSTANT';
+}
+
+function spNormalizarJson(parsed, fileName = '') {
+  if (!parsed || !Array.isArray(parsed.phases) || parsed.phases.length === 0) return null;
+
+  // Detectar formato GaggiMate Pro (type: "pro" / phases[].pump / phases[].targets)
+  const isGaggiMatePro = (String(parsed.type || '').toLowerCase() === 'pro') ||
+    parsed.phases.some(p => p && typeof p.pump === 'object' && !p.target);
+
+  if (!isGaggiMatePro) {
+    const out = { ...parsed };
+    delete out.image;
+    if (!out.name) out.name = out.label || fileName.replace(/\.json$/i, '') || 'Perfil Sprofiler';
+    return out;
+  }
+
+  let prevEndP = 0;
+  let prevEndF = 0;
+  let globalWeight = 0;
+
+  const normPhases = parsed.phases.map((p, idx) => {
+    const pump = p.pump || {};
+    const isFlow = String(pump.target || 'pressure').toLowerCase() === 'flow';
+    const endVal = isFlow ? Number(pump.flow || 0) : Number(pump.pressure || 0);
+    const restriction = isFlow ? Number(pump.pressure || 0) : Number(pump.flow || 0);
+
+    const tr = p.transition || {};
+    const trCurve = spNormalizarCurvaStr(tr.type || 'instant');
+    const trMs = Math.max(0, Math.round(Number(tr.duration || 0) * 1000));
+    const startVal = (trCurve === 'INSTANT' || trMs <= 0)
+      ? endVal
+      : (isFlow ? prevEndF : prevEndP);
+
+    if (!isFlow) prevEndP = endVal;
+    else prevEndF = endVal;
+
+    const sc = {
+      time: Math.max(0, Math.round(Number(p.duration || 0) * 1000)),
+      pressureAbove: 0,
+      pressureBelow: 0,
+      flowAbove: 0,
+      flowBelow: 0,
+      weight: 0,
+      waterPumpedInPhase: 0
+    };
+
+    const targets = Array.isArray(p.targets) ? p.targets : [];
+    targets.forEach(t => {
+      if (!t || !t.type) return;
+      const tType = String(t.type).toLowerCase();
+      const op = String(t.operator || 'gte').toLowerCase();
+      const val = Number(t.value || 0);
+      if (val <= 0) return;
+
+      if (tType === 'pressure') {
+        if (op === 'lte' || op === 'lt') sc.pressureBelow = val;
+        else sc.pressureAbove = val;
+      } else if (tType === 'flow') {
+        if (op === 'lte' || op === 'lt') sc.flowBelow = val;
+        else sc.flowAbove = val;
+      } else if (tType === 'volumetric' || tType === 'weight') {
+        sc.weight = val;
+        if (idx === parsed.phases.length - 1 && val > 0) globalWeight = val;
+      } else if (tType === 'pumped') {
+        sc.waterPumpedInPhase = val;
+      }
+    });
+
+    return {
+      name: String(p.name || ''),
+      type: isFlow ? 'FLOW' : 'PRESSURE',
+      target: {
+        start: startVal,
+        end: endVal,
+        curve: trCurve,
+        time: trMs
+      },
+      restriction,
+      stopConditions: sc,
+      skip: Boolean(p.skip),
+      waterTemperature: Number(p.temperature || 0)
+    };
+  });
+
+  return {
+    name: String(parsed.label || parsed.name || fileName.replace(/\.json$/i, '') || 'Perfil Pro'),
+    description: String(parsed.description || ''),
+    phases: normPhases,
+    globalStopConditions: {
+      time: 0,
+      weight: globalWeight,
+      waterPumped: 0
+    },
+    waterTemperature: Number(parsed.temperature || parsed.waterTemperature || 93),
+    recipe: {
+      coffeeIn: 0,
+      coffeeOut: globalWeight,
+      ratio: 0
+    }
+  };
+}
+
 function spValidarYAgregarJson(jsonText, fileName = '') {
   let parsed;
   try {
@@ -491,16 +603,14 @@ function spValidarYAgregarJson(jsonText, fileName = '') {
     mostrarToast('❌ El archivo no es un JSON válido', '#ef4444', 3200);
     return;
   }
-  if (!parsed || !Array.isArray(parsed.phases) || parsed.phases.length === 0) {
-    mostrarToast('❌ El JSON no contiene fases válidas de sprofiler.io', '#ef4444', 3400);
+  const normalized = spNormalizarJson(parsed, fileName);
+  if (!normalized || !Array.isArray(normalized.phases) || normalized.phases.length === 0) {
+    mostrarToast('❌ El JSON no contiene fases válidas (sprofiler.io / GaggiMate Pro)', '#ef4444', 3400);
     return;
   }
-  if (!parsed.name) {
-    parsed.name = fileName.replace(/\.json$/i, '') || 'Perfil Sprofiler';
-  }
-  const id = spMakeId(parsed.name);
+  const id = spMakeId(normalized.name);
   const existingIdx = sprofilerState.profiles.findIndex(p => p.id === id);
-  const entry = { id, raw: parsed, addedAt: Date.now() };
+  const entry = { id, raw: normalized, addedAt: Date.now() };
   if (existingIdx >= 0) {
     sprofilerState.profiles[existingIdx] = entry;
   } else {
