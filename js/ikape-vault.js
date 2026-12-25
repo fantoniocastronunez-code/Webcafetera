@@ -23,6 +23,7 @@ let lockManualDoseUntil = 0;
 
 let vaultBeansCache = JSON.parse(localStorage.getItem('ikape_beans_vault_cache') || '[]');
 let vaultActiveBeanId = parseInt(localStorage.getItem('ikape_active_bean_id') || '0', 10) || 0;
+let vaultMaxBeans = parseInt(localStorage.getItem('ikape_vault_max_beans') || '48', 10) || 48;
 let pastBeansArchive = JSON.parse(localStorage.getItem('ikape_past_beans_archive') || '[]');
 if (!Array.isArray(pastBeansArchive)) pastBeansArchive = [];
 let beanRealCupsMap = JSON.parse(localStorage.getItem('ikape_bean_real_cups') || '{}');
@@ -710,6 +711,10 @@ function cargarBovedaDesdeIkape(silencioso = false) {
       if (Array.isArray(data.beans)) {
         vaultBeansCache = data.beans;
         vaultActiveBeanId = Number(data.activeId || 0);
+        if (Number(data.maxBeans) > 0) {
+          vaultMaxBeans = Number(data.maxBeans);
+          localStorage.setItem('ikape_vault_max_beans', String(vaultMaxBeans));
+        }
         localStorage.setItem('ikape_beans_vault_cache', JSON.stringify(vaultBeansCache));
         localStorage.setItem('ikape_active_bean_id', String(vaultActiveBeanId));
         renderizarTarjetasBoveda();
@@ -800,6 +805,10 @@ function renderizarTarjetasBoveda() {
   if (!listEl) return;
 
   const allBeans = Array.isArray(vaultBeansCache) ? vaultBeansCache : [];
+  const subEl = document.getElementById('beansVaultSub');
+  if (subEl) {
+    subEl.textContent = `Almacenada en la memoria Flash de la ESP32 IKAPE (${allBeans.length}/${vaultMaxBeans} bolsas) · Descuento automático de stock y frescura post-tueste`;
+  }
   const activeBeans = allBeans.filter(b => Number(b.remGrams || 0) > 0.05);
   const depletedBeans = allBeans.filter(b => Number(b.remGrams || 0) <= 0.05);
 
@@ -1254,6 +1263,7 @@ function sincronizarPendientesIkape() {
         clearTimeout(tid);
         if (r.status === 409) {
           quitarDeColaSyncIkape(item.syncKey);
+          mostrarToastIkape(`Bóveda llena (máx. ${vaultMaxBeans} bolsas)`, '#e74c3c');
           return null;
         }
         if (!r.ok) throw new Error('HTTP_' + r.status);
@@ -1440,8 +1450,8 @@ document.getElementById('beanVaultForm')?.addEventListener('submit', (e) => {
       clearTimeout(timeoutId);
       if (err && err.message === 'FULL') {
         quitarDeColaSyncIkape(syncKey);
-        mostrarEstadoFormBoveda('⚠️ Bóveda llena en ESP32 (máx. 8 bolsas), guardado solo en caché local.', 'err');
-        mostrarToastIkape('Bóveda llena (máx. 8 bolsas)', '#e74c3c');
+        mostrarEstadoFormBoveda(`⚠️ Bóveda llena en ESP32 (máx. ${vaultMaxBeans} bolsas), guardado solo en caché local.`, 'err');
+        mostrarToastIkape(`Bóveda llena (máx. ${vaultMaxBeans} bolsas)`, '#e74c3c');
         return;
       }
       const warnMsg = `✔ «${rawName}» y sus datos guardados en caché local (ESP32 .190 sin respuesta; pendiente de sincronizar)`;
