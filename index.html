@@ -446,6 +446,8 @@
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="header-pill-btn" style="border-color:rgba(167,139,250,0.55); color:#ddd6fe;"
+            onclick="document.getElementById('poRecipeFileInp')?.click()">📂 Cargar Receta (.json)</button>
           <button type="button" class="header-pill-btn" style="border-color:rgba(16,185,129,0.55); color:#6ee7b7;"
             onclick="abrirEntrenadorVertidos()">🎯 Entrenador Vertidos</button>
           <button type="button" class="header-pill-btn" onclick="abrirBovedaCafes()">🫘 Abrir Bóveda</button>
@@ -501,6 +503,9 @@
       <!-- WORKSPACE POUR-OVER: 65% GUÍA + ETAPAS + GRÁFICO | 35% GRANO + RECETA + CONTROLES -->
       <div class="atelier-workspace">
         <div class="atelier-main-col">
+          <section id="poImportedRecipePanel" class="panel po-imported-panel" hidden
+            aria-label="Ficha de receta Pour-Over cargada"></section>
+
           <div id="poActiveGuide"
             style="background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.40); border-radius:12px; padding:12px 14px; font-size:13px; color:#e0f2fe; font-weight:600;">
             Enjuaga el filtro, agrega el café molido, pulsa «ARMAR AUTO-INICIO + TARE» y comienza el Bloom.
@@ -588,6 +593,28 @@
             </div>
 
             <div class="po-field-grid">
+              <div class="po-field" style="grid-column: 1 / -1;">
+                <div id="poRecipeDropZone" class="po-recipe-upload-box">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <div style="min-inline-size:0;">
+                      <div style="font-size:11px; font-weight:700; color:#ddd6fe;">📄 RECETA PERSONALIZADA (.JSON)</div>
+                      <div style="font-size:10.5px; color:var(--muted);">Sube o arrastra el archivo generado para este café (temporal)</div>
+                    </div>
+                    <label class="ikape-mini-btn"
+                      style="border-color:rgba(167,139,250,0.55); color:#ddd6fe; font-size:11px; cursor:pointer; display:inline-flex; align-items:center;">
+                      ⬆️ Subir .json
+                      <input type="file" id="poRecipeFileInp" accept=".json,application/json" hidden>
+                    </label>
+                  </div>
+                  <div id="poRecipeLoadedStatus" class="po-recipe-loaded-status" hidden></div>
+                  <details id="poRecipePasteDetails" class="po-recipe-paste-details">
+                    <summary>📋 Pegar JSON directamente</summary>
+                    <textarea id="poRecipePasteInp" rows="4" placeholder='{"schema":"esp-resso-pourover-recipe/v1", ...}'></textarea>
+                    <button type="button" id="btnPoLoadPastedJson" class="ikape-mini-btn"
+                      style="border-color:rgba(167,139,250,0.55); color:#ddd6fe; width:100%;">📥 Cargar JSON pegado</button>
+                  </details>
+                </div>
+              </div>
               <div class="po-field" style="grid-column: 1 / -1;">
                 <label for="poMethodSel">Método / Receta</label>
                 <select id="poMethodSel" name="poMethod" onchange="cambiarRecetaFiltrado(true)">
@@ -2142,6 +2169,7 @@
   <script defer src="js/history-report.js"></script>
   <script defer src="js/esp-polling.js"></script>
   <script defer src="js/ikape-vault.js"></script>
+  <script defer src="js/pourover-recipe-import.js"></script>
   <script defer src="js/pourover-grinders.js"></script>
   <script defer src="js/pourover.js"></script>
   <script defer src="js/ikape-oled.js"></script>

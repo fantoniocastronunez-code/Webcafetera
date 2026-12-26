@@ -40,6 +40,11 @@ const requiredIds = [
   'poRoastOverrideSel',
   'poActiveGrindVal',
   'poGrindersTableBody',
+  'poRecipeFileInp',
+  'poRecipeDropZone',
+  'poRecipePasteInp',
+  'btnPoLoadPastedJson',
+  'poImportedRecipePanel',
   'quickGrindCard',
   'quickGrindInp',
   'btnQuickGrindDec',
@@ -607,6 +612,115 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     assert(fetchedUrls.some((u) => u.includes('192.168.1.189/setSettings?') && u.includes('bbwProf=1') && u.includes('Canasta%20IKAPE')),
       'seleccionarCanastaBbw(1) debe enviar bbwProf=1 y Canasta IKAPE a .189');
     console.log('   ✔ Normalización DF54, aislamiento IKAPE/ALIKISS y selector BBW externo verificados');
+
+    console.log('7) Ejecutando pruebas unitarias de js/pourover-recipe-import.js...');
+    const poImp = require(path.join(jsDir, 'pourover-recipe-import.js'));
+    assert.equal(poImp.PO_RECIPE_SCHEMA_ID, 'esp-resso-pourover-recipe/v1');
+
+    const sampleJsonText = '```json\n' + JSON.stringify({
+      schema: 'esp-resso-pourover-recipe/v1',
+      id: 'test_etiopia_v60',
+      title: 'Etiopía Gedeb Floral (V60)',
+      coffee: {
+        name: 'Etiopía Gedeb Worka',
+        roaster: 'Test Roaster',
+        origin: 'Yirgacheffe, Etiopía',
+        variety: 'Heirloom',
+        altitude: '2100 msnm',
+        process: 'Lavado',
+        roastLevel: 'Claro',
+        tastingNotes: 'Jazmín, bergamota, durazno'
+      },
+      method: {
+        baseMethod: 'Hario V60',
+        dripper: 'Hario V60 02',
+        filter: 'Cafec Abaca',
+        style: '3 vertidos claridad',
+        rationale: 'Maximiza notas florales y dulzor limpio.'
+      },
+      brew: {
+        doseG: 15,
+        totalWaterG: 250,
+        tempC: 94,
+        targetTimeSec: 175,
+        flowRangeGs: [3.5, 5.0]
+      },
+      water: {
+        profileId: 'floral',
+        label: 'Ligera / Floral RO',
+        khPpm: 30,
+        ghPpm: 55,
+        kettleVolMl: 800
+      },
+      grinders: {
+        recommended: 'm40',
+        texture: 'Media-fina',
+        df54: { value: 52, range: [48, 56], note: 'Planas claras' },
+        m40: { value: 44, range: [41, 47], note: '1v+20 RedClix' },
+        r3: { value: 92, range: [86, 98], note: '' },
+        whirly: { value: 45, range: [42, 48], note: '1.5' }
+      },
+      prepChecklist: ['Enjuagar filtro Cafec Abaca', 'Calentar agua a 94°C'],
+      stages: [
+        { name: 'Bloom', startSec: 0, pourEndSec: 10, endSec: 45, pourG: 45, targetW: 45, tip: 'Swirl suave' },
+        { name: 'Vertido 1', startSec: 45, pourEndSec: 65, endSec: 85, targetW: 150, flowGs: '4–5 g/s', technique: 'Espiral lenta', tip: 'Sin tocar paredes' },
+        { name: 'Vertido 2 + Drawdown', startSec: 85, pourEndSec: 110, endSec: 175, targetW: 250, tip: 'Swirl final suave' }
+      ],
+      dialIn: {
+        ifSour: 'Aumentar temp +1°C o afinar 2 clicks',
+        ifBitter: 'Engrosar 2 clicks o bajar temp -2°C'
+      }
+    }) + '\n```';
+
+    const parsedRec = poImp.validarYNormalizarRecetaPourover(sampleJsonText);
+    assert.equal(parsedRec.ok, true, 'Debe validar JSON válido envuelto en fences markdown');
+    assert.equal(parsedRec.recipe.method.baseMethod, 'v60');
+    assert.equal(parsedRec.recipe.brew.pourWaterG, 250);
+    assert.equal(parsedRec.recipe.stages[1].pourG, 105, 'Debe calcular pourG delta automáticamente');
+    assert.equal(parsedRec.recipe.stages[2].pourG, 100, 'Debe calcular pourG delta etapa 3');
+    assert.equal(parsedRec.recipe.grinders.recommended, 'm40');
+
+    // Rechazos claros
+    assert.equal(poImp.validarYNormalizarRecetaPourover('{malformed').ok, false);
+    assert.equal(poImp.validarYNormalizarRecetaPourover({ brew: { doseG: 15, totalWaterG: 240 }, stages: [] }).ok, false);
+    assert.equal(poImp.validarYNormalizarRecetaPourover({ brew: { doseG: 2, totalWaterG: 240 }, stages: [{ startSec: 0, endSec: 60, targetW: 240 }] }).ok, false);
+    assert.equal(poImp.validarYNormalizarRecetaPourover({ schema: 'otro-schema/v9', brew: { doseG: 15, totalWaterG: 240 }, stages: [{ startSec: 0, endSec: 60, targetW: 240 }] }).ok, false);
+
+    // Escalamiento proporcional e iced
+    const exactStages = poImp.escalarEtapasRecetaImportada(parsedRec.recipe, 250, { iced: false, iceWater: 0 });
+    assert.equal(exactStages[0].targetW, 45);
+    assert.equal(exactStages[2].targetW, 250);
+
+    const icedStages = poImp.escalarEtapasRecetaImportada(parsedRec.recipe, 150, { iced: true, iceWater: 100 });
+    assert.equal(icedStages[2].targetW, 150);
+    assert(icedStages[0].targetW > 0 && icedStages[0].targetW < icedStages[1].targetW);
+    assert(icedStages[0].tip.includes('100g') && icedStages[0].tip.toLowerCase().includes('hielo'), 'Debe anteponer tip de hielo cuando se activa Flash Brew');
+
+    // Integración con pourover-grinders: no doble-multiplicar por tueste/hielo y preservar offset manual
+    const gWithRec = poGr.calcularAjustesMolinillosPourover({
+      method: 'v60',
+      iced: true,
+      roastLevel: 'Claro',
+      importedRecipe: parsedRec.recipe
+    });
+    assert.equal(gWithRec.fromImportedRecipe, true);
+    assert.equal(gWithRec.grinders.df54.adjBase, 52, 'DF54 debe usar valor exacto del JSON sin doble factor');
+    assert.equal(gWithRec.grinders.m40.adjBase, 44, 'M40 debe usar valor exacto del JSON sin doble factor');
+    assert.equal(gWithRec.grinders.r3.adjBase, 92, 'R3 debe usar valor exacto del JSON sin doble factor');
+    assert.equal(gWithRec.grinders.whirly.adjBase, 45, 'Whirly debe usar valor exacto del JSON sin doble factor');
+    assert.equal(gWithRec.grinders.m40.adjMin, 41);
+    assert.equal(gWithRec.grinders.m40.adjMax, 47);
+
+    const gWithOffset = poGr.calcularAjustesMolinillosPourover({
+      method: 'v60',
+      iced: false,
+      roastLevel: 'Claro',
+      importedRecipe: parsedRec.recipe,
+      offsetsMap: { 'v60::m40': 2 }
+    });
+    assert.equal(gWithOffset.grinders.m40.adjBase, 46, 'Debe respetar el offset manual del usuario sobre la receta JSON');
+    console.log('   ✔ Importador JSON, escalamiento e integración con 4 molinillos verificados');
+
     console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
   })().catch((err) => {
     console.error(err);

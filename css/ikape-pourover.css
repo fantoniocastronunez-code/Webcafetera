@@ -775,3 +775,411 @@ input[type="checkbox"][switch]:focus-visible,
     content: "Calibrar: ";
   }
 }
+
+/* --- IMPORTADOR TEMPORAL DE RECETAS POUR-OVER (.JSON) --- */
+.po-recipe-upload-box {
+  background: rgba(167, 139, 250, 0.06);
+  border: 1px dashed rgba(167, 139, 250, 0.45);
+  border-radius: 10px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.po-recipe-upload-box.is-dragover {
+  border-color: #c4b5fd;
+  background: rgba(167, 139, 250, 0.15);
+}
+
+.po-recipe-loaded-status {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 6px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.po-recipe-paste-details {
+  border-top: 1px dashed rgba(167, 139, 250, 0.25);
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.po-recipe-paste-details summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  color: #c4b5fd;
+  user-select: none;
+}
+
+.po-recipe-paste-details textarea {
+  inline-size: 100%;
+  background: #100c0a;
+  color: #f8fafc;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  resize: vertical;
+  margin-top: 6px;
+  margin-bottom: 6px;
+}
+
+.po-imported-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  border-color: rgba(167, 139, 250, 0.5);
+  background: linear-gradient(180deg, rgba(35, 27, 46, 0.42), rgba(20, 16, 13, 0.96));
+}
+
+.po-imported-panel[hidden] {
+  display: none !important;
+}
+
+.po-imported-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.po-imported-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #c4b5fd;
+  text-transform: uppercase;
+}
+
+.po-imported-title {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.25;
+}
+
+.po-imported-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.po-imported-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f1f5f9;
+}
+
+.po-imported-pill.is-water {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #bae6fd;
+}
+
+.po-imported-pill.is-flow {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #a7f3d0;
+}
+
+.po-inline-action-btn {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  color: #ecfdf5;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.po-inline-action-btn:hover {
+  background: rgba(16, 185, 129, 0.32);
+}
+
+.po-imported-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 6px;
+}
+
+.po-imported-meta-item {
+  background: rgba(0, 0, 0, 0.26);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.po-imported-meta-item span {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.po-imported-meta-item strong {
+  font-size: 12px;
+  color: #fde68a;
+  line-height: 1.25;
+}
+
+.po-imported-rationale {
+  font-size: 12px;
+  color: #e2e8f0;
+  background: rgba(251, 191, 36, 0.07);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  border-radius: 8px;
+  padding: 8px 11px;
+  line-height: 1.4;
+}
+
+.po-imported-subhead {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+  margin-top: 2px;
+}
+
+.po-imported-checklist-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.po-imported-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px;
+}
+
+.po-imported-checklist label {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #14100d;
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  color: #e2e8f0;
+  cursor: pointer;
+  line-height: 1.3;
+}
+
+.po-imported-checklist label.is-checked {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+  color: #6ee7b7;
+  text-decoration: line-through;
+}
+
+.po-imported-checklist input[type="checkbox"] {
+  margin: 2px 0 0;
+  accent-color: #10b981;
+  flex: 0 0 auto;
+}
+
+.po-recipe-steps-table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.po-recipe-steps-table thead {
+  background: #1f1915;
+}
+
+.po-recipe-steps-table th,
+.po-recipe-steps-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.po-recipe-steps-table thead th {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.po-recipe-steps-table tbody tr:last-child th,
+.po-recipe-steps-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.po-recipe-steps-table tbody tr.is-current th,
+.po-recipe-steps-table tbody tr.is-current td {
+  background: rgba(56, 189, 248, 0.14);
+  color: #e0f2fe;
+}
+
+.po-recipe-steps-table tbody tr.is-done th,
+.po-recipe-steps-table tbody tr.is-done td {
+  background: rgba(16, 185, 129, 0.08);
+  color: #a7f3d0;
+}
+
+.po-step-sub {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.po-step-pour {
+  color: #38bdf8;
+  font-weight: 700;
+}
+
+.po-step-arrow {
+  color: var(--muted);
+}
+
+.po-step-tip {
+  color: #cbd5e1;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.po-valve-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.po-valve-badge.is-open {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+.po-valve-badge.is-closed {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+.po-dialin-details {
+  border-top: 1px dashed var(--border);
+  padding-top: 8px;
+}
+
+.po-dialin-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fde68a;
+  user-select: none;
+}
+
+.po-dialin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.po-dialin-card {
+  background: #14100d;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+}
+
+.po-dialin-card b {
+  display: block;
+  color: #f8fafc;
+  margin-bottom: 3px;
+}
+
+.po-dialin-card p {
+  margin: 0;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.po-imported-notes {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  line-height: 1.4;
+}
+
+@container (width < 600px) {
+  .po-recipe-steps-table,
+  .po-recipe-steps-table thead,
+  .po-recipe-steps-table tbody,
+  .po-recipe-steps-table tr,
+  .po-recipe-steps-table th,
+  .po-recipe-steps-table td {
+    display: block;
+  }
+
+  .po-recipe-steps-table thead {
+    display: none;
+  }
+
+  .po-recipe-steps-table tbody tr {
+    margin-block-end: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #171210;
+  }
+
+  .po-recipe-steps-table tbody th {
+    background: #211a15;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .po-recipe-steps-table td {
+    padding: 6px 10px;
+  }
+}

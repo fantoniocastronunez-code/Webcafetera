@@ -307,6 +307,8 @@ function formatearValorMolinilloPo(grinderId, rawVal) {
 function calcularAjustesMolinillosPourover(opts = {}) {
   const method = String(opts.method || 'v60');
   const recipe = PO_RECIPE_GRIND_BASE[method] || PO_RECIPE_GRIND_BASE.v60;
+  const imported = (opts.importedRecipe && typeof opts.importedRecipe === 'object') ? opts.importedRecipe : null;
+  const importedGrinders = (imported && imported.grinders && typeof imported.grinders === 'object') ? imported.grinders : null;
   const iced = Boolean(opts.iced);
   const roastKey = normalizarTuestePourover(opts.roastLevel);
   const offsetsMap = opts.offsetsMap || null;
@@ -320,9 +322,16 @@ function calcularAjustesMolinillosPourover(opts = {}) {
   const combinedFactor = icedFactor * roastFactor;
 
   const activeTags = [];
-  if (applyIcedFactor) activeTags.push('🧊 Hielo (-16%)');
-  if (roastKey === 'claro') activeTags.push('🔥 Tueste Claro (-6%)');
-  else if (roastKey === 'oscuro') activeTags.push('🌑 Tueste Oscuro (+8%)');
+  let usedImportedGrind = false;
+  if (importedGrinders && PO_GRINDER_ORDER.some((gId) => importedGrinders[gId] && Number(importedGrinders[gId].value) > 0)) {
+    usedImportedGrind = true;
+    activeTags.push('📄 Receta JSON');
+  }
+  if (!usedImportedGrind) {
+    if (applyIcedFactor) activeTags.push('🧊 Hielo (-16%)');
+    if (roastKey === 'claro') activeTags.push('🔥 Tueste Claro (-6%)');
+    else if (roastKey === 'oscuro') activeTags.push('🌑 Tueste Oscuro (+8%)');
+  }
 
   const grinders = {};
   PO_GRINDER_ORDER.forEach((gId) => {
@@ -331,9 +340,26 @@ function calcularAjustesMolinillosPourover(opts = {}) {
     const clamp = (n) => Math.max(meta.minVal, Math.min(meta.maxVal, Math.round(n)));
     const offset = obtenerOffsetMolinilloPo(method, gId, offsetsMap);
 
-    const adjMin = clamp(rawMin * combinedFactor + offset);
-    const adjMax = clamp(rawMax * combinedFactor + offset);
-    const adjBase = clamp(rawBase * combinedFactor + offset);
+    const customG = importedGrinders && importedGrinders[gId];
+    let adjMin;
+    let adjBase;
+    let adjMax;
+    let baseForReturn = rawBase;
+    if (customG && Number(customG.value) > 0) {
+      // El JSON ya viene calculado para el café/tueste/modalidad: solo aplicamos el offset manual propio
+      const cBase = Number(customG.value);
+      const hasRange = Array.isArray(customG.range) && customG.range.length >= 2;
+      const cMin = hasRange ? Number(customG.range[0]) : cBase;
+      const cMax = hasRange ? Number(customG.range[1]) : cBase;
+      baseForReturn = cBase;
+      adjMin = clamp(cMin + offset);
+      adjBase = clamp(cBase + offset);
+      adjMax = clamp(cMax + offset);
+    } else {
+      adjMin = clamp(rawMin * combinedFactor + offset);
+      adjMax = clamp(rawMax * combinedFactor + offset);
+      adjBase = clamp(rawBase * combinedFactor + offset);
+    }
 
     const fmtVal = formatearValorMolinilloPo(gId, adjBase);
     const fmtMin = formatearValorMolinilloPo(gId, adjMin);
@@ -350,7 +376,7 @@ function calcularAjustesMolinillosPourover(opts = {}) {
 
     grinders[gId] = {
       ...meta,
-      rawBase,
+      rawBase: baseForReturn,
       adjMin,
       adjBase,
       adjMax,
@@ -360,12 +386,21 @@ function calcularAjustesMolinillosPourover(opts = {}) {
     };
   });
 
+  let drawdown = recipe.drawdown;
+  if (imported && imported.brew && Number(imported.brew.targetTimeSec) > 0) {
+    const tSec = Math.round(Number(imported.brew.targetTimeSec));
+    const m = Math.floor(tSec / 60);
+    const s = String(tSec % 60).padStart(2, '0');
+    drawdown = `~${m}:${s}`;
+  }
+
   return {
     method,
-    texture: recipe.texture,
-    drawdown: recipe.drawdown,
+    texture: (importedGrinders && importedGrinders.texture) || recipe.texture,
+    drawdown,
     roastKey,
-    icedApplied: applyIcedFactor,
+    icedApplied: !usedImportedGrind && applyIcedFactor,
+    fromImportedRecipe: usedImportedGrind,
     activeTags,
     grinders
   };
@@ -403,10 +438,14 @@ function renderizarMoliendaPourover() {
   const roastInfo = obtenerTuestePouroverActual();
   const activeGrinderId = obtenerMolinilloActivoPo();
 
+  const importedRecipe = (typeof obtenerRecetaImportadaPourover === 'function')
+    ? obtenerRecetaImportadaPourover()
+    : null;
   const calc = calcularAjustesMolinillosPourover({
     method,
     iced,
-    roastLevel: roastInfo.roastLevel
+    roastLevel: roastInfo.roastLevel,
+    importedRecipe
   });
   const activeG = calc.grinders[activeGrinderId];
 
@@ -587,10 +626,14 @@ function resetearOffsetMolinilloPo() {
 function obtenerResumenMoliendaPouroverParaTip(method, iced) {
   const activeId = obtenerMolinilloActivoPo();
   const roastInfo = obtenerTuestePouroverActual();
+  const importedRecipe = (typeof obtenerRecetaImportadaPourover === 'function')
+    ? obtenerRecetaImportadaPourover()
+    : null;
   const calc = calcularAjustesMolinillosPourover({
     method,
     iced,
-    roastLevel: roastInfo.roastLevel
+    roastLevel: roastInfo.roastLevel,
+    importedRecipe
   });
   const active = calc.grinders[activeId];
   return `${active.shortName}: ${active.formatted.compact}`;

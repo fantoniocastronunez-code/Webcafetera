@@ -273,6 +273,12 @@ function cambiarModoHieloPourover() {
 function obtenerEtapasFiltrado(method, dose, totalWater, icedOverride = null) {
   const d = Math.max(5, Number(dose || 15));
   const split = icedOverride || obtenerBalanceHieloPourover(method, d, totalWater);
+  const imp = (typeof obtenerRecetaImportadaPourover === 'function')
+    ? obtenerRecetaImportadaPourover()
+    : null;
+  if (imp && typeof escalarEtapasRecetaImportada === 'function') {
+    return escalarEtapasRecetaImportada(imp, split.pourWater, split);
+  }
   const rec = POUROVER_RECIPES[method] || POUROVER_RECIPES.v60;
   const stages = rec.buildStages(d, split.pourWater);
   if (split.iced && stages.length > 0) {
@@ -293,9 +299,22 @@ function actualizarTipRecetaFiltrado(method, split = null) {
   const grindSnippet = (typeof obtenerResumenMoliendaPouroverParaTip === 'function')
     ? ` · ⚙️ ${obtenerResumenMoliendaPouroverParaTip(method, s.iced)}`
     : '';
-  tipEl.textContent = s.iced
-    ? `${rec.metaTip}${grindSnippet} · 🧊 Flash Brew (${s.pourWater}g cal. + ${s.iceWater}g hielo · muele -16% más fino)`
-    : `${rec.metaTip}${grindSnippet}`;
+  const imp = (typeof obtenerRecetaImportadaPourover === 'function')
+    ? obtenerRecetaImportadaPourover()
+    : null;
+  if (imp) {
+    const parts = ['📄 JSON'];
+    if (imp.brew.tempC !== null) parts.push(`🌡️ ${imp.brew.tempC}°C`);
+    if (imp.method.dripper) parts.push(imp.method.dripper);
+    if (imp.method.filter) parts.push(imp.method.filter);
+    if (imp.brew.targetTimeSec > 0) parts.push(`~${formatearMinSeg(imp.brew.targetTimeSec).slice(0, -2)}`);
+    tipEl.textContent = `${parts.join(' · ')}${grindSnippet}` +
+      (s.iced ? ` · 🧊 Flash Brew (${s.pourWater}g cal. + ${s.iceWater}g hielo)` : '');
+  } else {
+    tipEl.textContent = s.iced
+      ? `${rec.metaTip}${grindSnippet} · 🧊 Flash Brew (${s.pourWater}g cal. + ${s.iceWater}g hielo · muele -16% más fino)`
+      : `${rec.metaTip}${grindSnippet}`;
+  }
   if (typeof renderizarMoliendaPourover === 'function') {
     renderizarMoliendaPourover();
   }
@@ -309,6 +328,10 @@ function formatearMinSeg(sec) {
 }
 
 function cambiarRecetaFiltrado(recalcularRatioDefault, onlyPreview = false) {
+  if (recalcularRatioDefault && !(typeof poImportingSyncLock !== 'undefined' && poImportingSyncLock) &&
+      typeof obtenerRecetaImportadaPourover === 'function' && obtenerRecetaImportadaPourover()) {
+    limpiarRecetaImportadaPourover(true);
+  }
   const methodEl = document.getElementById('poMethodSel');
   const method = methodEl ? methodEl.value : 'v60';
   const dose = parseFloat(String(document.getElementById('poDoseInp')?.value || '15').replace(',', '.')) || 15.0;
@@ -1414,8 +1437,11 @@ function renderizarVistaPourover(d) {
 
   document.getElementById('poValTime').innerText = formatearMinSeg(elapsed);
   document.getElementById('poValTimeSub').innerText = st === 1 ? '🎯 Esperando 1er chorro...' : (st === 2 ? '● En extracción' : (st === 3 ? '✔ Finalizado' : 'En espera'));
+  const impRec = (typeof obtenerRecetaImportadaPourover === 'function') ? obtenerRecetaImportadaPourover() : null;
   document.getElementById('poValFlow').innerText = `${curF.toFixed(1)} g/s`;
-  document.getElementById('poValFlowSub').innerText = `Pico: ${Number(d.peakFlow || 0).toFixed(1)} g/s · Prom: ${Number(d.avgFlow || 0).toFixed(1)} g/s`;
+  document.getElementById('poValFlowSub').innerText = (st === 0 && impRec && Array.isArray(impRec.brew.flowRangeGs) && impRec.brew.flowRangeGs.length >= 2)
+    ? `Ideal receta: ${impRec.brew.flowRangeGs[0].toFixed(1)}–${impRec.brew.flowRangeGs[1].toFixed(1)} g/s`
+    : `Pico: ${Number(d.peakFlow || 0).toFixed(1)} g/s · Prom: ${Number(d.avgFlow || 0).toFixed(1)} g/s`;
   if (document.getElementById('poTrainerDialog')?.open) {
     actualizarEntrenadorVertidos(curF, curW, true);
   }
@@ -1478,6 +1504,10 @@ function renderizarVistaPourover(d) {
       : `Enjuaga el filtro, agrega ${dose.toFixed(1)}g de café molido, pulsa «ARMAR AUTO-INICIO + TARE» y comienza el ${stages[0].name}.`;
   }
 
+  if (typeof actualizarEstadoVivoFichaRecetaImportada === 'function') {
+    actualizarEstadoVivoFichaRecetaImportada(elapsed, st, stages);
+  }
+
   dibujarCanvasPourover(d, stages, targetW);
 }
 
@@ -1523,19 +1553,67 @@ function dibujarCanvasPourover(d, stages, targetW) {
   pCtx.stroke();
   pCtx.restore();
 
-  // Escalones ideales de la receta (línea punteada ámbar)
+  // Guías verticales sutiles por inicio de etapa
   pCtx.save();
-  pCtx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+  pCtx.strokeStyle = 'rgba(251, 191, 36, 0.16)';
+  pCtx.lineWidth = 1;
+  pCtx.setLineDash([2, 4]);
+  stages.forEach((s) => {
+    if (s.startSec > 0) {
+      const gx = xSec(s.startSec);
+      pCtx.beginPath();
+      pCtx.moveTo(gx, pad.top);
+      pCtx.lineTo(gx, pad.top + plotH);
+      pCtx.stroke();
+    }
+  });
+  pCtx.restore();
+
+  // Escalones ideales de la receta (línea punteada ámbar) con rampa exacta (pourEndSec)
+  const metaMarkers = [];
+  let prevTarget = 0;
+  pCtx.save();
+  pCtx.strokeStyle = 'rgba(251, 191, 36, 0.60)';
   pCtx.setLineDash([4, 4]);
-  pCtx.lineWidth = 1.6;
+  pCtx.lineWidth = 1.7;
   pCtx.beginPath();
   pCtx.moveTo(xSec(0), yW(0));
   stages.forEach((s) => {
-    pCtx.lineTo(xSec(s.startSec + Math.min(18, (s.endSec - s.startSec) * 0.6)), yW(s.targetW));
+    const pEnd = (s.pourEndSec !== undefined && s.pourEndSec !== null && s.pourEndSec >= s.startSec && s.pourEndSec <= s.endSec)
+      ? s.pourEndSec
+      : (s.startSec + Math.min(18, (s.endSec - s.startSec) * 0.6));
+    if (s.targetW > prevTarget) {
+      pCtx.lineTo(xSec(pEnd), yW(s.targetW));
+      metaMarkers.push({ x: xSec(pEnd), y: yW(s.targetW), label: `${Math.round(s.targetW)}g` });
+    } else {
+      pCtx.lineTo(xSec(s.startSec), yW(s.targetW));
+    }
     pCtx.lineTo(xSec(s.endSec), yW(s.targetW));
+    prevTarget = s.targetW;
   });
   pCtx.stroke();
   pCtx.restore();
+
+  // Marcadores de meta de peso sobre cada vertido (evitando solapes)
+  if (metaMarkers.length > 0) {
+    pCtx.save();
+    pCtx.font = '700 9.5px ui-monospace, monospace';
+    pCtx.textAlign = 'center';
+    let lastLabelX = -999;
+    metaMarkers.forEach((m) => {
+      pCtx.fillStyle = '#fbbf24';
+      pCtx.beginPath();
+      pCtx.arc(m.x, m.y, 2.8, 0, Math.PI * 2);
+      pCtx.fill();
+      if (Math.abs(m.x - lastLabelX) >= 34) {
+        const ly = m.y - 7 < pad.top + 8 ? m.y + 13 : m.y - 7;
+        pCtx.fillStyle = '#fde68a';
+        pCtx.fillText(m.label, Math.min(pad.left + plotW - 14, Math.max(pad.left + 14, m.x)), ly);
+        lastLabelX = m.x;
+      }
+    });
+    pCtx.restore();
+  }
 
   // Curva real de agua vertida (g) + relleno suave + caudal (g/s)
   const wArr = Array.isArray(d.weight) ? d.weight : [];
@@ -1969,10 +2047,11 @@ function guardarSesionPouroverEnHistorial(d, opts = {}) {
   const poBean = (typeof poSelectedBeanId !== 'undefined' && poSelectedBeanId !== null && Array.isArray(vaultBeansCache))
     ? vaultBeansCache.find((b) => Number(b.id) === Number(poSelectedBeanId))
     : null;
+  const impRec = (typeof obtenerRecetaImportadaPourover === 'function') ? obtenerRecetaImportadaPourover() : null;
   const norm = normalizarRegistroPourover({
     ...d,
     ts: Math.floor(Date.now() / 1000),
-    bean: (d && d.bean) || (poBean ? poBean.name : 'Filtrado')
+    bean: (d && d.bean) || (poBean ? poBean.name : (impRec ? (impRec.coffee.name || impRec.title) : 'Filtrado'))
   });
   if (!norm || norm.finalWeight < 10) return;
 

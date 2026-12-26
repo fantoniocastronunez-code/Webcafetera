@@ -1,0 +1,106 @@
+{
+  "schema": "esp-resso-pourover-recipe/v1",
+  "id": "slug_unico_receta",
+  "title": "Nombre descriptivo de la receta (Método)",
+  "createdAt": "2026-12-26",
+  "coffee": {
+    "name": "Nombre del café",
+    "roaster": "Tostador",
+    "origin": "País, región, finca",
+    "variety": "Varietal",
+    "altitude": "1950 msnm",
+    "process": "Lavado / Natural / Honey / Anaeróbico",
+    "roastLevel": "Claro / Medio-Claro / Medio / Oscuro",
+    "roastDate": "2026-12-15",
+    "tastingNotes": "Notas de cata declaradas"
+  },
+  "method": {
+    "baseMethod": "v60",
+    "dripper": "Hario V60 02",
+    "filter": "Cafec Abaca",
+    "style": "3 vertidos claridad",
+    "rationale": "Explicación concisa de por qué se eligió este método, filtro, temperatura y ratio para este grano."
+  },
+  "brew": {
+    "doseG": 15,
+    "totalWaterG": 240,
+    "ratio": 16,
+    "iced": false,
+    "icePct": 0,
+    "iceWaterG": 0,
+    "pourWaterG": 240,
+    "tempC": 93,
+    "targetTimeSec": 175,
+    "flowRangeGs": [3.5, 5.0]
+  },
+  "water": {
+    "profileId": "clarity",
+    "label": "Filtrados Alta Claridad RO",
+    "khPpm": 39,
+    "ghPpm": 69,
+    "kettleVolMl": 800,
+    "note": "Ajuste opcional o razón del perfil de agua."
+  },
+  "grinders": {
+    "recommended": "df54",
+    "texture": "Media-fina (sal fina)",
+    "df54": { "value": 56, "range": [52, 60], "note": "5,6 en escala 0,0–9,0" },
+    "m40": { "value": 46, "range": [43, 49], "note": "1v+22 RedClix" },
+    "r3": { "value": 96, "range": [90, 102], "note": "1v+36 · marca #7,2" },
+    "whirly": { "value": 45, "range": [42, 48], "note": "1.5 en dial" }
+  },
+  "prepChecklist": [
+    "Preparar agua RO con perfil indicado y calentar a 93°C.",
+    "Enjuagar filtro con agua caliente y precalentar dripper/jarra.",
+    "Moler 15g justo antes de verter y nivelar la cama.",
+    "Tarar la balanza en 0.0g y armar auto-inicio."
+  ],
+  "stages": [
+    {
+      "name": "1. Bloom",
+      "startSec": 0,
+      "pourEndSec": 10,
+      "endSec": 45,
+      "pourG": 45,
+      "targetW": 45,
+      "tempC": 93,
+      "flowGs": "4–5 g/s",
+      "valve": "",
+      "technique": "Espiral rápida + swirl suave",
+      "tip": "Satura toda la cama sin canales y deja desgasificar hasta 0:45."
+    },
+    {
+      "name": "2. Primer vertido",
+      "startSec": 45,
+      "pourEndSec": 70,
+      "endSec": 85,
+      "pourG": 105,
+      "targetW": 150,
+      "tempC": 93,
+      "flowGs": "4–5 g/s",
+      "valve": "",
+      "technique": "Círculos concéntricos lentos",
+      "tip": "Mantén altura baja para no agitar finos en exceso."
+    },
+    {
+      "name": "3. Segundo vertido + Drawdown",
+      "startSec": 85,
+      "pourEndSec": 108,
+      "endSec": 175,
+      "pourG": 90,
+      "targetW": 240,
+      "tempC": 93,
+      "flowGs": "3.5–4.5 g/s",
+      "valve": "",
+      "technique": "Centro-espiral + swirl final suave",
+      "tip": "Al llegar a 240g da un giro suave para cama plana y espera drenado (~2:55)."
+    }
+  ],
+  "dialIn": {
+    "ifSour": "Aumenta temperatura +1°C o afina un paso el molinillo.",
+    "ifBitter": "Baja temperatura -2°C, reduce agitación o engruesa 2–3 clicks.",
+    "ifSlowDrawdown": "Engruesa molienda o vierte más al centro con menor turbulencia.",
+    "ifFastDrawdown": "Afina molienda o divide el vertido en un pulso adicional."
+  },
+  "notes": "Notas adicionales opcionales para el barista."
+}
