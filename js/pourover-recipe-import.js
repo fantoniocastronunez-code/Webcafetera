@@ -15,6 +15,23 @@ const PO_VALID_METHODS = [
   'custom'
 ];
 
+const PO_IMP_GRINDER_BOUNDS = {
+  df54: [10, 90],
+  m40: [12, 90],
+  r3: [30, 170],
+  whirly: [18, 84]
+};
+const PO_IMP_GRINDER_CUP_STEP = {
+  df54: 8,
+  m40: 8,
+  r3: 11,
+  whirly: 7
+};
+const PO_IMP_CUP_FACTOR = { 1: 0, 2: 1.0, 3: 1.7 };
+const PO_IMP_ICE_GRIND_FACTOR = 0.85;
+
+let poImportedRecipeBase = null;
+let poImportedVariantState = null;
 let poImportedRecipe = null;
 let poImportingSyncLock = false;
 let poImportedInstanceSeq = 0;
@@ -157,8 +174,8 @@ function validarYNormalizarRecetaPourover(raw) {
 
   // Dosis y agua
   const doseG = _poImpNum(rawBrew.doseG ?? obj.doseG ?? obj.dose, null);
-  if (doseG === null || doseG < 5 || doseG > 60) {
-    return { ok: false, error: 'La dosis de café (brew.doseG) debe estar entre 5g y 60g.' };
+  if (doseG === null || doseG < 5 || doseG > 75) {
+    return { ok: false, error: 'La dosis de café (brew.doseG) debe estar entre 5g y 75g.' };
   }
 
   let totalWaterG = _poImpNum(rawBrew.totalWaterG ?? obj.totalWaterG ?? obj.waterG, null);
@@ -171,10 +188,14 @@ function validarYNormalizarRecetaPourover(raw) {
     else if (rawPourW !== null) totalWaterG = rawPourW;
     else if (rawRatio !== null && rawRatio >= 5 && rawRatio <= 25) totalWaterG = Math.round(doseG * rawRatio);
   }
-  if (totalWaterG === null || totalWaterG < 50 || totalWaterG > 1000) {
-    return { ok: false, error: 'El agua total (brew.totalWaterG) debe estar entre 50g y 1000g.' };
+  if (totalWaterG === null || totalWaterG < 50 || totalWaterG > 1500) {
+    return { ok: false, error: 'El agua total (brew.totalWaterG) debe estar entre 50g y 1500g.' };
   }
   totalWaterG = Math.round(totalWaterG);
+  const rawServings = _poImpNum(rawBrew.servings, null);
+  const servings = (rawServings !== null && rawServings >= 1 && rawServings <= 3)
+    ? Math.round(rawServings)
+    : null;
 
   const iced = Boolean(rawBrew.iced || (rawIceW !== null && rawIceW > 0));
   let icePct = 0;
@@ -355,6 +376,7 @@ function validarYNormalizarRecetaPourover(raw) {
       doseG: Number(doseG.toFixed(1)),
       totalWaterG,
       ratio,
+      servings,
       iced,
       icePct,
       iceWaterG,
@@ -377,6 +399,384 @@ function validarYNormalizarRecetaPourover(raw) {
   };
 
   return { ok: true, recipe };
+}
+
+function detectarTazasBaseRecetaPourover(recipe) {
+  const srv = _poImpNum(recipe?.brew?.servings, null);
+  if (srv !== null && srv >= 1 && srv <= 3) return Math.round(srv);
+  const doseG = Number(recipe?.brew?.doseG || 15);
+  if (doseG <= 22) return 1;
+  if (doseG <= 38) return 2;
+  return 3;
+}
+
+function _poImpClamp(val, lo, hi) {
+  return Math.max(lo, Math.min(hi, val));
+}
+
+function _poImpScaleFlowText(flowText, factor) {
+  const txt = _poImpStr(flowText);
+  if (!txt || txt === '—' || Math.abs(factor - 1) < 0.03) return txt;
+  return txt.replace(/\d+(?:[.,]\d+)?/g, (m) => {
+    const n = Number(m.replace(',', '.'));
+    if (!Number.isFinite(n)) return m;
+    return _poImpClamp(n * factor, 0.5, 9.5).toFixed(1);
+  });
+}
+
+function _poImpReplaceWeightTokens(text, mapPairs) {
+  const src = String(text ?? '');
+  if (!src || !Array.isArray(mapPairs) || mapPairs.length === 0) return src;
+  const replMap = new Map();
+  mapPairs.forEach(([fromW, toW]) => {
+    const k = Math.round(Number(fromW));
+    const v = Math.round(Number(toW));
+    if (Number.isFinite(k) && k > 0 && Number.isFinite(v) && v >= 0 && k !== v && !replMap.has(String(k))) {
+      replMap.set(String(k), `${v}g`);
+    }
+  });
+  if (replMap.size === 0) return src;
+  const keys = Array.from(replMap.keys()).sort((a, b) => b.length - a.length);
+  const rx = new RegExp(`\\b(${keys.join('|')})\\s*g\\b`, 'gi');
+  return src.replace(rx, (full, numStr) => {
+    const rep = replMap.get(numStr);
+    return rep !== undefined ? rep : full;
+  });
+}
+
+function _poImpAdaptStageTip(origTip, origStage, newStage, idx, totalStages, ctx) {
+  let tip = _poImpStr(origTip);
+  const pairs = [];
+  if (origStage.pourG > 0 && newStage.pourG !== origStage.pourG) {
+    pairs.push([origStage.pourG, newStage.pourG]);
+  }
+  if (origStage.targetW > 0 && newStage.targetW !== origStage.targetW) {
+    pairs.push([origStage.targetW, newStage.targetW]);
+  }
+  if (ctx.baseIced && ctx.iced && ctx.baseIceW > 0 && ctx.iceW !== ctx.baseIceW) {
+    pairs.push([ctx.baseIceW, ctx.iceW]);
+  }
+  if (pairs.length > 0) {
+    tip = _poImpReplaceWeightTokens(tip, pairs);
+  }
+  if (idx === 0) {
+    if (ctx.baseIced && !ctx.iced) {
+      tip = tip.replace(/^(?:🧊\s*)?[^.\n]*?\b(?:hielo|tara(?:da)?\s+(?:a|en)\s+0(?:[.,]0)?g)[^.\n]*?(?:\.\s*|\s*·\s*)/i, '').trim();
+      tip = `🔥 Modo Caliente (${ctx.totalW}g totales, sin hielo en jarra)${tip ? ` · ${tip}` : ''}`;
+    } else if (!ctx.baseIced && ctx.iced && !/hielo/i.test(tip)) {
+      tip = `🧊 Hielo ${ctx.iceW}g en jarra (tara a 0.0g)${tip ? ` · ${tip}` : ''}`;
+    }
+  }
+  if (idx === totalStages - 1) {
+    if (!ctx.baseIced && ctx.iced && !/hielo|enfriar/i.test(tip)) {
+      tip = `${tip}${tip ? ' · ' : ''}Al terminar, retira el dripper y agita la jarra 10–15 s para enfriar de golpe.`;
+    } else if (ctx.baseIced && !ctx.iced) {
+      tip = tip.replace(/[^.\n]*?(?:hielo|enfriar de golpe)[^.\n]*\.?/gi, '').replace(/\s{2,}/g, ' ').trim();
+      tip = `${tip}${tip ? ' ' : ''}Sin hielo en jarra: sirve caliente y evalúa al bajar a 60–50 °C.`.trim();
+    }
+  }
+  return tip;
+}
+
+function _poImpBuildAdaptedChecklist(baseRecipe, effBrew, effWater, effGrinders, variant) {
+  if (!variant || !variant.isModified) {
+    return Array.isArray(baseRecipe.prepChecklist) ? [...baseRecipe.prepChecklist] : [];
+  }
+  const items = [];
+  const tempTxt = effBrew.tempC !== null ? `${effBrew.tempC}°C` : 'la temperatura objetivo';
+  if (effWater) {
+    let dropsTxt = '';
+    if (typeof calcularGotasAguaHervidor === 'function') {
+      const wCalc = calcularGotasAguaHervidor({
+        targetKh: effWater.khPpm ?? 39,
+        targetGh: effWater.ghPpm ?? 69,
+        volMl: effWater.kettleVolMl ?? 500
+      });
+      dropsTxt = `: ${wCalc.dropsA} gotas A + ${wCalc.dropsB} gotas B en ${wCalc.volMl} ml`;
+    } else if (effWater.kettleVolMl) {
+      dropsTxt = ` (${effWater.kettleVolMl} ml)`;
+    }
+    const wLabel = effWater.label || 'Agua RO';
+    items.push(`Preparar agua RO ${wLabel} (${effWater.khPpm ?? '-'} KH / ${effWater.ghPpm ?? '-'} GH${dropsTxt}) y calentar a ${tempTxt}.`);
+  } else {
+    items.push(`Calentar agua filtrada/RO a ${tempTxt}.`);
+  }
+
+  const filterName = baseRecipe.method?.filter || 'papel';
+  const dripperName = baseRecipe.method?.dripper || 'el dripper';
+  items.push(`Enjuagar abundantemente el filtro (${filterName}) en ${dripperName} y descartar el agua${effBrew.iced ? '.' : ' (precalentando la jarra).'}`);
+
+  if (effBrew.iced) {
+    items.push(`Pesar ${effBrew.iceWaterG}g de hielo (${effBrew.icePct}%, idealmente agua filtrada/RO) dentro de la jarra fría.`);
+  }
+
+  const gNames = { df54: 'DF54', m40: 'M40 RedClix', r3: 'Blade R3', whirly: 'Whirly 01S' };
+  const preferredG = (typeof obtenerMolinilloActivoPo === 'function' ? obtenerMolinilloActivoPo() : '') ||
+    effGrinders.recommended || 'df54';
+  const gId = (effGrinders[preferredG] && Number(effGrinders[preferredG].value) > 0)
+    ? preferredG
+    : (['df54', 'm40', 'r3', 'whirly'].find((k) => effGrinders[k] && Number(effGrinders[k].value) > 0) || 'df54');
+  const gEntry = effGrinders[gId];
+  let gValTxt = '';
+  if (gEntry) {
+    if (typeof formatearValorMolinilloPo === 'function') {
+      gValTxt = formatearValorMolinilloPo(gId, gEntry.value).primary;
+    } else {
+      gValTxt = String(gEntry.value);
+    }
+    if (Array.isArray(gEntry.range) && gEntry.range.length >= 2) {
+      gValTxt += `, rango ${gEntry.range[0]}–${gEntry.range[1]}`;
+    }
+  }
+  const rdtTxt = gId === 'df54' ? ', aplicar RDT (1–2 gotas/spray)' : '';
+  items.push(`Pesar ${effBrew.doseG}g de café${rdtTxt}${gValTxt ? ` y moler en ${gNames[gId] || gId} (${gValTxt})` : ''}.`);
+
+  const hasWdt = (baseRecipe.prepChecklist || []).some((x) => /wdt/i.test(x)) || /wdt/i.test(baseRecipe.notes || '');
+  if (hasWdt) {
+    items.push(`Colocar el dripper sobre la jarra, agregar los ${effBrew.doseG}g de café y hacer WDT Ikape en seco hasta el fondo para nivelar la cama.`);
+  } else {
+    items.push(`Colocar el dripper sobre la jarra, agregar el café y nivelar la cama.`);
+  }
+
+  items.push(`Tarar la balanza en 0.0g${effBrew.iced ? ` (con los ${effBrew.iceWaterG}g de hielo ya dentro)` : ''} y armar auto-inicio para verter ${effBrew.pourWaterG}g de agua caliente.`);
+  return items;
+}
+
+function construirVariacionRecetaImportada(baseRecipe, opts = {}) {
+  const baseCups = detectarTazasBaseRecetaPourover(baseRecipe);
+  const cups = _poImpClamp(Math.round(Number(opts.cups ?? baseCups) || baseCups), 1, 3);
+  const baseIced = Boolean(baseRecipe.brew.iced);
+  const iced = (opts.iced !== undefined && opts.iced !== null) ? Boolean(opts.iced) : baseIced;
+  const baseIcePct = baseIced
+    ? _poImpClamp(Math.round(Number(baseRecipe.brew.icePct || 40)), 20, 60)
+    : 40;
+  const icePct = iced
+    ? _poImpClamp(Math.round(Number(opts.icePct ?? (baseIced ? baseIcePct : 40)) || 40), 20, 60)
+    : 0;
+  const isModified = (cups !== baseCups) || (iced !== baseIced) || (iced && icePct !== baseIcePct);
+
+  const probe = `${baseRecipe.method?.dripper || ''} ${baseRecipe.method?.baseMethod || ''}`.toLowerCase();
+  const estDose = Number((Math.round(baseRecipe.brew.doseG * (cups / baseCups) * 2) / 2).toFixed(1));
+  let capacityWarning = '';
+  if (estDose >= 28 && /b75|timemore/.test(probe)) {
+    capacityWarning = `Dosis de ${estDose}g al límite de capacidad del Timemore B75 — considera usar Hario Suiren, Origami o Drip Decanter.`;
+  } else if (estDose >= 24 && /aeropress|ap_/.test(probe)) {
+    capacityWarning = `Dosis de ${estDose}g supera la capacidad estándar de AeroPress Go — considera extracción concentrada + bypass.`;
+  } else if (estDose >= 42 && /v60|suiren|origami|switch/.test(probe)) {
+    capacityWarning = `Lote grande (${estDose}g) en filtro 02 — vierte en pulsos controlados sin llenar al borde; Hario Suiren o Drip Decanter drenan mejor.`;
+  }
+
+  if (!isModified) {
+    return {
+      ...baseRecipe,
+      brew: { ...baseRecipe.brew },
+      water: baseRecipe.water ? { ...baseRecipe.water } : null,
+      grinders: {
+        ...baseRecipe.grinders,
+        df54: baseRecipe.grinders.df54 ? { ...baseRecipe.grinders.df54, range: baseRecipe.grinders.df54.range ? [...baseRecipe.grinders.df54.range] : null } : null,
+        m40: baseRecipe.grinders.m40 ? { ...baseRecipe.grinders.m40, range: baseRecipe.grinders.m40.range ? [...baseRecipe.grinders.m40.range] : null } : null,
+        r3: baseRecipe.grinders.r3 ? { ...baseRecipe.grinders.r3, range: baseRecipe.grinders.r3.range ? [...baseRecipe.grinders.r3.range] : null } : null,
+        whirly: baseRecipe.grinders.whirly ? { ...baseRecipe.grinders.whirly, range: baseRecipe.grinders.whirly.range ? [...baseRecipe.grinders.whirly.range] : null } : null
+      },
+      prepChecklist: Array.isArray(baseRecipe.prepChecklist) ? [...baseRecipe.prepChecklist] : [],
+      stages: baseRecipe.stages.map((s) => ({ ...s })),
+      _variant: {
+        baseCups,
+        cups,
+        baseIced,
+        iced,
+        baseIcePct,
+        icePct,
+        isModified: false,
+        tempDelta: 0,
+        flowFactor: 1,
+        grindDeltas: {},
+        capacityWarning
+      }
+    };
+  }
+
+  // Dosis / Agua / Hielo
+  const cupsRatio = cups / baseCups;
+  const doseG = estDose;
+  const totalWaterRaw = Math.round(baseRecipe.brew.totalWaterG * cupsRatio);
+  const iceWaterG = iced ? Math.round(totalWaterRaw * (icePct / 100)) : 0;
+  const pourWaterG = iced ? Math.max(40, totalWaterRaw - iceWaterG) : totalWaterRaw;
+  const totalWaterG = pourWaterG + iceWaterG;
+  const ratio = Number((totalWaterG / Math.max(1, doseG)).toFixed(2));
+
+  // Temperatura
+  let tempDelta = 0;
+  if (!baseIced && iced) tempDelta += 1;
+  else if (baseIced && !iced) tempDelta -= 1;
+  if (cups >= 3 && baseCups === 1) tempDelta -= 1;
+  else if (cups === 1 && baseCups >= 3) tempDelta += 1;
+  const tempC = baseRecipe.brew.tempC !== null
+    ? Number(_poImpClamp(baseRecipe.brew.tempC + tempDelta, 70, 98).toFixed(1))
+    : null;
+
+  // Molinillos (DF54, M40 RedClix, Blade R3, Whirly 01S)
+  let iceMult = 1.0;
+  if (!baseIced && iced) {
+    iceMult = PO_IMP_ICE_GRIND_FACTOR * (1 - ((icePct - 40) / 100) * 0.3);
+  } else if (baseIced && !iced) {
+    iceMult = 1 / (PO_IMP_ICE_GRIND_FACTOR * (1 - ((baseIcePct - 40) / 100) * 0.3));
+  } else if (baseIced && iced && icePct !== baseIcePct) {
+    iceMult = 1 - ((icePct - baseIcePct) / 100) * 0.3;
+  }
+  const stepDelta = (PO_IMP_CUP_FACTOR[cups] ?? 0) - (PO_IMP_CUP_FACTOR[baseCups] ?? 0);
+  const grindDeltas = {};
+  const effGrinders = {
+    recommended: baseRecipe.grinders.recommended,
+    texture: baseRecipe.grinders.texture,
+    df54: null,
+    m40: null,
+    r3: null,
+    whirly: null
+  };
+  ['df54', 'm40', 'r3', 'whirly'].forEach((gId) => {
+    const orig = baseRecipe.grinders[gId];
+    if (!orig) return;
+    const [loB, hiB] = PO_IMP_GRINDER_BOUNDS[gId];
+    const cupAdd = Math.round(stepDelta * PO_IMP_GRINDER_CUP_STEP[gId]);
+    const calcVal = (v) => _poImpClamp(Math.round(Number(v) * iceMult) + cupAdd, loB, hiB);
+    const newVal = calcVal(orig.value);
+    const newRange = Array.isArray(orig.range) && orig.range.length >= 2
+      ? [calcVal(orig.range[0]), calcVal(orig.range[1])]
+      : null;
+    if (newRange && newRange[0] > newRange[1]) newRange.reverse();
+    grindDeltas[gId] = newVal - orig.value;
+    effGrinders[gId] = {
+      value: newVal,
+      range: newRange,
+      note: orig.note
+    };
+  });
+
+  // Caudal y etapas (pesos + tiempos + drawdown)
+  const basePourW = Math.max(
+    40,
+    Number(baseRecipe.brew.pourWaterG || baseRecipe.stages[baseRecipe.stages.length - 1].targetW || 240)
+  );
+  const pourRatio = pourWaterG / basePourW;
+  const flowFactor = _poImpClamp(Math.pow(pourRatio, 0.45), 0.75, 1.65);
+  const flowRangeGs = Array.isArray(baseRecipe.brew.flowRangeGs) && baseRecipe.brew.flowRangeGs.length >= 2
+    ? [
+        Number(_poImpClamp(baseRecipe.brew.flowRangeGs[0] * flowFactor, 0.8, 9.5).toFixed(1)),
+        Number(_poImpClamp(baseRecipe.brew.flowRangeGs[1] * flowFactor, 0.8, 9.5).toFixed(1))
+      ]
+    : null;
+
+  const baseIceW = Number(baseRecipe.brew.iceWaterG || 0);
+  const tipCtx = {
+    baseIced,
+    iced,
+    baseIceW,
+    iceW: iceWaterG,
+    baseTotalW: baseRecipe.brew.totalWaterG,
+    totalW: totalWaterG,
+    basePourW,
+    pourW: pourWaterG
+  };
+
+  let prevW = 0;
+  let curSec = 0;
+  const nStages = baseRecipe.stages.length;
+  const stages = baseRecipe.stages.map((s, idx) => {
+    const isLast = (idx === nStages - 1);
+    const targetW = isLast ? pourWaterG : Math.max(prevW, Math.round(s.targetW * pourRatio));
+    const pourG = Math.max(0, targetW - prevW);
+    prevW = targetW;
+
+    const origPourDur = Math.max(0, Number(s.pourEndSec || s.startSec) - Number(s.startSec || 0));
+    const origRestDur = Math.max(0, Number(s.endSec || s.startSec) - Number(s.pourEndSec || s.startSec));
+    const newPourDur = (pourG > 0 && origPourDur > 0)
+      ? Math.max(4, Math.round(origPourDur * (pourRatio / flowFactor)))
+      : 0;
+    let newRestDur;
+    if (idx === 0) {
+      newRestDur = Math.max(12, Math.min(origRestDur + 8, Math.max(origRestDur - 5, Math.round(origRestDur * (1 + 0.08 * (pourRatio - 1))))));
+    } else if (isLast) {
+      newRestDur = Math.max(10, Math.round(origRestDur * _poImpClamp(1 + 0.32 * (pourRatio - 1), 0.78, 1.85)));
+    } else {
+      newRestDur = Math.max(0, Math.round(origRestDur * _poImpClamp(1 + 0.20 * (pourRatio - 1), 0.82, 1.50)));
+    }
+
+    const startSec = curSec;
+    const pourEndSec = startSec + newPourDur;
+    const endSec = startSec + Math.max(5, newPourDur + newRestDur);
+    curSec = endSec;
+
+    const stageTemp = s.tempC !== null
+      ? Number(_poImpClamp(s.tempC + tempDelta, 60, 98).toFixed(1))
+      : null;
+
+    const nextStage = {
+      name: s.name,
+      startSec,
+      pourEndSec,
+      endSec,
+      pourG,
+      targetW,
+      tempC: stageTemp,
+      flowGs: _poImpScaleFlowText(s.flowGs, flowFactor),
+      valve: s.valve,
+      technique: s.technique,
+      tip: ''
+    };
+    nextStage.tip = _poImpAdaptStageTip(s.tip, s, nextStage, idx, nStages, tipCtx);
+    return nextStage;
+  });
+
+  const targetTimeSec = stages[stages.length - 1].endSec;
+
+  // Agua RO (kettleVolMl)
+  let effWater = null;
+  if (baseRecipe.water) {
+    const neededKettle = _poImpClamp(Math.ceil((pourWaterG + 250) / 100) * 100, 300, 2000);
+    const kettleVolMl = (pourWaterG >= basePourW && baseRecipe.water.kettleVolMl)
+      ? Math.max(baseRecipe.water.kettleVolMl, neededKettle)
+      : neededKettle;
+    effWater = { ...baseRecipe.water, kettleVolMl };
+  }
+
+  const effBrew = {
+    ...baseRecipe.brew,
+    doseG,
+    totalWaterG,
+    ratio,
+    iced,
+    icePct,
+    iceWaterG,
+    pourWaterG,
+    tempC,
+    targetTimeSec,
+    flowRangeGs
+  };
+
+  const variantMeta = {
+    baseCups,
+    cups,
+    baseIced,
+    iced,
+    baseIcePct,
+    icePct,
+    isModified: true,
+    tempDelta,
+    flowFactor: Number(flowFactor.toFixed(2)),
+    grindDeltas,
+    capacityWarning
+  };
+
+  return {
+    ...baseRecipe,
+    brew: effBrew,
+    water: effWater,
+    grinders: effGrinders,
+    prepChecklist: _poImpBuildAdaptedChecklist(baseRecipe, effBrew, effWater, effGrinders, variantMeta),
+    stages,
+    _variant: variantMeta
+  };
 }
 
 function escalarEtapasRecetaImportada(recipe, targetPourW, icedSplit = null) {
@@ -451,7 +851,20 @@ function aplicarRecetaImportadaPourover(rawOrObj) {
     return false;
   }
 
-  const recipe = res.recipe;
+  const baseRecipe = res.recipe;
+  const baseCups = detectarTazasBaseRecetaPourover(baseRecipe);
+  const baseIced = Boolean(baseRecipe.brew.iced);
+  const baseIcePct = baseIced ? _poImpClamp(Math.round(Number(baseRecipe.brew.icePct || 40)), 20, 60) : 40;
+  poImportedRecipeBase = baseRecipe;
+  poImportedVariantState = {
+    baseCups,
+    cups: baseCups,
+    baseIced,
+    iced: baseIced,
+    baseIcePct,
+    icePct: baseIcePct
+  };
+  const recipe = construirVariacionRecetaImportada(poImportedRecipeBase, poImportedVariantState);
   recipe._instanceId = ++poImportedInstanceSeq;
   poImportedRecipe = recipe;
   poImportedRenderedInstanceId = null;
@@ -554,7 +967,137 @@ function aplicarRecetaImportadaPourover(rawOrObj) {
   return true;
 }
 
+function aplicarVariacionRecetaImportada(patch = {}, opts = {}) {
+  if (!poImportedRecipeBase || !poImportedVariantState) return false;
+  const next = { ...poImportedVariantState };
+  if (patch.cups !== undefined && patch.cups !== null) {
+    next.cups = _poImpClamp(Math.round(Number(patch.cups) || next.baseCups), 1, 3);
+  }
+  if (patch.iced !== undefined && patch.iced !== null) {
+    next.iced = Boolean(patch.iced);
+    if (next.iced && (patch.icePct === undefined || patch.icePct === null)) {
+      next.icePct = next.icePct || next.baseIcePct || 40;
+    }
+  }
+  if (patch.icePct !== undefined && patch.icePct !== null) {
+    next.icePct = _poImpClamp(Math.round(Number(patch.icePct) || 40), 20, 60);
+  }
+  poImportedVariantState = next;
+
+  const recipe = construirVariacionRecetaImportada(poImportedRecipeBase, poImportedVariantState);
+  recipe._instanceId = ++poImportedInstanceSeq;
+  poImportedRecipe = recipe;
+  poImportedRenderedInstanceId = null;
+  poImportedChecklistState = {};
+
+  poImportingSyncLock = true;
+  try {
+    const doseEl = document.getElementById('poDoseInp');
+    if (doseEl) doseEl.value = String(recipe.brew.doseG);
+    const waterEl = document.getElementById('poWaterInp');
+    if (waterEl) waterEl.value = String(recipe.brew.totalWaterG);
+    const icedSw = document.getElementById('poIcedSwitch');
+    const iceSel = document.getElementById('poIcePctSel');
+    if (icedSw) icedSw.checked = Boolean(recipe.brew.iced);
+    if (recipe.brew.iced && iceSel) {
+      _poImpSyncIceOption(iceSel, recipe.brew.icePct);
+    }
+    try {
+      localStorage.setItem('po_iced_enabled', recipe.brew.iced ? '1' : '0');
+      if (recipe.brew.iced) localStorage.setItem('po_ice_pct', String(recipe.brew.icePct));
+    } catch { }
+
+    if (recipe.water && recipe.water.kettleVolMl !== null) {
+      const volEl = document.getElementById('poKettleVolInp');
+      if (volEl) volEl.value = String(recipe.water.kettleVolMl);
+      if (typeof actualizarCalculadoraAguaPourover === 'function') {
+        actualizarCalculadoraAguaPourover();
+      }
+    }
+
+    const statusBadge = document.getElementById('poRecipeLoadedStatus');
+    if (statusBadge) {
+      const vTag = recipe._variant && recipe._variant.isModified
+        ? ` · ${recipe._variant.cups}T ${recipe._variant.iced ? `Hielo ${recipe._variant.icePct}%` : 'Caliente'}`
+        : '';
+      statusBadge.hidden = false;
+      statusBadge.textContent = `Activa: ${recipe.title}${vTag}`;
+    }
+
+    renderizarFichaRecetaImportada(0, 0);
+    if (typeof enviarConfigPourover === 'function') {
+      enviarConfigPourover(false);
+    }
+    if (typeof actualizarPreviewDescuentoPourover === 'function') {
+      actualizarPreviewDescuentoPourover();
+    }
+  } finally {
+    poImportingSyncLock = false;
+  }
+
+  if (opts.focusSelector) {
+    const focusEl = document.querySelector(`#poImportedRecipePanel ${opts.focusSelector}`);
+    if (focusEl && typeof focusEl.focus === 'function') {
+      focusEl.focus();
+    }
+  }
+
+  const liveEl = document.getElementById('poVariantStatusLive');
+  if (liveEl) {
+    const v = recipe._variant;
+    const modeTxt = v.iced ? `con hielo ${v.icePct}%` : 'caliente';
+    liveEl.textContent = `Variación aplicada: ${v.cups} ${v.cups === 1 ? 'taza' : 'tazas'}, ${modeTxt}, ${recipe.brew.doseG}g café, meta ${_poImpFmtSec(recipe.brew.targetTimeSec)}`;
+  }
+  return true;
+}
+
+function sincronizarHieloDesdeSidebarRecetaImportada(iced, icePct) {
+  return aplicarVariacionRecetaImportada({
+    iced: Boolean(iced),
+    icePct: iced ? (Number(icePct) || 40) : undefined
+  });
+}
+
+function resetearVariacionRecetaImportada() {
+  if (!poImportedRecipeBase || !poImportedVariantState) return false;
+  return aplicarVariacionRecetaImportada({
+    cups: poImportedVariantState.baseCups,
+    iced: poImportedVariantState.baseIced,
+    icePct: poImportedVariantState.baseIcePct
+  }, { focusSelector: `[data-variant-cups="${poImportedVariantState.baseCups}"]` });
+}
+
+function _poImpBindToolbarKeyboard(bar) {
+  if (!bar || (typeof HTMLElement !== 'undefined' && 'focusGroup' in HTMLElement.prototype)) return;
+  const items = Array.from(bar.querySelectorAll('button, select')).filter((el) => !el.hidden);
+  if (items.length === 0) return;
+  items.forEach((el, i) => { el.tabIndex = i === 0 ? 0 : -1; });
+  bar.addEventListener('focusin', (e) => {
+    const idx = items.indexOf(e.target);
+    if (idx >= 0) items.forEach((el, i) => { el.tabIndex = i === idx ? 0 : -1; });
+  });
+  bar.addEventListener('keydown', (e) => {
+    const idx = items.indexOf(document.activeElement);
+    if (idx < 0) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const rtl = getComputedStyle(bar).direction === 'rtl';
+      const step = (e.key === 'ArrowRight') ? (rtl ? -1 : 1) : (rtl ? 1 : -1);
+      const next = (idx + step + items.length) % items.length;
+      e.preventDefault();
+      items[next].focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      items[0].focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1].focus();
+    }
+  });
+}
+
 function limpiarRecetaImportadaPourover(silent = false) {
+  poImportedRecipeBase = null;
+  poImportedVariantState = null;
   poImportedRecipe = null;
   poImportedRenderedInstanceId = null;
   poImportedChecklistState = {};
@@ -693,6 +1236,113 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
       `<button type="button" class="po-inline-action-btn" onclick="aplicarCaudalRecetaAEntrenador()">🎯 Aplicar al Entrenador</button></span>`;
   }
 
+  // Pill de molienda activa
+  const gNamesShort = { df54: 'DF54', m40: 'M40', r3: 'R3', whirly: 'Whirly' };
+  const activeGId = (typeof obtenerMolinilloActivoPo === 'function' ? obtenerMolinilloActivoPo() : '') ||
+    (r.grinders && r.grinders.recommended) || 'df54';
+  const gIdForPill = (r.grinders && r.grinders[activeGId])
+    ? activeGId
+    : (['df54', 'm40', 'r3', 'whirly'].find((k) => r.grinders && r.grinders[k]) || '');
+  let grindPillHtml = '';
+  if (gIdForPill && r.grinders[gIdForPill]) {
+    const gEntry = r.grinders[gIdForPill];
+    const gValStr = (typeof formatearValorMolinilloPo === 'function')
+      ? formatearValorMolinilloPo(gIdForPill, gEntry.value).primary
+      : String(gEntry.value);
+    const gDelta = (r._variant && r._variant.grindDeltas && r._variant.grindDeltas[gIdForPill]) || 0;
+    const deltaTxt = gDelta !== 0 ? ` (${gDelta > 0 ? '+' : ''}${gDelta})` : '';
+    grindPillHtml = `<span class="po-imported-pill is-grind">⚙️ ${_poImpEscapeHtml(`${gNamesShort[gIdForPill]}: ${gValStr}${deltaTxt}`)}</span>`;
+  }
+
+  // Barra de variaciones (1/2/3 tazas + Caliente/Con Hielo)
+  const v = r._variant || {
+    baseCups: detectarTazasBaseRecetaPourover(r),
+    cups: detectarTazasBaseRecetaPourover(r),
+    baseIced: Boolean(r.brew.iced),
+    iced: Boolean(r.brew.iced),
+    baseIcePct: r.brew.iced ? (r.brew.icePct || 40) : 40,
+    icePct: r.brew.iced ? (r.brew.icePct || 40) : 0,
+    isModified: false,
+    tempDelta: 0,
+    flowFactor: 1,
+    grindDeltas: {},
+    capacityWarning: ''
+  };
+  const stdIcePcts = [35, 40, 45, 50];
+  if (v.baseIced && v.baseIcePct && !stdIcePcts.includes(v.baseIcePct)) stdIcePcts.push(v.baseIcePct);
+  if (v.iced && v.icePct && !stdIcePcts.includes(v.icePct)) stdIcePcts.push(v.icePct);
+  stdIcePcts.sort((a, b) => a - b);
+  const iceSelOptsHtml = stdIcePcts.map((pct) =>
+    `<option value="${pct}" ${v.icePct === pct ? 'selected' : ''}>${pct}% hielo · ${100 - pct}% cal.</option>`
+  ).join('');
+
+  const variantBarHtml = `
+    <div class="po-variant-bar" role="toolbar" focusgroup="toolbar wrap"
+      aria-label="Variaciones de la receta JSON" aria-controls="poImportedRecipePanel">
+      <div class="po-variant-group" role="group" aria-label="Cantidad de tazas">
+        ${[1, 2, 3].map((c) =>
+          `<button type="button" class="po-seg-btn" data-variant-cups="${c}" aria-pressed="${v.cups === c ? 'true' : 'false'}">☕ ${c} ${c === 1 ? 'Taza' : 'Tazas'}</button>`
+        ).join('')}
+      </div>
+      <span class="po-variant-sep" role="separator" aria-orientation="vertical"></span>
+      <div class="po-variant-group" role="group" aria-label="Modalidad térmica">
+        <button type="button" class="po-seg-btn" data-variant-iced="0" aria-pressed="${!v.iced ? 'true' : 'false'}">🔥 Caliente</button>
+        <button type="button" class="po-seg-btn is-ice-btn" data-variant-iced="1" aria-pressed="${v.iced ? 'true' : 'false'}">🧊 Con Hielo</button>
+      </div>
+      <label class="visually-hidden" for="poVariantIcePctSel">Porcentaje de hielo</label>
+      <select id="poVariantIcePctSel" class="po-variant-ice-sel" ${!v.iced ? 'hidden' : ''}>
+        ${iceSelOptsHtml}
+      </select>
+      ${v.isModified ? `<button type="button" class="po-variant-reset-btn" data-variant-reset="1">↺ Original</button>` : ''}
+    </div>
+    <p id="poVariantStatusLive" class="visually-hidden" role="status"></p>
+  `;
+
+  let variantSummaryHtml = '';
+  if (v.isModified || v.capacityWarning) {
+    const itemsHtml = [];
+    if (v.isModified && poImportedRecipeBase) {
+      const base = poImportedRecipeBase;
+      const gParts = ['df54', 'm40', 'r3', 'whirly']
+        .filter((k) => r.grinders && r.grinders[k])
+        .map((k) => {
+          const d = (v.grindDeltas && v.grindDeltas[k]) || 0;
+          const valTxt = (k === 'whirly' && typeof formatearValorMolinilloPo === 'function')
+            ? formatearValorMolinilloPo(k, r.grinders[k].value).primary
+            : String(r.grinders[k].value);
+          return `${gNamesShort[k]} ${valTxt}${d !== 0 ? ` (${d > 0 ? '+' : ''}${d})` : ''}`;
+        }).join(' · ');
+
+      itemsHtml.push(
+        `<div class="po-variant-summary-item"><span>Dosis y agua</span><strong>${base.brew.doseG}g → ${r.brew.doseG}g · ${r.brew.iced ? `${r.brew.pourWaterG}g cal. + ${r.brew.iceWaterG}g hielo` : `${r.brew.totalWaterG}g caliente`}</strong></div>`
+      );
+      if (gParts) {
+        itemsHtml.push(
+          `<div class="po-variant-summary-item"><span>Molienda ajustada</span><strong>${_poImpEscapeHtml(gParts)}</strong></div>`
+        );
+      }
+      const tDelta = v.tempDelta ? ` (${v.tempDelta > 0 ? '+' : ''}${v.tempDelta}°C)` : '';
+      const flowTxt = Array.isArray(r.brew.flowRangeGs) ? `${r.brew.flowRangeGs[0].toFixed(1)}–${r.brew.flowRangeGs[1].toFixed(1)} g/s` : '—';
+      itemsHtml.push(
+        `<div class="po-variant-summary-item"><span>Temp · Tiempo · Caudal</span><strong>${r.brew.tempC !== null ? `${r.brew.tempC}°C${tDelta}` : '—'} · ~${_poImpFmtSec(r.brew.targetTimeSec)} · ${flowTxt}</strong></div>`
+      );
+      if (r.water && r.water.kettleVolMl) {
+        itemsHtml.push(
+          `<div class="po-variant-summary-item"><span>Agua RO sugerida</span><strong>${r.water.kettleVolMl} ml (${r.water.khPpm ?? '-'} KH / ${r.water.ghPpm ?? '-'} GH)</strong></div>`
+        );
+      }
+    }
+    const modeDesc = v.iced ? `Hielo ${v.icePct}%` : 'Caliente';
+    const baseDesc = `${v.baseCups}T ${v.baseIced ? `Hielo ${v.baseIcePct}%` : 'Caliente'}`;
+    variantSummaryHtml = `
+      <div class="po-variant-summary">
+        ${v.isModified ? `<div class="po-variant-summary-head">✨ Variación activa: ${v.cups} ${v.cups === 1 ? 'Taza' : 'Tazas'} · ${modeDesc} <span style="font-weight:500; color:#cbd5e1;">(original: ${baseDesc})</span></div>` : ''}
+        ${itemsHtml.length > 0 ? `<div class="po-variant-summary-grid">${itemsHtml.join('')}</div>` : ''}
+        ${v.capacityWarning ? `<div class="po-variant-warn">⚠️ ${_poImpEscapeHtml(v.capacityWarning)}</div>` : ''}
+      </div>
+    `;
+  }
+
   // Metadatos del café
   const coffeeMeta = [];
   if (r.coffee.roaster) coffeeMeta.push(['Tostador', r.coffee.roaster]);
@@ -786,8 +1436,11 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
           onclick="limpiarRecetaImportadaPourover(false)">✖ Quitar receta</button>
       </div>
     </div>
+    ${variantBarHtml}
+    ${variantSummaryHtml}
     <div class="po-imported-pills">
       ${pills.map((p) => `<span class="po-imported-pill">${_poImpEscapeHtml(p)}</span>`).join('')}
+      ${grindPillHtml}
       ${waterPillHtml}
       ${flowPillHtml}
     </div>
@@ -812,6 +1465,30 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
     </div>
     ${dialHtml}
   `;
+
+  panel.querySelectorAll('[data-variant-cups]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const c = Number(btn.getAttribute('data-variant-cups'));
+      aplicarVariacionRecetaImportada({ cups: c }, { focusSelector: `[data-variant-cups="${c}"]` });
+    });
+  });
+  panel.querySelectorAll('[data-variant-iced]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const isIce = btn.getAttribute('data-variant-iced') === '1';
+      aplicarVariacionRecetaImportada({ iced: isIce }, { focusSelector: `[data-variant-iced="${isIce ? '1' : '0'}"]` });
+    });
+  });
+  const varIceSel = panel.querySelector('#poVariantIcePctSel');
+  if (varIceSel) {
+    varIceSel.addEventListener('change', (e) => {
+      aplicarVariacionRecetaImportada({ iced: true, icePct: Number(e.target.value) }, { focusSelector: '#poVariantIcePctSel' });
+    });
+  }
+  const varResetBtn = panel.querySelector('[data-variant-reset]');
+  if (varResetBtn) {
+    varResetBtn.addEventListener('click', () => resetearVariacionRecetaImportada());
+  }
+  _poImpBindToolbarKeyboard(panel.querySelector('.po-variant-bar'));
 
   panel.querySelectorAll('input[data-check-idx]').forEach((chk) => {
     chk.addEventListener('change', (e) => {
@@ -862,6 +1539,8 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     PO_RECIPE_SCHEMA_ID,
     validarYNormalizarRecetaPourover,
+    detectarTazasBaseRecetaPourover,
+    construirVariacionRecetaImportada,
     escalarEtapasRecetaImportada
   };
 }

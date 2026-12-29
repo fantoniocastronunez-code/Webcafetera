@@ -251,22 +251,47 @@ function actualizarResumenHieloPourover(split) {
   if (infoEl) {
     infoEl.hidden = !s.iced;
     if (s.iced) {
+      const imp = (typeof obtenerRecetaImportadaPourover === 'function')
+        ? obtenerRecetaImportadaPourover()
+        : null;
+      const hintTxt = imp
+        ? 'Variación JSON activa: molienda, temperatura, caudal y tiempos ya ajustados para hielo · tara con el hielo puesto'
+        : 'Ajuste barista: muele ~15–20% más fino · sube +1–2°C el agua · tara con el hielo ya puesto';
       infoEl.innerHTML =
         `🧊 Hielo en jarra: <b style="color:#7dd3fc;">${s.iceWater}g</b> (${s.icePct}%) · 🔥 Agua caliente a verter: <b style="color:#fbbf24;">${s.pourWater}g</b> (${100 - s.icePct}%)<br>` +
-        `<span style="color:#94a3b8;">Ajuste barista: muele ~15–20% más fino · sube +1–2°C el agua · tara con el hielo ya puesto</span>`;
+        `<span style="color:#94a3b8;">${hintTxt}</span>`;
     }
   }
 }
 
 function alternarModoHieloPourover() {
   const icedSw = document.getElementById('poIcedSwitch');
-  localStorage.setItem('po_iced_enabled', (icedSw && icedSw.checked) ? '1' : '0');
+  const isIced = Boolean(icedSw && icedSw.checked);
+  localStorage.setItem('po_iced_enabled', isIced ? '1' : '0');
+  if (!(typeof poImportingSyncLock !== 'undefined' && poImportingSyncLock) &&
+      typeof sincronizarHieloDesdeSidebarRecetaImportada === 'function' &&
+      typeof obtenerRecetaImportadaPourover === 'function' &&
+      obtenerRecetaImportadaPourover()) {
+    const iceSel = document.getElementById('poIcePctSel');
+    const pct = parseFloat(iceSel ? iceSel.value : '40') || 40;
+    sincronizarHieloDesdeSidebarRecetaImportada(isIced, pct);
+    return;
+  }
   enviarConfigPourover(false);
 }
 
 function cambiarModoHieloPourover() {
   const iceSel = document.getElementById('poIcePctSel');
+  const pct = parseFloat(iceSel ? iceSel.value : '40') || 40;
   if (iceSel) localStorage.setItem('po_ice_pct', String(iceSel.value));
+  if (!(typeof poImportingSyncLock !== 'undefined' && poImportingSyncLock) &&
+      typeof sincronizarHieloDesdeSidebarRecetaImportada === 'function' &&
+      typeof obtenerRecetaImportadaPourover === 'function' &&
+      obtenerRecetaImportadaPourover()) {
+    const icedSw = document.getElementById('poIcedSwitch');
+    sincronizarHieloDesdeSidebarRecetaImportada(Boolean(icedSw && icedSw.checked), pct);
+    return;
+  }
   enviarConfigPourover(false);
 }
 
@@ -304,6 +329,9 @@ function actualizarTipRecetaFiltrado(method, split = null) {
     : null;
   if (imp) {
     const parts = ['📄 JSON'];
+    if (imp._variant && imp._variant.isModified && imp._variant.cups) {
+      parts.push(`☕ ${imp._variant.cups}T`);
+    }
     if (imp.brew.tempC !== null) parts.push(`🌡️ ${imp.brew.tempC}°C`);
     if (imp.method.dripper) parts.push(imp.method.dripper);
     if (imp.method.filter) parts.push(imp.method.filter);

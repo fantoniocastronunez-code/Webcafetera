@@ -721,6 +721,127 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     assert.equal(gWithOffset.grinders.m40.adjBase, 46, 'Debe respetar el offset manual del usuario sobre la receta JSON');
     console.log('   ✔ Importador JSON, escalamiento e integración con 4 molinillos verificados');
 
+    console.log('8) Ejecutando pruebas unitarias de variaciones (1/2/3 tazas + Caliente/Hielo)...');
+    assert.equal(poImp.detectarTazasBaseRecetaPourover({ brew: { doseG: 16 } }), 1);
+    assert.equal(poImp.detectarTazasBaseRecetaPourover({ brew: { doseG: 30 } }), 2);
+    assert.equal(poImp.detectarTazasBaseRecetaPourover({ brew: { doseG: 48 } }), 3);
+    assert.equal(poImp.detectarTazasBaseRecetaPourover({ brew: { doseG: 18, servings: 2 } }), 2);
+
+    const flashBaseRes = poImp.validarYNormalizarRecetaPourover({
+      schema: 'esp-resso-pourover-recipe/v1',
+      id: 'test_flash_suiren',
+      title: 'Test Flash Brew Suiren',
+      method: { baseMethod: 'v60', dripper: 'Hario Suiren (filtro V60 02)', filter: 'V60 02 blanco' },
+      brew: {
+        doseG: 16,
+        totalWaterG: 240,
+        iced: true,
+        icePct: 40,
+        iceWaterG: 96,
+        pourWaterG: 144,
+        tempC: 90,
+        targetTimeSec: 140,
+        flowRangeGs: [2.5, 4.0]
+      },
+      water: { profileId: 'clarity', label: 'Alta Claridad RO', khPpm: 39, ghPpm: 69, kettleVolMl: 500 },
+      grinders: {
+        recommended: 'df54',
+        df54: { value: 62, range: [59, 65], note: 'RDT' },
+        m40: { value: 42, range: [40, 44], note: '' },
+        r3: { value: 70, range: [66, 74], note: '' },
+        whirly: { value: 42, range: [39, 45], note: '' }
+      },
+      prepChecklist: [
+        'Pesar 96g de hielo dentro de la jarra fría.',
+        'Hacer WDT Ikape en seco antes de verter.'
+      ],
+      stages: [
+        { name: '1. Bloom', startSec: 0, pourEndSec: 12, endSec: 40, pourG: 48, targetW: 48, flowGs: '3.5–4.5 g/s', tip: '🧊 96g de hielo ya en la jarra y balanza tarada en 0.0g. Vierte 48g parejos hasta 0:40.' },
+        { name: '2. Cuerpo', startSec: 40, pourEndSec: 56, endSec: 75, pourG: 52, targetW: 100, flowGs: '3.0–3.5 g/s', tip: 'Vierte 52g hasta 100g.' },
+        { name: '3. Final', startSec: 75, pourEndSec: 91, endSec: 95, pourG: 44, targetW: 144, flowGs: '2.5–3.0 g/s', tip: 'Completa con 44g hasta 144g.' },
+        { name: '4. Drawdown', startSec: 95, pourEndSec: 95, endSec: 140, pourG: 0, targetW: 144, flowGs: '—', tip: 'Al terminar retira el Suiren y agita la jarra para enfriar de golpe sobre hielo.' }
+      ]
+    });
+    assert.equal(flashBaseRes.ok, true);
+    const flashBase = flashBaseRes.recipe;
+
+    // Sin modificación: identidad exacta
+    const sameVar = poImp.construirVariacionRecetaImportada(flashBase, { cups: 1, iced: true, icePct: 40 });
+    assert.equal(sameVar._variant.isModified, false);
+    assert.equal(sameVar.brew.doseG, 16);
+    assert.equal(sameVar.grinders.df54.value, 62);
+    assert.equal(sameVar.brew.targetTimeSec, 140);
+
+    // 2 tazas Hielo
+    const v2Ice = poImp.construirVariacionRecetaImportada(flashBase, { cups: 2, iced: true, icePct: 40 });
+    assert.equal(v2Ice._variant.isModified, true);
+    assert.equal(v2Ice.brew.doseG, 32);
+    assert.equal(v2Ice.brew.totalWaterG, 480);
+    assert.equal(v2Ice.brew.iceWaterG, 192);
+    assert.equal(v2Ice.brew.pourWaterG, 288);
+    assert.equal(v2Ice.grinders.df54.value, 70);
+    assert.equal(v2Ice.grinders.m40.value, 50);
+    assert.equal(v2Ice.grinders.r3.value, 81);
+    assert.equal(v2Ice.grinders.whirly.value, 49);
+    assert(v2Ice.brew.targetTimeSec >= 165 && v2Ice.brew.targetTimeSec <= 185, `targetTimeSec 2T fuera de rango: ${v2Ice.brew.targetTimeSec}`);
+    assert(v2Ice.stages[0].tip.includes('192g') && v2Ice.stages[0].tip.includes('96g'), `Tip 2T no reemplazó tokens correctamente: ${v2Ice.stages[0].tip}`);
+    assert(v2Ice.water.kettleVolMl >= 600, `kettleVolMl 2T esperado >= 600, fue ${v2Ice.water.kettleVolMl}`);
+
+    // Integración con pourover-grinders
+    const gV2 = poGr.calcularAjustesMolinillosPourover({
+      method: 'v60',
+      iced: true,
+      roastLevel: 'Medio',
+      importedRecipe: v2Ice
+    });
+    assert.equal(gV2.grinders.df54.adjBase, 70);
+    assert(gV2.activeTags.includes('☕ 2 tazas'), `activeTags debe incluir "☕ 2 tazas": ${JSON.stringify(gV2.activeTags)}`);
+
+    // 3 tazas Hielo
+    const v3Ice = poImp.construirVariacionRecetaImportada(flashBase, { cups: 3, iced: true, icePct: 40 });
+    assert.equal(v3Ice.brew.doseG, 48);
+    assert.equal(v3Ice.brew.totalWaterG, 720);
+    assert.equal(v3Ice.brew.iceWaterG, 288);
+    assert.equal(v3Ice.brew.pourWaterG, 432);
+    assert.equal(v3Ice.grinders.df54.value, 76);
+    assert.equal(v3Ice.grinders.m40.value, 56);
+    assert(v3Ice.brew.targetTimeSec >= 195, `targetTimeSec 3T esperado >= 195, fue ${v3Ice.brew.targetTimeSec}`);
+    assert(v3Ice._variant.capacityWarning.length > 0, 'Debe advertir sobre lote grande en filtro 02 para 48g');
+
+    // 1 taza Caliente (desde Flash Brew)
+    const v1Hot = poImp.construirVariacionRecetaImportada(flashBase, { cups: 1, iced: false });
+    assert.equal(v1Hot.brew.iced, false);
+    assert.equal(v1Hot.brew.iceWaterG, 0);
+    assert.equal(v1Hot.brew.pourWaterG, 240);
+    assert.equal(v1Hot.grinders.df54.value, 73);
+    assert.equal(v1Hot.grinders.m40.value, 49);
+    assert.equal(v1Hot.grinders.r3.value, 82);
+    assert.equal(v1Hot.grinders.whirly.value, 49);
+    assert(v1Hot.brew.targetTimeSec >= 155, `targetTimeSec 1T Caliente esperado >= 155, fue ${v1Hot.brew.targetTimeSec}`);
+    assert(v1Hot.stages[0].tip.includes('Modo Caliente') && !v1Hot.stages[0].tip.includes('96g de hielo'), `Tip 1T Caliente inesperado: ${v1Hot.stages[0].tip}`);
+    assert(!v1Hot.prepChecklist.some((x) => /pesar.*hielo/i.test(x)), 'Checklist caliente no debe pedir pesar hielo');
+
+    // Variación inversa: desde 1T Caliente (parsedRec.recipe) a 1T Hielo 40%
+    const vHotToIce = poImp.construirVariacionRecetaImportada(parsedRec.recipe, { cups: 1, iced: true, icePct: 40 });
+    assert.equal(vHotToIce.brew.iced, true);
+    assert.equal(vHotToIce.brew.iceWaterG, 100);
+    assert.equal(vHotToIce.brew.pourWaterG, 150);
+    assert.equal(vHotToIce.brew.tempC, 95);
+    assert.equal(vHotToIce.grinders.df54.value, 44);
+    assert.equal(vHotToIce.grinders.m40.value, 37);
+    assert(vHotToIce.stages[0].tip.includes('100g') && vHotToIce.stages[0].tip.toLowerCase().includes('hielo'));
+
+    // Alerta de capacidad en Timemore B75
+    const b75Res = poImp.validarYNormalizarRecetaPourover({
+      schema: 'esp-resso-pourover-recipe/v1',
+      method: { baseMethod: 'b75_fast', dripper: 'Timemore B75' },
+      brew: { doseG: 16, totalWaterG: 248 },
+      stages: [{ name: 'Bloom', startSec: 0, endSec: 40, targetW: 248 }]
+    });
+    const b75v2 = poImp.construirVariacionRecetaImportada(b75Res.recipe, { cups: 2, iced: false });
+    assert(/b75/i.test(b75v2._variant.capacityWarning), `Debe advertir límite B75 en 32g: ${b75v2._variant.capacityWarning}`);
+    console.log('   ✔ Variaciones 1/2/3 tazas, Caliente/Hielo, checklist, tips y alertas de capacidad verificados');
+
     console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
   })().catch((err) => {
     console.error(err);

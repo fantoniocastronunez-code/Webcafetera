@@ -326,6 +326,17 @@ function calcularAjustesMolinillosPourover(opts = {}) {
   if (importedGrinders && PO_GRINDER_ORDER.some((gId) => importedGrinders[gId] && Number(importedGrinders[gId].value) > 0)) {
     usedImportedGrind = true;
     activeTags.push('📄 Receta JSON');
+    const v = imported && imported._variant;
+    if (v && v.isModified) {
+      if (v.cups !== v.baseCups) {
+        activeTags.push(`☕ ${v.cups} ${v.cups === 1 ? 'taza' : 'tazas'}`);
+      }
+      if (v.iced !== v.baseIced) {
+        activeTags.push(v.iced ? '🧊 Hielo (−15%)' : '🔥 Caliente (+18%)');
+      } else if (v.iced && v.icePct !== v.baseIcePct) {
+        activeTags.push(`🧊 Hielo ${v.icePct}%`);
+      }
+    }
   }
   if (!usedImportedGrind) {
     if (applyIcedFactor) activeTags.push('🧊 Hielo (-16%)');
