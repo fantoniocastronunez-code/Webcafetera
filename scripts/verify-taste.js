@@ -893,6 +893,67 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     assert.equal(cappedLib[0].id, 'r_59');
     console.log('   ✔ Biblioteca persistente: limpieza de efímeros, fusión nube/local y tope de 48 verificados');
 
+    console.log('10) Ejecutando pruebas unitarias del coach interactivo por peso/tiempo...');
+    const switchStages = [
+      { name: '1. Bloom', startSec: 0, pourEndSec: 12, endSec: 45, pourG: 48, targetW: 48, valve: 'open', tip: 'Bloom' },
+      { name: '2. Percolación', startSec: 45, pourEndSec: 63, endSec: 75, pourG: 72, targetW: 120, valve: 'open', tip: '50%' },
+      { name: '3. Inmersión', startSec: 75, pourEndSec: 100, endSec: 135, pourG: 120, targetW: 240, valve: 'closed', tip: 'Cerrar' },
+      { name: '4. Drawdown', startSec: 135, pourEndSec: 135, endSec: 180, pourG: 0, targetW: 240, valve: 'open', tip: 'Abrir' }
+    ];
+    const cZero = poImp.calcularPasoInteractivoPourover(switchStages, 0.0, 0, 0, null);
+    assert.equal(cZero.idx, 0);
+    assert.equal(cZero.phase, 'ready');
+    assert.equal(cZero.isZeroWeight, true);
+
+    const cArmed = poImp.calcularPasoInteractivoPourover(switchStages, 0.2, 0, 1, null);
+    assert.equal(cArmed.idx, 0);
+    assert.equal(cArmed.phase, 'armed');
+
+    const cPour1 = poImp.calcularPasoInteractivoPourover(switchStages, 25, 6, 2, null);
+    assert.equal(cPour1.idx, 0);
+    assert.equal(cPour1.phase, 'pouring');
+    assert.equal(cPour1.remG, 23);
+    assert.equal(cPour1.stepPct, 52);
+
+    const cWait1 = poImp.calcularPasoInteractivoPourover(switchStages, 48, 14, 2, null);
+    assert.equal(cWait1.idx, 0);
+    assert.equal(cWait1.phase, 'waiting');
+    assert.equal(cWait1.remSec, 31);
+    assert.equal(cWait1.nextStage.name, '2. Percolación');
+
+    const cEarlyAdv = poImp.calcularPasoInteractivoPourover(switchStages, 55, 20, 2, null);
+    assert.equal(cEarlyAdv.idx, 1);
+    assert.equal(cEarlyAdv.phase, 'pouring');
+    assert.equal(cEarlyAdv.remG, 65);
+
+    // Solo balanza (st=0): avanza automáticamente por peso
+    assert.equal(poImp.calcularPasoInteractivoPourover(switchStages, 0, 0, 0, null).idx, 0);
+    assert.equal(poImp.calcularPasoInteractivoPourover(switchStages, 48, 0, 0, null).idx, 1);
+    assert.equal(poImp.calcularPasoInteractivoPourover(switchStages, 120, 0, 0, null).idx, 2);
+    const cScaleDraw = poImp.calcularPasoInteractivoPourover(switchStages, 240, 0, 0, null);
+    assert.equal(cScaleDraw.idx, 3);
+    assert.equal(cScaleDraw.phase, 'drawdown');
+
+    // Inmersión con cronómetro activo
+    const cWaitImm = poImp.calcularPasoInteractivoPourover(switchStages, 240, 100, 2, null);
+    assert.equal(cWaitImm.idx, 2);
+    assert.equal(cWaitImm.phase, 'waiting');
+    const cOpenDraw = poImp.calcularPasoInteractivoPourover(switchStages, 240, 136, 2, null);
+    assert.equal(cOpenDraw.idx, 3);
+    assert.equal(cOpenDraw.phase, 'drawdown');
+
+    // Terminado
+    const cDone = poImp.calcularPasoInteractivoPourover(switchStages, 240, 180, 3, null);
+    assert.equal(cDone.phase, 'done');
+    assert.equal(cDone.stepPct, 100);
+
+    // Vista previa manual antes de verter
+    const cPrev = poImp.calcularPasoInteractivoPourover(switchStages, 0, 0, 0, 2);
+    assert.equal(cPrev.idx, 2);
+    assert.equal(cPrev.phase, 'preview');
+    assert.equal(cPrev.isManual, true);
+    console.log('   ✔ Coach interactivo por peso/tiempo, avance automático y vista previa verificados');
+
     console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
   })().catch((err) => {
     console.error(err);

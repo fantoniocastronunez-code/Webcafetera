@@ -1536,7 +1536,7 @@ function renderizarVistaPourover(d) {
   }
 
   if (typeof actualizarEstadoVivoFichaRecetaImportada === 'function') {
-    actualizarEstadoVivoFichaRecetaImportada(elapsed, st, stages);
+    actualizarEstadoVivoFichaRecetaImportada(elapsed, st, stages, curW, curF);
   }
 
   dibujarCanvasPourover(d, stages, targetW);

@@ -37,6 +37,7 @@ const PO_IMP_ICE_GRIND_FACTOR = 0.85;
 let poImportedRecipeBase = null;
 let poImportedVariantState = null;
 let poImportedRecipe = null;
+let poImportedManualStepIdx = null;
 let poSavedRecipesCache = [];
 let poSavedRecipesLoadedLocal = false;
 let poSavedRecipesSyncMode = 'idle'; // 'cloud' | 'local' | 'syncing' | 'idle'
@@ -1289,6 +1290,7 @@ function aplicarRecetaImportadaPourover(rawOrObj, opts = {}) {
   const recipe = construirVariacionRecetaImportada(poImportedRecipeBase, poImportedVariantState);
   recipe._instanceId = ++poImportedInstanceSeq;
   poImportedRecipe = recipe;
+  poImportedManualStepIdx = null;
   poImportedRenderedInstanceId = null;
   poImportedChecklistState = {};
 
@@ -1418,6 +1420,7 @@ function aplicarVariacionRecetaImportada(patch = {}, opts = {}) {
   const recipe = construirVariacionRecetaImportada(poImportedRecipeBase, poImportedVariantState);
   recipe._instanceId = ++poImportedInstanceSeq;
   poImportedRecipe = recipe;
+  poImportedManualStepIdx = null;
   poImportedRenderedInstanceId = null;
   poImportedChecklistState = {};
 
@@ -1526,13 +1529,241 @@ function _poImpBindToolbarKeyboard(bar) {
   });
 }
 
+function _poImpSyncLegacyGuideVisibility(hasImported) {
+  if (typeof document === 'undefined') return;
+  const g = document.getElementById('poActiveGuide');
+  const sg = document.getElementById('poStagesGrid');
+  if (g) g.hidden = Boolean(hasImported);
+  if (sg) sg.hidden = Boolean(hasImported);
+}
+
+function calcularPasoInteractivoPourover(stages, curW = 0, elapsedSec = 0, brewState = 0, manualIdx = null) {
+  if (!Array.isArray(stages) || stages.length === 0) return null;
+  const w = Math.max(0, Number(curW || 0));
+  const el = Math.max(0, Number(elapsedSec || 0));
+  const st = Number(brewState || 0);
+  const n = stages.length;
+  const TOL = 1.5;
+  const ADVANCE_OVER = 4.0;
+
+  if (st === 3) {
+    return {
+      idx: n - 1,
+      phase: 'done',
+      stage: stages[n - 1],
+      nextStage: null,
+      remG: 0,
+      remSec: 0,
+      stepPct: 100,
+      isZeroWeight: false,
+      isManual: false
+    };
+  }
+
+  if (st !== 2 && w <= 1.5 && manualIdx !== null && manualIdx !== undefined &&
+      Number.isInteger(Number(manualIdx)) && Number(manualIdx) >= 0 && Number(manualIdx) < n) {
+    const mi = Number(manualIdx);
+    const ms = stages[mi];
+    return {
+      idx: mi,
+      phase: 'preview',
+      stage: ms,
+      nextStage: stages[mi + 1] || null,
+      remG: Math.max(0, Number(ms.pourG || 0)),
+      remSec: 0,
+      stepPct: 0,
+      isZeroWeight: w <= 1.0,
+      isManual: true
+    };
+  }
+
+  if (w <= 1.0 && el < 2 && st !== 2) {
+    return {
+      idx: 0,
+      phase: st === 1 ? 'armed' : 'ready',
+      stage: stages[0],
+      nextStage: stages[1] || null,
+      remG: Math.max(0, Number(stages[0].targetW || 0) - w),
+      remSec: 0,
+      stepPct: 0,
+      isZeroWeight: true,
+      isManual: false
+    };
+  }
+
+  for (let i = 0; i < n; i++) {
+    const s = stages[i];
+    const prevTargetW = i > 0 ? Number(stages[i - 1].targetW || 0) : 0;
+    const nextStage = stages[i + 1] || null;
+    const targetW = Number(s.targetW || 0);
+    const isPourStage = (Number(s.pourG || 0) > 0 || targetW > prevTargetW);
+
+    if (isPourStage) {
+      if (w < targetW - TOL) {
+        const span = Math.max(1, targetW - prevTargetW);
+        const stepPct = _poImpClamp(Math.round(((w - prevTargetW) / span) * 100), 0, 99);
+        return {
+          idx: i,
+          phase: 'pouring',
+          stage: s,
+          nextStage,
+          remG: Number(Math.max(0, targetW - w).toFixed(1)),
+          remSec: Math.max(0, Math.round(Number(s.endSec || 0) - el)),
+          stepPct,
+          isZeroWeight: false,
+          isManual: false
+        };
+      }
+      if (nextStage) {
+        const overPoured = (Number(nextStage.targetW || 0) > targetW) && (w >= targetW + ADVANCE_OVER);
+        if (st === 2 && !overPoured && el < Number(s.endSec || 0) - 1) {
+          return {
+            idx: i,
+            phase: 'waiting',
+            stage: s,
+            nextStage,
+            remG: 0,
+            remSec: Math.max(1, Math.ceil(Number(s.endSec || 0) - el)),
+            stepPct: 100,
+            isZeroWeight: false,
+            isManual: false
+          };
+        }
+        continue;
+      }
+      return {
+        idx: i,
+        phase: 'drawdown',
+        stage: s,
+        nextStage: null,
+        remG: 0,
+        remSec: Math.max(0, Math.round(Number(s.endSec || 0) - el)),
+        stepPct: 100,
+        isZeroWeight: false,
+        isManual: false
+      };
+    }
+
+    if (nextStage && st === 2 && el >= Number(s.endSec || 0) - 1) {
+      continue;
+    }
+    const dur = Math.max(1, Number(s.endSec || 0) - Number(s.startSec || 0));
+    const stepPct = (Number(s.endSec || 0) > Number(s.startSec || 0))
+      ? _poImpClamp(Math.round(((el - Number(s.startSec || 0)) / dur) * 100), 0, 100)
+      : 100;
+    return {
+      idx: i,
+      phase: nextStage ? 'waiting' : 'drawdown',
+      stage: s,
+      nextStage,
+      remG: 0,
+      remSec: Math.max(0, Math.round(Number(s.endSec || 0) - el)),
+      stepPct,
+      isZeroWeight: false,
+      isManual: false
+    };
+  }
+
+  const last = stages[n - 1];
+  return {
+    idx: n - 1,
+    phase: 'drawdown',
+    stage: last,
+    nextStage: null,
+    remG: 0,
+    remSec: Math.max(0, Math.round(Number(last.endSec || 0) - el)),
+    stepPct: 100,
+    isZeroWeight: false,
+    isManual: false
+  };
+}
+
+function _poImpBuildCoachView(coach, stages, curW, elapsedSec, curFlow) {
+  const s = coach.stage;
+  const phase = coach.phase;
+  const n = stages.length;
+  const wTxt = Number(curW || 0).toFixed(1);
+  const fTxt = Number(curFlow || 0) > 0.2 ? ` · ${Number(curFlow).toFixed(1)} g/s` : '';
+
+  let statusTxt = '';
+  let targetTxt = s.pourG > 0 ? `+${s.pourG}g → ${s.targetW}g` : `Meta ${s.targetW}g`;
+  let subMetaParts = [`${_poImpFmtSec(s.startSec)} → ${_poImpFmtSec(s.endSec)}`];
+  if (s.tempC !== null && s.tempC !== undefined) subMetaParts.push(`🌡️ ${s.tempC}°C`);
+  if (s.flowGs && s.flowGs !== '—') subMetaParts.push(`🌊 ${s.flowGs}`);
+  if (s.technique) subMetaParts.push(s.technique);
+
+  if (phase === 'ready') {
+    statusTxt = `⚖️ Peso en ${wTxt}g · Paso ${coach.idx + 1}/${n}`;
+  } else if (phase === 'armed') {
+    statusTxt = `🎯 Armado (${wTxt}g) · Vierte para iniciar`;
+  } else if (phase === 'preview') {
+    statusTxt = `👁️ Vista previa · Paso ${coach.idx + 1}/${n}`;
+  } else if (phase === 'pouring') {
+    statusTxt = `💧 Vertiendo · Paso ${coach.idx + 1}/${n}${fTxt}`;
+    targetTxt = `Faltan ${coach.remG.toFixed(1)}g → ${s.targetW}g`;
+  } else if (phase === 'waiting') {
+    statusTxt = coach.remSec > 0
+      ? `✔ ${s.targetW}g OK · Espera ${coach.remSec}s`
+      : `✔ ${s.targetW}g alcanzados`;
+    targetTxt = coach.remSec > 0 ? `Pausa ${coach.remSec}s` : `Listo siguiente`;
+  } else if (phase === 'drawdown') {
+    statusTxt = coach.remSec > 0
+      ? `⏳ Drawdown · ~${_poImpFmtSec(coach.remSec)}`
+      : `⏳ Drenando final`;
+    targetTxt = `${s.targetW}g · ~${_poImpFmtSec(s.endSec)}`;
+  } else {
+    statusTxt = `✔ Completado en ${_poImpFmtSec(elapsedSec)}`;
+    targetTxt = `${s.targetW}g OK`;
+  }
+
+  let valveTxt = '';
+  let valveCls = '';
+  if (s.valve === 'open') {
+    valveTxt = '🔓 ABIERTA';
+    valveCls = 'is-open';
+  } else if (s.valve === 'closed') {
+    valveTxt = '🔒 CERRADA';
+    valveCls = 'is-closed';
+  }
+
+  let nextTxt = '';
+  let nextHighlight = false;
+  if (coach.nextStage) {
+    const ns = coach.nextStage;
+    const nAmt = ns.pourG > 0 ? `+${ns.pourG}g → ${ns.targetW}g` : `hasta ${_poImpFmtSec(ns.endSec)}`;
+    const nValve = ns.valve === 'open' ? ' · 🔓 ABRIR' : (ns.valve === 'closed' ? ' · 🔒 CERRAR' : '');
+    nextTxt = `Siguiente (${_poImpFmtSec(ns.startSec)}): ${ns.name} (${nAmt})${nValve}`;
+    nextHighlight = (phase === 'waiting' && coach.remSec <= 10);
+  } else if (phase === 'done') {
+    nextTxt = '¡Listo! Agita suavemente la jarra y disfruta tu café.';
+  } else {
+    nextTxt = `Final: espera drenado completo (~${_poImpFmtSec(s.endSec)}) y retira el dripper.`;
+  }
+
+  return {
+    phase,
+    statusTxt,
+    targetTxt,
+    valveTxt,
+    valveCls,
+    titleTxt: s.name,
+    subMetaTxt: subMetaParts.join(' · '),
+    tipTxt: s.tip || s.technique || '',
+    nextTxt,
+    nextHighlight,
+    stepPct: coach.stepPct
+  };
+}
+
 function limpiarRecetaImportadaPourover(silent = false) {
   poImportedRecipeBase = null;
   poImportedVariantState = null;
   poImportedRecipe = null;
+  poImportedManualStepIdx = null;
   poImportedRenderedInstanceId = null;
   poImportedChecklistState = {};
   _poImpSetActiveId('');
+  _poImpSyncLegacyGuideVisibility(false);
   const panel = document.getElementById('poImportedRecipePanel');
   if (panel) {
     panel.hidden = true;
@@ -1589,27 +1820,63 @@ function aplicarCaudalRecetaAEntrenador() {
   }
 }
 
-function actualizarEstadoVivoFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledStages = null) {
-  if (!poImportedRecipe) return;
-  const panel = document.getElementById('poImportedRecipePanel');
-  if (!panel || panel.hidden) return;
-  if (poImportedRenderedInstanceId !== poImportedRecipe._instanceId) {
-    renderizarFichaRecetaImportada(elapsedSec, brewState, scaledStages);
-    return;
+function _poImpApplyCoachToDom(panel, coach, stages, curW, elapsedSec, curFlow, scaledStages) {
+  if (!panel || !coach) return;
+  const view = _poImpBuildCoachView(coach, stages, curW, elapsedSec, curFlow);
+  const card = panel.querySelector('.po-coach-card');
+  if (card) {
+    card.classList.remove('is-ready', 'is-armed', 'is-preview', 'is-pouring', 'is-waiting', 'is-drawdown', 'is-done');
+    card.classList.add(`is-${view.phase}`);
+  }
+  const setTxt = (sel, txt) => {
+    const el = panel.querySelector(sel);
+    if (el && el.textContent !== txt) el.textContent = txt;
+  };
+  setTxt('[data-coach="status"]', view.statusTxt);
+  setTxt('[data-coach="title"]', view.titleTxt);
+  setTxt('[data-coach="target"]', view.targetTxt);
+  setTxt('[data-coach="submeta"]', view.subMetaTxt);
+  setTxt('[data-coach="tip"]', view.tipTxt);
+  setTxt('[data-coach="next"]', view.nextTxt);
+
+  const nextEl = panel.querySelector('[data-coach="next"]');
+  if (nextEl) nextEl.classList.toggle('is-highlight', Boolean(view.nextHighlight));
+
+  const valveEl = panel.querySelector('[data-coach="valve"]');
+  if (valveEl) {
+    if (view.valveTxt) {
+      valveEl.hidden = false;
+      valveEl.className = `po-valve-badge ${view.valveCls}`;
+      valveEl.textContent = view.valveTxt;
+    } else {
+      valveEl.hidden = true;
+    }
   }
 
-  const rows = panel.querySelectorAll('tr[data-stage-idx]');
-  const st = Number(brewState || 0);
-  const el = Number(elapsedSec || 0);
-  rows.forEach((tr) => {
+  const progEl = panel.querySelector('[data-coach="progress-fill"]');
+  if (progEl) progEl.style.inlineSize = `${view.stepPct}%`;
+
+  const autoBtn = panel.querySelector('[data-coach-auto="1"]');
+  if (autoBtn) autoBtn.hidden = !coach.isManual;
+
+  panel.querySelectorAll('[data-stepper-idx]').forEach((btn) => {
+    const idx = Number(btn.getAttribute('data-stepper-idx'));
+    const isCurrent = idx === coach.idx;
+    const isDone = (coach.phase === 'done') || (idx < coach.idx && coach.phase !== 'preview');
+    const isWaiting = isCurrent && coach.phase === 'waiting';
+    btn.classList.toggle('is-current', isCurrent);
+    btn.classList.toggle('is-done', isDone && !isCurrent);
+    btn.classList.toggle('is-waiting', isWaiting);
+    if (isCurrent) btn.setAttribute('aria-current', 'step');
+    else btn.removeAttribute('aria-current');
+  });
+
+  panel.querySelectorAll('tr[data-stage-idx]').forEach((tr) => {
     const idx = Number(tr.getAttribute('data-stage-idx'));
-    const s = (Array.isArray(scaledStages) && scaledStages[idx]) || poImportedRecipe.stages[idx];
-    if (!s) return;
-    const isCurrent = st === 2 && el >= s.startSec && el < s.endSec;
-    const isDone = (st === 2 && el >= s.endSec) || st === 3;
+    const isCurrent = idx === coach.idx;
+    const isDone = (coach.phase === 'done') || (idx < coach.idx && coach.phase !== 'preview');
     tr.classList.toggle('is-current', isCurrent);
     tr.classList.toggle('is-done', isDone && !isCurrent);
-
     if (Array.isArray(scaledStages) && scaledStages[idx]) {
       const pourCell = tr.querySelector('[data-cell="pour"]');
       const tgtCell = tr.querySelector('[data-cell="target"]');
@@ -1619,15 +1886,35 @@ function actualizarEstadoVivoFichaRecetaImportada(elapsedSec = 0, brewState = 0,
   });
 }
 
-function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledStagesOverride = null) {
+function actualizarEstadoVivoFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledStages = null, curWeight = 0, curFlow = 0) {
+  if (!poImportedRecipe) return;
+  const panel = document.getElementById('poImportedRecipePanel');
+  if (!panel || panel.hidden) return;
+  const st = Number(brewState || 0);
+  const w = Math.max(0, Number(curWeight || 0));
+  if (st === 2 || w > 1.5) {
+    poImportedManualStepIdx = null;
+  }
+  if (poImportedRenderedInstanceId !== poImportedRecipe._instanceId) {
+    renderizarFichaRecetaImportada(elapsedSec, brewState, scaledStages, curWeight, curFlow);
+    return;
+  }
+  const stages = (Array.isArray(scaledStages) && scaledStages.length > 0) ? scaledStages : poImportedRecipe.stages;
+  const coach = calcularPasoInteractivoPourover(stages, w, elapsedSec, st, poImportedManualStepIdx);
+  _poImpApplyCoachToDom(panel, coach, stages, w, elapsedSec, curFlow, scaledStages);
+}
+
+function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledStagesOverride = null, curWeight = 0, curFlow = 0) {
   const panel = document.getElementById('poImportedRecipePanel');
   if (!panel) return;
   if (!poImportedRecipe) {
     panel.hidden = true;
     panel.innerHTML = '';
+    _poImpSyncLegacyGuideVisibility(false);
     return;
   }
 
+  _poImpSyncLegacyGuideVisibility(true);
   const r = poImportedRecipe;
   const split = (typeof obtenerBalanceHieloPourover === 'function')
     ? obtenerBalanceHieloPourover(r.method.baseMethod, r.brew.doseG, r.brew.totalWaterG)
@@ -1636,55 +1923,48 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
     ? scaledStagesOverride
     : escalarEtapasRecetaImportada(r, split.pourWater, split);
 
-  // Pills superiores
-  const pills = [];
-  if (r.method.dripper) pills.push(`🫖 ${r.method.dripper}`);
-  if (r.method.filter) pills.push(`📄 Filtro: ${r.method.filter}`);
-  if (r.method.style) pills.push(`🎛️ ${r.method.style}`);
-  if (r.brew.tempC !== null) pills.push(`🌡️ ${r.brew.tempC}°C`);
-  pills.push(split.iced
-    ? `🧊 ${r.brew.doseG}g → ${split.pourWater}g cal. + ${split.iceWater}g hielo (1:${r.brew.ratio})`
-    : `⚖️ ${r.brew.doseG}g → ${split.totalWater}g (1:${r.brew.ratio})`);
-  pills.push(`⏱️ Meta ~${_poImpFmtSec(r.brew.targetTimeSec)}`);
+  const st = Number(brewState || 0);
+  const el = Number(elapsedSec || 0);
+  const w = Math.max(0, Number(curWeight || 0));
+  if (st === 2 || w > 1.5) poImportedManualStepIdx = null;
+  const coach = calcularPasoInteractivoPourover(stages, w, el, st, poImportedManualStepIdx);
+  const coachView = _poImpBuildCoachView(coach, stages, w, el, curFlow);
 
-  // Agua RO y gotas actuales
-  let waterPillHtml = '';
-  if (r.water && (r.water.khPpm !== null || r.water.ghPpm !== null)) {
-    let dropsTxt = '';
-    if (typeof calcularGotasAguaHervidor === 'function') {
-      const wCalc = calcularGotasAguaHervidor({
-        targetKh: r.water.khPpm ?? 39,
-        targetGh: r.water.ghPpm ?? 69,
-        volMl: r.water.kettleVolMl ?? undefined
-      });
-      dropsTxt = ` · ${wCalc.dropsA}g A / ${wCalc.dropsB}g B (${wCalc.volMl}ml)`;
-    }
-    const lbl = r.water.label ? `${r.water.label} · ` : '';
-    waterPillHtml = `<span class="po-imported-pill is-water">💧 ${_poImpEscapeHtml(`${lbl}${r.water.khPpm ?? '-'} KH / ${r.water.ghPpm ?? '-'} GH ppm${dropsTxt}`)}</span>`;
-  }
-
-  let flowPillHtml = '';
-  if (Array.isArray(r.brew.flowRangeGs) && r.brew.flowRangeGs.length >= 2) {
-    flowPillHtml = `<span class="po-imported-pill is-flow">🌊 Caudal ideal: ${r.brew.flowRangeGs[0].toFixed(1)}–${r.brew.flowRangeGs[1].toFixed(1)} g/s ` +
-      `<button type="button" class="po-inline-action-btn" onclick="aplicarCaudalRecetaAEntrenador()">🎯 Aplicar al Entrenador</button></span>`;
-  }
-
-  // Pill de molienda activa
+  // Pills compactos (máx 5 esenciales + entrenador)
   const gNamesShort = { df54: 'DF54', m40: 'M40', r3: 'R3', whirly: 'Whirly' };
   const activeGId = (typeof obtenerMolinilloActivoPo === 'function' ? obtenerMolinilloActivoPo() : '') ||
     (r.grinders && r.grinders.recommended) || 'df54';
   const gIdForPill = (r.grinders && r.grinders[activeGId])
     ? activeGId
     : (['df54', 'm40', 'r3', 'whirly'].find((k) => r.grinders && r.grinders[k]) || '');
-  let grindPillHtml = '';
+
+  const compactPills = [];
+  if (r.method.dripper) compactPills.push(`<span class="po-imported-pill">🫖 ${_poImpEscapeHtml(r.method.dripper)}</span>`);
+  if (r.brew.tempC !== null) compactPills.push(`<span class="po-imported-pill">🌡️ ${_poImpEscapeHtml(`${r.brew.tempC}°C`)}</span>`);
+  compactPills.push(`<span class="po-imported-pill">${split.iced
+    ? `🧊 ${_poImpEscapeHtml(`${r.brew.doseG}g → ${split.pourWater}g + ${split.iceWater}g hielo`)}`
+    : `⚖️ ${_poImpEscapeHtml(`${r.brew.doseG}g → ${split.totalWater}g (1:${r.brew.ratio})`)}`}</span>`);
   if (gIdForPill && r.grinders[gIdForPill]) {
-    const gEntry = r.grinders[gIdForPill];
     const gValStr = (typeof formatearValorMolinilloPo === 'function')
-      ? formatearValorMolinilloPo(gIdForPill, gEntry.value).primary
-      : String(gEntry.value);
+      ? formatearValorMolinilloPo(gIdForPill, r.grinders[gIdForPill].value).primary
+      : String(r.grinders[gIdForPill].value);
     const gDelta = (r._variant && r._variant.grindDeltas && r._variant.grindDeltas[gIdForPill]) || 0;
-    const deltaTxt = gDelta !== 0 ? ` (${gDelta > 0 ? '+' : ''}${gDelta})` : '';
-    grindPillHtml = `<span class="po-imported-pill is-grind">⚙️ ${_poImpEscapeHtml(`${gNamesShort[gIdForPill]}: ${gValStr}${deltaTxt}`)}</span>`;
+    compactPills.push(`<span class="po-imported-pill is-grind">⚙️ ${_poImpEscapeHtml(`${gNamesShort[gIdForPill]}: ${gValStr}${gDelta ? ` (${gDelta > 0 ? '+' : ''}${gDelta})` : ''}`)}</span>`);
+  }
+  if (r.water && (r.water.khPpm !== null || r.water.ghPpm !== null)) {
+    let dropsShort = '';
+    if (typeof calcularGotasAguaHervidor === 'function') {
+      const wc = calcularGotasAguaHervidor({
+        targetKh: r.water.khPpm ?? 39,
+        targetGh: r.water.ghPpm ?? 69,
+        volMl: r.water.kettleVolMl ?? undefined
+      });
+      dropsShort = ` · ${wc.dropsA}A/${wc.dropsB}B`;
+    }
+    compactPills.push(`<span class="po-imported-pill is-water">💧 ${_poImpEscapeHtml(`${r.water.khPpm ?? '-'}/${r.water.ghPpm ?? '-'}${dropsShort}`)}</span>`);
+  }
+  if (Array.isArray(r.brew.flowRangeGs) && r.brew.flowRangeGs.length >= 2) {
+    compactPills.push(`<button type="button" class="po-inline-action-btn" onclick="aplicarCaudalRecetaAEntrenador()">🎯 ${r.brew.flowRangeGs[0].toFixed(1)}–${r.brew.flowRangeGs[1].toFixed(1)} g/s</button>`);
   }
 
   // Barra de variaciones (1/2/3 tazas + Caliente/Con Hielo)
@@ -1706,7 +1986,7 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
   if (v.iced && v.icePct && !stdIcePcts.includes(v.icePct)) stdIcePcts.push(v.icePct);
   stdIcePcts.sort((a, b) => a - b);
   const iceSelOptsHtml = stdIcePcts.map((pct) =>
-    `<option value="${pct}" ${v.icePct === pct ? 'selected' : ''}>${pct}% hielo · ${100 - pct}% cal.</option>`
+    `<option value="${pct}" ${v.icePct === pct ? 'selected' : ''}>${pct}% hielo</option>`
   ).join('');
 
   const variantBarHtml = `
@@ -1714,13 +1994,13 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
       aria-label="Variaciones de la receta JSON" aria-controls="poImportedRecipePanel">
       <div class="po-variant-group" role="group" aria-label="Cantidad de tazas">
         ${[1, 2, 3].map((c) =>
-          `<button type="button" class="po-seg-btn" data-variant-cups="${c}" aria-pressed="${v.cups === c ? 'true' : 'false'}">☕ ${c} ${c === 1 ? 'Taza' : 'Tazas'}</button>`
+          `<button type="button" class="po-seg-btn" data-variant-cups="${c}" aria-pressed="${v.cups === c ? 'true' : 'false'}">☕ ${c}T</button>`
         ).join('')}
       </div>
       <span class="po-variant-sep" role="separator" aria-orientation="vertical"></span>
       <div class="po-variant-group" role="group" aria-label="Modalidad térmica">
         <button type="button" class="po-seg-btn" data-variant-iced="0" aria-pressed="${!v.iced ? 'true' : 'false'}">🔥 Caliente</button>
-        <button type="button" class="po-seg-btn is-ice-btn" data-variant-iced="1" aria-pressed="${v.iced ? 'true' : 'false'}">🧊 Con Hielo</button>
+        <button type="button" class="po-seg-btn is-ice-btn" data-variant-iced="1" aria-pressed="${v.iced ? 'true' : 'false'}">🧊 Hielo</button>
       </div>
       <label class="visually-hidden" for="poVariantIcePctSel">Porcentaje de hielo</label>
       <select id="poVariantIcePctSel" class="po-variant-ice-sel" ${!v.iced ? 'hidden' : ''}>
@@ -1731,52 +2011,66 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
     <p id="poVariantStatusLive" class="visually-hidden" role="status"></p>
   `;
 
-  let variantSummaryHtml = '';
-  if (v.isModified || v.capacityWarning) {
-    const itemsHtml = [];
-    if (v.isModified && poImportedRecipeBase) {
-      const base = poImportedRecipeBase;
-      const gParts = ['df54', 'm40', 'r3', 'whirly']
-        .filter((k) => r.grinders && r.grinders[k])
-        .map((k) => {
-          const d = (v.grindDeltas && v.grindDeltas[k]) || 0;
-          const valTxt = (k === 'whirly' && typeof formatearValorMolinilloPo === 'function')
-            ? formatearValorMolinilloPo(k, r.grinders[k].value).primary
-            : String(r.grinders[k].value);
-          return `${gNamesShort[k]} ${valTxt}${d !== 0 ? ` (${d > 0 ? '+' : ''}${d})` : ''}`;
-        }).join(' · ');
+  // Stepper interactivo por etapa
+  const stepperHtml = stages.map((s, idx) => {
+    const isCurrent = idx === coach.idx;
+    const isDone = (coach.phase === 'done') || (idx < coach.idx && coach.phase !== 'preview');
+    const isWaiting = isCurrent && coach.phase === 'waiting';
+    const cls = `po-stepper-pill${isCurrent ? ' is-current' : ''}${isDone && !isCurrent ? ' is-done' : ''}${isWaiting ? ' is-waiting' : ''}`;
+    const chipMeta = s.pourG > 0 ? `${s.targetW}g` : _poImpFmtSec(s.endSec);
+    return `<button type="button" class="${cls}" data-stepper-idx="${idx}" ${isCurrent ? 'aria-current="step"' : ''} title="${_poImpEscapeHtml(s.name)}">
+      <span>${idx + 1}</span><b>${chipMeta}</b>
+    </button>`;
+  }).join('');
 
-      itemsHtml.push(
-        `<div class="po-variant-summary-item"><span>Dosis y agua</span><strong>${base.brew.doseG}g → ${r.brew.doseG}g · ${r.brew.iced ? `${r.brew.pourWaterG}g cal. + ${r.brew.iceWaterG}g hielo` : `${r.brew.totalWaterG}g caliente`}</strong></div>`
-      );
-      if (gParts) {
-        itemsHtml.push(
-          `<div class="po-variant-summary-item"><span>Molienda ajustada</span><strong>${_poImpEscapeHtml(gParts)}</strong></div>`
-        );
-      }
-      const tDelta = v.tempDelta ? ` (${v.tempDelta > 0 ? '+' : ''}${v.tempDelta}°C)` : '';
-      const flowTxt = Array.isArray(r.brew.flowRangeGs) ? `${r.brew.flowRangeGs[0].toFixed(1)}–${r.brew.flowRangeGs[1].toFixed(1)} g/s` : '—';
-      itemsHtml.push(
-        `<div class="po-variant-summary-item"><span>Temp · Tiempo · Caudal</span><strong>${r.brew.tempC !== null ? `${r.brew.tempC}°C${tDelta}` : '—'} · ~${_poImpFmtSec(r.brew.targetTimeSec)} · ${flowTxt}</strong></div>`
-      );
-      if (r.water && r.water.kettleVolMl) {
-        itemsHtml.push(
-          `<div class="po-variant-summary-item"><span>Agua RO sugerida</span><strong>${r.water.kettleVolMl} ml (${r.water.khPpm ?? '-'} KH / ${r.water.ghPpm ?? '-'} GH)</strong></div>`
-        );
-      }
-    }
-    const modeDesc = v.iced ? `Hielo ${v.icePct}%` : 'Caliente';
-    const baseDesc = `${v.baseCups}T ${v.baseIced ? `Hielo ${v.baseIcePct}%` : 'Caliente'}`;
-    variantSummaryHtml = `
-      <div class="po-variant-summary">
-        ${v.isModified ? `<div class="po-variant-summary-head">✨ Variación activa: ${v.cups} ${v.cups === 1 ? 'Taza' : 'Tazas'} · ${modeDesc} <span style="font-weight:500; color:#cbd5e1;">(original: ${baseDesc})</span></div>` : ''}
-        ${itemsHtml.length > 0 ? `<div class="po-variant-summary-grid">${itemsHtml.join('')}</div>` : ''}
-        ${v.capacityWarning ? `<div class="po-variant-warn">⚠️ ${_poImpEscapeHtml(v.capacityWarning)}</div>` : ''}
+  // Tarjeta Coach del paso actual
+  const coachCardHtml = `
+    <div class="po-coach-card is-${coachView.phase}">
+      <div class="po-coach-stepper-row">
+        <div class="po-coach-stepper" role="group" aria-label="Pasos de la receta">${stepperHtml}</div>
+        <button type="button" class="ikape-mini-btn po-coach-auto-btn" data-coach-auto="1" ${coach.isManual ? '' : 'hidden'}>⚖️ Auto balanza</button>
       </div>
-    `;
-  }
+      <div class="po-coach-head">
+        <div class="po-coach-badges">
+          <span class="po-coach-status-badge" data-coach="status">${_poImpEscapeHtml(coachView.statusTxt)}</span>
+          <span class="po-valve-badge ${coachView.valveCls}" data-coach="valve" ${coachView.valveTxt ? '' : 'hidden'}>${_poImpEscapeHtml(coachView.valveTxt)}</span>
+        </div>
+        <div class="po-coach-nav">
+          <button type="button" class="ikape-mini-btn po-coach-nav-btn" data-coach-step="-1" aria-label="Paso anterior">‹</button>
+          <button type="button" class="ikape-mini-btn po-coach-nav-btn" data-coach-step="1" aria-label="Siguiente paso">›</button>
+        </div>
+      </div>
+      <div class="po-coach-hero">
+        <h3 class="po-coach-title" data-coach="title">${_poImpEscapeHtml(coachView.titleTxt)}</h3>
+        <div class="po-coach-target" data-coach="target">${_poImpEscapeHtml(coachView.targetTxt)}</div>
+      </div>
+      <div class="po-coach-progress-track" aria-hidden="true">
+        <div class="po-coach-progress-fill" data-coach="progress-fill" style="inline-size:${coachView.stepPct}%;"></div>
+      </div>
+      <div class="po-coach-submeta" data-coach="submeta">${_poImpEscapeHtml(coachView.subMetaTxt)}</div>
+      <p class="po-coach-tip" data-coach="tip">${_poImpEscapeHtml(coachView.tipTxt)}</p>
+      <div class="po-coach-next${coachView.nextHighlight ? ' is-highlight' : ''}" data-coach="next">${_poImpEscapeHtml(coachView.nextTxt)}</div>
+    </div>
+  `;
 
-  // Metadatos del café
+  // Acordeones colapsados por defecto (checklist, ficha+tabla, dial-in)
+  const checkTotal = r.prepChecklist.length;
+  const checkDone = r.prepChecklist.reduce((acc, _, i) => acc + (poImportedChecklistState[i] ? 1 : 0), 0);
+  const checklistDetailsHtml = checkTotal > 0
+    ? `<details class="po-sec-details">
+        <summary>✅ Checklist (<span data-check-count>${checkDone}/${checkTotal}</span>)</summary>
+        <ul class="po-imported-checklist">
+          ${r.prepChecklist.map((item, idx) => {
+            const checked = Boolean(poImportedChecklistState[idx]);
+            return `<li><label class="${checked ? 'is-checked' : ''}">
+              <input type="checkbox" data-check-idx="${idx}" ${checked ? 'checked' : ''}>
+              <span>${_poImpEscapeHtml(item)}</span>
+            </label></li>`;
+          }).join('')}
+        </ul>
+      </details>`
+    : '';
+
   const coffeeMeta = [];
   if (r.coffee.roaster) coffeeMeta.push(['Tostador', r.coffee.roaster]);
   if (r.coffee.origin) coffeeMeta.push(['Origen', r.coffee.origin]);
@@ -1788,40 +2082,21 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
   if (r.coffee.tastingNotes) coffeeMeta.push(['Notas', r.coffee.tastingNotes]);
 
   const coffeeMetaHtml = coffeeMeta.length > 0
-    ? `<div class="po-imported-meta-grid">${coffeeMeta.map(([k, v]) =>
-        `<div class="po-imported-meta-item"><span>${_poImpEscapeHtml(k)}</span><strong>${_poImpEscapeHtml(v)}</strong></div>`
+    ? `<div class="po-imported-meta-grid">${coffeeMeta.map(([k, val]) =>
+        `<div class="po-imported-meta-item"><span>${_poImpEscapeHtml(k)}</span><strong>${_poImpEscapeHtml(val)}</strong></div>`
       ).join('')}</div>`
     : '';
 
-  // Checklist interactivo
-  const checklistHtml = r.prepChecklist.length > 0
-    ? `<div class="po-imported-checklist-wrap">
-        <div class="po-imported-subhead">✅ Checklist de preparación</div>
-        <ul class="po-imported-checklist">
-          ${r.prepChecklist.map((item, idx) => {
-            const checked = Boolean(poImportedChecklistState[idx]);
-            return `<li><label class="${checked ? 'is-checked' : ''}">
-              <input type="checkbox" data-check-idx="${idx}" ${checked ? 'checked' : ''}>
-              <span>${_poImpEscapeHtml(item)}</span>
-            </label></li>`;
-          }).join('')}
-        </ul>
-      </div>`
-    : '';
-
-  // Tabla de etapas
-  const st = Number(brewState || 0);
-  const el = Number(elapsedSec || 0);
   const rowsHtml = stages.map((s, idx) => {
-    const isCurrent = st === 2 && el >= s.startSec && el < s.endSec;
-    const isDone = (st === 2 && el >= s.endSec) || st === 3;
+    const isCurrent = idx === coach.idx;
+    const isDone = (coach.phase === 'done') || (idx < coach.idx && coach.phase !== 'preview');
     const rowCls = isCurrent ? 'is-current' : (isDone ? 'is-done' : '');
     const pourWin = (s.pourG > 0 && s.pourEndSec && s.pourEndSec > s.startSec)
       ? `<small class="po-step-sub">Vertido ${_poImpFmtSec(s.startSec)}–${_poImpFmtSec(s.pourEndSec)}</small>`
       : '';
     const valveHtml = s.valve === 'open'
-      ? `<span class="po-valve-badge is-open">Válvula abierta</span>`
-      : (s.valve === 'closed' ? `<span class="po-valve-badge is-closed">Válvula cerrada</span>` : '');
+      ? `<span class="po-valve-badge is-open">Abierta</span>`
+      : (s.valve === 'closed' ? `<span class="po-valve-badge is-closed">Cerrada</span>` : '');
     const metaBadges = [];
     if (s.tempC !== null) metaBadges.push(`🌡️ ${s.tempC}°C`);
     if (s.flowGs) metaBadges.push(`🌊 ${s.flowGs}`);
@@ -1836,71 +2111,76 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
     </tr>`;
   }).join('');
 
-  // Dial-in
+  const waterNoteHtml = (r.water && r.water.note)
+    ? `<div class="po-imported-rationale" style="border-color:rgba(56,189,248,0.3); color:#bae6fd;"><b>💧 Agua:</b> ${_poImpEscapeHtml(r.water.note)}</div>`
+    : '';
+
+  const infoAndTableDetailsHtml = `
+    <details class="po-sec-details">
+      <summary>📋 Ficha del café y tabla completa</summary>
+      <div class="po-sec-details-body">
+        ${coffeeMetaHtml}
+        ${r.method.rationale ? `<div class="po-imported-rationale"><b>💡 Por qué este método:</b> ${_poImpEscapeHtml(r.method.rationale)}</div>` : ''}
+        ${waterNoteHtml}
+        <div tabindex="0" role="region" aria-label="Pasos de la receta Pour-Over" class="table-wrapper">
+          <table class="po-recipe-steps-table">
+            <thead>
+              <tr>
+                <th scope="col">Etapa</th>
+                <th scope="col">Tiempo</th>
+                <th scope="col">Peso</th>
+                <th scope="col">Temp / Caudal / Válvula</th>
+                <th scope="col">Técnica e instrucción</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+  `;
+
   const dialEntries = [
     ['🍋 Si sale ácido / sub-extraído', r.dialIn.ifSour],
     ['🪵 Si sale amargo / seco / astringente', r.dialIn.ifBitter],
     ['🐢 Si el drawdown se alarga / atasca', r.dialIn.ifSlowDrawdown],
     ['🐇 Si drena demasiado rápido', r.dialIn.ifFastDrawdown]
-  ].filter(([, v]) => Boolean(v));
+  ].filter(([, val]) => Boolean(val));
 
-  const dialHtml = (dialEntries.length > 0 || r.notes)
-    ? `<details class="po-dialin-details">
-        <summary>🎛️ Guía de ajuste en taza (Dial-In)${r.notes ? ' y notas' : ''}</summary>
-        ${dialEntries.length > 0 ? `<div class="po-dialin-grid">${dialEntries.map(([k, v]) =>
-          `<div class="po-dialin-card"><b>${_poImpEscapeHtml(k)}</b><p>${_poImpEscapeHtml(v)}</p></div>`
-        ).join('')}</div>` : ''}
-        ${r.notes ? `<div class="po-imported-notes"><b>📝 Notas:</b> ${_poImpEscapeHtml(r.notes)}</div>` : ''}
+  const dialDetailsHtml = (dialEntries.length > 0 || r.notes)
+    ? `<details class="po-sec-details">
+        <summary>🎛️ Dial-In y notas</summary>
+        <div class="po-sec-details-body">
+          ${dialEntries.length > 0 ? `<div class="po-dialin-grid">${dialEntries.map(([k, val]) =>
+            `<div class="po-dialin-card"><b>${_poImpEscapeHtml(k)}</b><p>${_poImpEscapeHtml(val)}</p></div>`
+          ).join('')}</div>` : ''}
+          ${r.notes ? `<div class="po-imported-notes"><b>📝 Notas:</b> ${_poImpEscapeHtml(r.notes)}</div>` : ''}
+        </div>
       </details>`
     : '';
 
-  const waterNoteHtml = (r.water && r.water.note)
-    ? `<div class="po-imported-rationale" style="border-color:rgba(56,189,248,0.3); color:#bae6fd;"><b>💧 Agua:</b> ${_poImpEscapeHtml(r.water.note)}</div>`
-    : '';
-
-  const eyebrowTxt = poSavedRecipesSyncMode === 'local'
-    ? '💾 RECETA GUARDADA LOCAL (SIN CONEXIÓN A LA NUBE)'
-    : '☁️ RECETA GUARDADA EN LA WEB · PC, TABLET Y TELÉFONO';
+  const syncTagTxt = poSavedRecipesSyncMode === 'local' ? '💾 Local' : '☁️ Nube';
 
   panel.innerHTML = `
     <div class="po-imported-head">
       <div style="min-inline-size:0;">
-        <div class="po-imported-eyebrow">${eyebrowTxt}</div>
         <h2 class="po-imported-title">${_poImpEscapeHtml(r.title)}</h2>
       </div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button type="button" class="ikape-mini-btn" style="color:#fca5a5; border-color:rgba(248,113,113,0.45);"
-          onclick="limpiarRecetaImportadaPourover(false)">✖ Cerrar vista</button>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <span class="po-imported-eyebrow">${syncTagTxt}</span>
+        <button type="button" class="ikape-mini-btn" style="color:#fca5a5; border-color:rgba(248,113,113,0.45); min-block-size:28px; padding:3px 9px; font-size:11px;"
+          onclick="limpiarRecetaImportadaPourover(false)">✖ Cerrar</button>
       </div>
     </div>
     ${variantBarHtml}
-    ${variantSummaryHtml}
-    <div class="po-imported-pills">
-      ${pills.map((p) => `<span class="po-imported-pill">${_poImpEscapeHtml(p)}</span>`).join('')}
-      ${grindPillHtml}
-      ${waterPillHtml}
-      ${flowPillHtml}
+    ${v.capacityWarning ? `<div class="po-variant-warn">⚠️ ${_poImpEscapeHtml(v.capacityWarning)}</div>` : ''}
+    <div class="po-imported-pills">${compactPills.join('')}</div>
+    ${coachCardHtml}
+    <div class="po-coach-details-row">
+      ${checklistDetailsHtml}
+      ${infoAndTableDetailsHtml}
+      ${dialDetailsHtml}
     </div>
-    ${coffeeMetaHtml}
-    ${r.method.rationale ? `<div class="po-imported-rationale"><b>💡 Por qué este método:</b> ${_poImpEscapeHtml(r.method.rationale)}</div>` : ''}
-    ${waterNoteHtml}
-    ${checklistHtml}
-    <div class="po-imported-subhead">📋 Instrucciones paso a paso (sincronizadas con el cronómetro)</div>
-    <div tabindex="0" role="region" aria-label="Pasos de la receta Pour-Over" class="table-wrapper">
-      <table class="po-recipe-steps-table">
-        <thead>
-          <tr>
-            <th scope="col">Etapa</th>
-            <th scope="col">Tiempo</th>
-            <th scope="col">Peso</th>
-            <th scope="col">Temp / Caudal / Válvula</th>
-            <th scope="col">Técnica e instrucción</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </div>
-    ${dialHtml}
   `;
 
   panel.querySelectorAll('[data-variant-cups]').forEach((btn) => {
@@ -1927,12 +2207,42 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
   }
   _poImpBindToolbarKeyboard(panel.querySelector('.po-variant-bar'));
 
+  // Stepper y navegación manual de pasos (solo previsualización antes de verter)
+  const applyPreviewStep = (nextIdx) => {
+    poImportedManualStepIdx = _poImpClamp(nextIdx, 0, stages.length - 1);
+    const previewCoach = calcularPasoInteractivoPourover(stages, w, el, st, poImportedManualStepIdx);
+    _poImpApplyCoachToDom(panel, previewCoach, stages, w, el, curFlow, scaledStagesOverride);
+  };
+  panel.querySelectorAll('[data-stepper-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => applyPreviewStep(Number(btn.getAttribute('data-stepper-idx'))));
+  });
+  panel.querySelectorAll('[data-coach-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const delta = Number(btn.getAttribute('data-coach-step'));
+      const curIdx = (poImportedManualStepIdx !== null) ? poImportedManualStepIdx : coach.idx;
+      applyPreviewStep(curIdx + delta);
+    });
+  });
+  const autoCoachBtn = panel.querySelector('[data-coach-auto]');
+  if (autoCoachBtn) {
+    autoCoachBtn.addEventListener('click', () => {
+      poImportedManualStepIdx = null;
+      const autoCoach = calcularPasoInteractivoPourover(stages, w, el, st, null);
+      _poImpApplyCoachToDom(panel, autoCoach, stages, w, el, curFlow, scaledStagesOverride);
+    });
+  }
+
   panel.querySelectorAll('input[data-check-idx]').forEach((chk) => {
     chk.addEventListener('change', (e) => {
       const i = Number(e.target.getAttribute('data-check-idx'));
       poImportedChecklistState[i] = Boolean(e.target.checked);
       const lbl = e.target.closest('label');
       if (lbl) lbl.classList.toggle('is-checked', Boolean(e.target.checked));
+      const cntEl = panel.querySelector('[data-check-count]');
+      if (cntEl) {
+        const done = r.prepChecklist.reduce((acc, _, idx) => acc + (poImportedChecklistState[idx] ? 1 : 0), 0);
+        cntEl.textContent = `${done}/${r.prepChecklist.length}`;
+      }
     });
   });
 
@@ -1998,6 +2308,7 @@ if (typeof module !== 'undefined' && module.exports) {
     detectarTazasBaseRecetaPourover,
     construirVariacionRecetaImportada,
     escalarEtapasRecetaImportada,
+    calcularPasoInteractivoPourover,
     prepararEntradaRecetaGuardada,
     fusionarBibliotecaRecetas
   };

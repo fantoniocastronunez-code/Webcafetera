@@ -839,7 +839,8 @@ input[type="checkbox"][switch]:focus-visible,
 .po-imported-panel {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 8px;
+  padding: 12px 14px;
   border-color: rgba(167, 139, 250, 0.5);
   background: linear-gradient(180deg, rgba(35, 27, 46, 0.42), rgba(20, 16, 13, 0.96));
 }
@@ -1568,4 +1569,377 @@ input[type="checkbox"][switch]:focus-visible,
   .po-refresh-recipes-btn {
     min-block-size: 44px;
   }
+}
+
+/* --- COACH INTERACTIVO COMPACTO POR PESO + TIEMPO --- */
+.po-coach-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(15, 13, 18, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.po-coach-card.is-armed {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: linear-gradient(180deg, rgba(251, 191, 36, 0.08), rgba(15, 13, 18, 0.95));
+}
+
+.po-coach-card.is-pouring {
+  border-color: rgba(56, 189, 248, 0.78);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.11), rgba(15, 13, 18, 0.95));
+}
+
+.po-coach-card.is-waiting {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.09), rgba(15, 13, 18, 0.95));
+}
+
+.po-coach-card.is-drawdown {
+  border-color: rgba(167, 139, 250, 0.68);
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.1), rgba(15, 13, 18, 0.95));
+}
+
+.po-coach-card.is-done {
+  border-color: rgba(16, 185, 129, 0.75);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.12), rgba(15, 13, 18, 0.95));
+}
+
+.po-coach-stepper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.po-coach-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.po-stepper-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 30px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.po-stepper-pill span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 17px;
+  block-size: 17px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.po-stepper-pill.is-done {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.48);
+  color: #a7f3d0;
+}
+
+.po-stepper-pill.is-done span {
+  background: rgba(16, 185, 129, 0.35);
+  color: #ecfdf5;
+}
+
+.po-stepper-pill.is-current {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  color: #f0f9ff;
+  font-weight: 800;
+}
+
+.po-stepper-pill.is-current span {
+  background: #38bdf8;
+  color: #082f49;
+}
+
+.po-stepper-pill.is-current.is-waiting {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #fbbf24;
+  color: #fffbeb;
+}
+
+.po-stepper-pill.is-current.is-waiting span {
+  background: #fbbf24;
+  color: #451a03;
+}
+
+.po-coach-auto-btn {
+  min-block-size: 28px;
+  padding: 2px 9px;
+  font-size: 10.5px;
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+}
+
+.po-coach-auto-btn[hidden] {
+  display: none;
+}
+
+.po-coach-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.po-coach-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.po-coach-status-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.po-coach-card.is-waiting .po-coach-status-badge,
+.po-coach-card.is-armed .po-coach-status-badge {
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.po-coach-card.is-done .po-coach-status-badge {
+  color: #d1fae5;
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.5);
+}
+
+.po-coach-nav {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.po-coach-nav-btn {
+  min-inline-size: 30px;
+  min-block-size: 28px;
+  padding: 2px 8px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.po-coach-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.po-coach-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.2;
+}
+
+.po-coach-target {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.po-coach-card.is-pouring .po-coach-target {
+  color: #7dd3fc;
+}
+
+.po-coach-card.is-done .po-coach-target {
+  color: #6ee7b7;
+}
+
+.po-coach-progress-track {
+  inline-size: 100%;
+  block-size: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.po-coach-progress-fill {
+  block-size: 100%;
+  inline-size: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #10b981);
+}
+
+.po-coach-card.is-waiting .po-coach-progress-fill {
+  background: linear-gradient(90deg, #fbbf24, #10b981);
+}
+
+.po-coach-card.is-drawdown .po-coach-progress-fill {
+  background: linear-gradient(90deg, #a78bfa, #38bdf8);
+}
+
+.po-coach-submeta {
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.po-coach-tip {
+  margin: 0;
+  font-size: 12.5px;
+  color: #f1f5f9;
+  line-height: 1.4;
+}
+
+.po-coach-next {
+  font-size: 11px;
+  color: #94a3b8;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-variant-numeric: tabular-nums;
+}
+
+.po-coach-next.is-highlight {
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.5);
+  font-weight: 700;
+}
+
+.po-coach-details-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.po-sec-details {
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0;
+}
+
+.po-sec-details > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.po-sec-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.po-sec-details > summary::before {
+  content: "";
+  inline-size: 7px;
+  block-size: 7px;
+  flex-shrink: 0;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  rotate: -45deg;
+  opacity: 0.75;
+}
+
+.po-sec-details[open] > summary::before {
+  rotate: 45deg;
+}
+
+.po-sec-details > summary:focus-visible,
+.po-stepper-pill:focus-visible,
+.po-coach-nav-btn:focus-visible,
+.po-coach-auto-btn:focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: 2px;
+}
+
+.po-sec-details-body,
+.po-sec-details > .po-imported-checklist {
+  padding: 0 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.po-sec-details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.po-sec-details:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .po-coach-progress-fill {
+    transition: inline-size 0.18s ease-out;
+  }
+
+  .po-sec-details > summary::before {
+    transition: rotate 0.18s ease;
+  }
+
+  .po-sec-details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.24s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+@media (pointer: coarse) {
+  .po-stepper-pill,
+  .po-coach-nav-btn,
+  .po-coach-auto-btn,
+  .po-sec-details > summary {
+    min-block-size: 40px;
+  }
+}
+
+.po-imported-panel .po-imported-title {
+  font-size: 16px;
+}
+
+.po-imported-panel .po-imported-eyebrow {
+  font-size: 10px;
+  white-space: nowrap;
 }
