@@ -773,6 +773,9 @@ function setMainView(view) {
     if (typeof ikapeOnline !== 'undefined' && ikapeOnline) {
       sincronizarHistorialPourover(false);
     }
+    if (typeof sincronizarRecetasGuardadasWeb === 'function') {
+      sincronizarRecetasGuardadasWeb(false);
+    }
     consultarDatosPourover();
   } else {
     if (poPollTimer) { clearTimeout(poPollTimer); poPollTimer = null; }

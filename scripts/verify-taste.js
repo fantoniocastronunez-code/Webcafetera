@@ -16,6 +16,11 @@ for (const file of jsFiles) {
   execFileSync(process.execPath, ['--check', fullPath], { stdio: 'pipe' });
   console.log(`   ✔ ${file}`);
 }
+const apiRecipeFile = path.join(rootDir, 'api', 'pourover-recipes.js');
+if (fs.existsSync(apiRecipeFile)) {
+  execFileSync(process.execPath, ['--check', apiRecipeFile], { stdio: 'pipe' });
+  console.log('   ✔ api/pourover-recipes.js');
+}
 
 console.log('2) Verificando referencias en index.html...');
 const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
@@ -45,6 +50,10 @@ const requiredIds = [
   'poRecipePasteInp',
   'btnPoLoadPastedJson',
   'poImportedRecipePanel',
+  'poSavedRecipesWrap',
+  'poSavedRecipesList',
+  'poSavedRecipesSyncBadge',
+  'btnRefreshSavedRecipes',
   'quickGrindCard',
   'quickGrindInp',
   'btnQuickGrindDec',
@@ -841,6 +850,48 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     const b75v2 = poImp.construirVariacionRecetaImportada(b75Res.recipe, { cups: 2, iced: false });
     assert(/b75/i.test(b75v2._variant.capacityWarning), `Debe advertir límite B75 en 32g: ${b75v2._variant.capacityWarning}`);
     console.log('   ✔ Variaciones 1/2/3 tazas, Caliente/Hielo, checklist, tips y alertas de capacidad verificados');
+
+    console.log('9) Ejecutando pruebas unitarias de biblioteca persistente (nube/caché local)...');
+    const dirtyEntry = poImp.prepararEntradaRecetaGuardada(
+      { ...v2Ice, id: 'Bolivia Taipiplaya #1!', _instanceId: 99 },
+      { savedAt: 1000, updatedAt: 2000 },
+      { pendingSync: true, updatedAt: 5000 }
+    );
+    assert.equal(dirtyEntry.id, 'bolivia_taipiplaya_1');
+    assert.equal(dirtyEntry.savedAt, 1000, 'Debe preservar savedAt original al actualizar');
+    assert.equal(dirtyEntry.updatedAt, 5000);
+    assert.equal(dirtyEntry.pendingSync, true);
+    assert.equal(dirtyEntry.recipe._instanceId, undefined, 'No debe persistir _instanceId');
+    assert.equal(dirtyEntry.recipe._variant, undefined, 'No debe persistir _variant');
+
+    const remoteMock = [
+      { id: 'rec_a', savedAt: 100, updatedAt: 300, recipe: { id: 'rec_a', title: 'Remota A' } },
+      { id: 'rec_b', savedAt: 200, updatedAt: 400, recipe: { id: 'rec_b', title: 'Remota B' } }
+    ];
+    const localMock = [
+      { id: 'rec_a', savedAt: 100, updatedAt: 200, pendingSync: false, recipe: { id: 'rec_a', title: 'Local Vieja' } },
+      { id: 'rec_c', savedAt: 500, updatedAt: 600, pendingSync: true, recipe: { id: 'rec_c', title: 'Local Pendiente' } },
+      { id: 'rec_b', savedAt: 200, updatedAt: 700, pendingSync: true, recipe: { id: 'rec_b', title: 'Local B Nueva' } }
+    ];
+    const mergedLib = poImp.fusionarBibliotecaRecetas(localMock, remoteMock);
+    assert.equal(mergedLib.length, 3);
+    assert.equal(mergedLib[0].id, 'rec_b');
+    assert.equal(mergedLib[0].recipe.title, 'Local B Nueva', 'Debe preservar pendingSync local más reciente');
+    assert.equal(mergedLib[1].id, 'rec_c');
+    assert.equal(mergedLib[1].pendingSync, true);
+    assert.equal(mergedLib[2].id, 'rec_a');
+    assert.equal(mergedLib[2].recipe.title, 'Remota A', 'Nube gana cuando local no está pendingSync');
+
+    const overflowRemote = Array.from({ length: 60 }, (_, idx) => ({
+      id: `r_${idx}`,
+      savedAt: idx,
+      updatedAt: idx,
+      recipe: { id: `r_${idx}`, title: `R${idx}` }
+    }));
+    const cappedLib = poImp.fusionarBibliotecaRecetas([], overflowRemote);
+    assert.equal(cappedLib.length, 48, 'Debe limitar la biblioteca a 48 recetas');
+    assert.equal(cappedLib[0].id, 'r_59');
+    console.log('   ✔ Biblioteca persistente: limpieza de efímeros, fusión nube/local y tope de 48 verificados');
 
     console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
   })().catch((err) => {

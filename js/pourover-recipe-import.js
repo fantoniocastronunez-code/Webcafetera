@@ -5,6 +5,10 @@
 // ==========================================
 
 const PO_RECIPE_SCHEMA_ID = 'esp-resso-pourover-recipe/v1';
+const PO_RECIPES_API_URL = '/api/pourover-recipes';
+const PO_SAVED_RECIPES_CACHE_KEY = 'po_saved_recipes_v1';
+const PO_ACTIVE_RECIPE_ID_KEY = 'po_active_recipe_id_v1';
+const PO_MAX_SAVED_RECIPES = 48;
 
 const PO_VALID_METHODS = [
   'v60', 'v60_hoff', 'v60_46',
@@ -33,6 +37,10 @@ const PO_IMP_ICE_GRIND_FACTOR = 0.85;
 let poImportedRecipeBase = null;
 let poImportedVariantState = null;
 let poImportedRecipe = null;
+let poSavedRecipesCache = [];
+let poSavedRecipesLoadedLocal = false;
+let poSavedRecipesSyncMode = 'idle'; // 'cloud' | 'local' | 'syncing' | 'idle'
+let poSavedRecipesSyncInFlight = false;
 let poImportingSyncLock = false;
 let poImportedInstanceSeq = 0;
 let poImportedRenderedInstanceId = null;
@@ -844,7 +852,420 @@ function _poImpSyncIceOption(iceSel, icePct) {
   iceSel.value = pctStr;
 }
 
-function aplicarRecetaImportadaPourover(rawOrObj) {
+function _poImpSanitizeId(raw) {
+  const cleaned = String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 80);
+  return cleaned || `po_${Date.now()}`;
+}
+
+function prepararEntradaRecetaGuardada(recipe, existingEntry = null, opts = {}) {
+  const clean = { ...(recipe || {}) };
+  delete clean._instanceId;
+  delete clean._variant;
+  const rawId = clean.id || (clean.coffee && clean.coffee.name) || clean.title || '';
+  const id = _poImpSanitizeId(rawId);
+  clean.id = id;
+  clean.schema = PO_RECIPE_SCHEMA_ID;
+  const now = Date.now();
+  const savedAt = (existingEntry && Number(existingEntry.savedAt) > 0)
+    ? Number(existingEntry.savedAt)
+    : now;
+  const updatedAt = (opts.updatedAt && Number(opts.updatedAt) > 0)
+    ? Number(opts.updatedAt)
+    : now;
+  return {
+    id,
+    savedAt,
+    updatedAt,
+    pendingSync: Boolean(opts.pendingSync),
+    recipe: clean
+  };
+}
+
+function fusionarBibliotecaRecetas(localList, remoteList) {
+  const _ts = (v, fallback) => (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) ? Number(v) : fallback;
+  const map = new Map();
+  const rArr = Array.isArray(remoteList) ? remoteList : [];
+  rArr.forEach((entry) => {
+    if (!entry || !entry.id || !entry.recipe) return;
+    const id = _poImpSanitizeId(entry.id);
+    const upd = _ts(entry.updatedAt, _ts(entry.savedAt, Date.now()));
+    const sav = _ts(entry.savedAt, upd);
+    map.set(id, {
+      id,
+      savedAt: sav,
+      updatedAt: upd,
+      pendingSync: false,
+      recipe: { ...entry.recipe, id }
+    });
+  });
+
+  const lArr = Array.isArray(localList) ? localList : [];
+  lArr.forEach((entry) => {
+    if (!entry || !entry.id || !entry.recipe) return;
+    if (!entry.pendingSync) return;
+    const id = _poImpSanitizeId(entry.id);
+    const existing = map.get(id);
+    const localUpd = _ts(entry.updatedAt, _ts(entry.savedAt, 0));
+    if (!existing || localUpd > Number(existing.updatedAt || 0)) {
+      map.set(id, {
+        id,
+        savedAt: _ts(entry.savedAt, localUpd || Date.now()),
+        updatedAt: localUpd,
+        pendingSync: true,
+        recipe: { ...entry.recipe, id }
+      });
+    }
+  });
+
+  return Array.from(map.values())
+    .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+    .slice(0, PO_MAX_SAVED_RECIPES);
+}
+
+function _poImpLoadLocalLibrary() {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(PO_SAVED_RECIPES_CACHE_KEY) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((e) => e && e.id && e.recipe).slice(0, PO_MAX_SAVED_RECIPES);
+  } catch {
+    return [];
+  }
+}
+
+function _poImpSaveLocalLibrary() {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(PO_SAVED_RECIPES_CACHE_KEY, JSON.stringify(poSavedRecipesCache.slice(0, PO_MAX_SAVED_RECIPES)));
+  } catch { }
+}
+
+function _poImpCanUseCloudApi() {
+  return typeof fetch === 'function' &&
+    typeof location !== 'undefined' &&
+    /^https?:$/i.test(String(location.protocol || ''));
+}
+
+function _poImpGetActiveId() {
+  if (poImportedRecipeBase && poImportedRecipeBase.id) return _poImpSanitizeId(poImportedRecipeBase.id);
+  if (typeof localStorage !== 'undefined') {
+    try { return localStorage.getItem(PO_ACTIVE_RECIPE_ID_KEY) || ''; } catch { }
+  }
+  return '';
+}
+
+function _poImpSetActiveId(id) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    if (id) localStorage.setItem(PO_ACTIVE_RECIPE_ID_KEY, _poImpSanitizeId(id));
+    else localStorage.removeItem(PO_ACTIVE_RECIPE_ID_KEY);
+  } catch { }
+}
+
+function _poImpUpdateEyebrow() {
+  const eb = document.querySelector('#poImportedRecipePanel .po-imported-eyebrow');
+  if (!eb) return;
+  eb.textContent = poSavedRecipesSyncMode === 'local'
+    ? '💾 RECETA GUARDADA LOCAL (SIN CONEXIÓN A LA NUBE)'
+    : '☁️ RECETA GUARDADA EN LA WEB · PC, TABLET Y TELÉFONO';
+}
+
+function renderizarBibliotecaRecetasPourover() {
+  if (typeof document === 'undefined') return;
+  const titleEl = document.getElementById('poSavedRecipesTitle');
+  const badgeEl = document.getElementById('poSavedRecipesSyncBadge');
+  const listEl = document.getElementById('poSavedRecipesList');
+
+  if (titleEl) {
+    titleEl.textContent = `📚 Recetas guardadas (${poSavedRecipesCache.length})`;
+  }
+  if (badgeEl) {
+    badgeEl.classList.remove('is-cloud', 'is-local', 'is-syncing');
+    if (poSavedRecipesSyncMode === 'cloud') {
+      badgeEl.classList.add('is-cloud');
+      badgeEl.textContent = '☁️ Nube OK';
+    } else if (poSavedRecipesSyncMode === 'syncing') {
+      badgeEl.classList.add('is-syncing');
+      badgeEl.textContent = '⏳ Sync...';
+    } else if (poSavedRecipesSyncMode === 'local') {
+      badgeEl.classList.add('is-local');
+      badgeEl.textContent = '💾 Local';
+    } else {
+      badgeEl.textContent = '☁️ Nube';
+    }
+  }
+  _poImpUpdateEyebrow();
+
+  if (!listEl) return;
+  if (poSavedRecipesCache.length === 0) {
+    listEl.innerHTML = `<div class="po-saved-recipes-empty">Aún no hay recetas guardadas. Al subir o pegar un .json quedará sincronizado para tu teléfono, tablet y PC.</div>`;
+    return;
+  }
+
+  const activeId = (poImportedRecipeBase && poImportedRecipeBase.id)
+    ? _poImpSanitizeId(poImportedRecipeBase.id)
+    : '';
+  listEl.innerHTML = '';
+  poSavedRecipesCache.forEach((entry) => {
+    const r = entry.recipe || {};
+    const brew = r.brew || {};
+    const row = document.createElement('div');
+    row.className = 'po-saved-recipe-item' + (entry.id === activeId ? ' is-active' : '');
+    row.setAttribute('role', 'listitem');
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'po-saved-recipe-open';
+    openBtn.setAttribute('aria-pressed', entry.id === activeId ? 'true' : 'false');
+    const nameStr = r.title || (r.coffee && r.coffee.name) || entry.id;
+    const modeStr = brew.iced ? '🧊 Hielo' : '🔥 Cal.';
+    const metaParts = [
+      modeStr,
+      brew.doseG ? `${brew.doseG}g` : '',
+      brew.totalWaterG ? `${brew.totalWaterG}g` : '',
+      brew.tempC ? `${brew.tempC}°C` : '',
+      entry.pendingSync ? '⏳ Local' : ''
+    ].filter(Boolean).join(' · ');
+    const strongEl = document.createElement('strong');
+    strongEl.textContent = nameStr;
+    const smallEl = document.createElement('small');
+    smallEl.textContent = metaParts;
+    openBtn.appendChild(strongEl);
+    openBtn.appendChild(smallEl);
+    openBtn.addEventListener('click', () => abrirRecetaGuardadaPourover(entry.id));
+
+    const actions = document.createElement('div');
+    actions.className = 'po-saved-recipe-actions';
+
+    const dlBtn = document.createElement('button');
+    dlBtn.type = 'button';
+    dlBtn.className = 'ikape-mini-btn';
+    dlBtn.textContent = '⬇️';
+    dlBtn.title = 'Descargar .json';
+    dlBtn.setAttribute('aria-label', `Descargar receta ${nameStr}`);
+    dlBtn.addEventListener('click', () => descargarRecetaGuardadaPourover(entry.id));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'ikape-mini-btn';
+    delBtn.style.color = '#fca5a5';
+    delBtn.textContent = '🗑️';
+    delBtn.title = 'Eliminar receta guardada';
+    delBtn.setAttribute('aria-label', `Eliminar receta ${nameStr}`);
+    delBtn.addEventListener('click', () => eliminarRecetaGuardadaPourover(entry.id));
+
+    actions.appendChild(dlBtn);
+    actions.appendChild(delBtn);
+    row.appendChild(openBtn);
+    row.appendChild(actions);
+    listEl.appendChild(row);
+  });
+}
+
+async function guardarRecetaEnBibliotecaWeb(baseRecipe) {
+  if (!poSavedRecipesLoadedLocal) {
+    poSavedRecipesCache = _poImpLoadLocalLibrary();
+    poSavedRecipesLoadedLocal = true;
+  }
+  const idHint = _poImpSanitizeId(baseRecipe.id || (baseRecipe.coffee && baseRecipe.coffee.name) || baseRecipe.title || '');
+  const existing = poSavedRecipesCache.find((x) => x && _poImpSanitizeId(x.id) === idHint) || null;
+  const entry = prepararEntradaRecetaGuardada(baseRecipe, existing, { pendingSync: true });
+  poSavedRecipesCache = [entry, ...poSavedRecipesCache.filter((x) => x && _poImpSanitizeId(x.id) !== entry.id)]
+    .slice(0, PO_MAX_SAVED_RECIPES);
+  _poImpSaveLocalLibrary();
+  _poImpSetActiveId(entry.id);
+  renderizarBibliotecaRecetasPourover();
+
+  if (!_poImpCanUseCloudApi()) {
+    poSavedRecipesSyncMode = 'local';
+    renderizarBibliotecaRecetasPourover();
+    _poImpToast('💾 Guardada local (se sincronizará cuando la web esté en línea)', '#f59e0b');
+    return false;
+  }
+
+  poSavedRecipesSyncMode = 'syncing';
+  renderizarBibliotecaRecetasPourover();
+  try {
+    const resp = await fetch(PO_RECIPES_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({ recipe: entry.recipe })
+    });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data || !data.ok) {
+      throw new Error((data && data.error) || `HTTP_${resp.status}`);
+    }
+    const localAfter = poSavedRecipesCache.map((x) =>
+      (x && x.id === entry.id) ? { ...x, pendingSync: false } : x
+    );
+    poSavedRecipesCache = fusionarBibliotecaRecetas(localAfter, data.recipes);
+    poSavedRecipesSyncMode = 'cloud';
+    _poImpSaveLocalLibrary();
+    renderizarBibliotecaRecetasPourover();
+    _poImpToast('☁️ Receta guardada en la web (PC, tablet y teléfono)', '#10b981');
+    return true;
+  } catch {
+    poSavedRecipesSyncMode = 'local';
+    renderizarBibliotecaRecetasPourover();
+    _poImpToast('💾 Guardada local (se sincronizará cuando la web esté en línea)', '#f59e0b');
+    return false;
+  }
+}
+
+async function sincronizarRecetasGuardadasWeb(manual = false, opts = {}) {
+  if (!poSavedRecipesLoadedLocal) {
+    poSavedRecipesCache = _poImpLoadLocalLibrary();
+    poSavedRecipesLoadedLocal = true;
+    renderizarBibliotecaRecetasPourover();
+  }
+  if (!_poImpCanUseCloudApi()) {
+    poSavedRecipesSyncMode = 'local';
+    renderizarBibliotecaRecetasPourover();
+    return false;
+  }
+  if (poSavedRecipesSyncInFlight) return false;
+  poSavedRecipesSyncInFlight = true;
+  poSavedRecipesSyncMode = 'syncing';
+  renderizarBibliotecaRecetasPourover();
+  try {
+    const resp = await fetch(PO_RECIPES_API_URL, { cache: 'no-store' });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data || !data.ok || !Array.isArray(data.recipes)) {
+      throw new Error((data && data.error) || `HTTP_${resp.status}`);
+    }
+
+    const remoteIds = new Map(data.recipes.map((r) => [String(r.id), Number(r.updatedAt || 0)]));
+    const pendingToPush = poSavedRecipesCache.filter((x) => {
+      if (!x || !x.pendingSync || !x.recipe) return false;
+      const rUpd = remoteIds.get(String(x.id));
+      return rUpd === undefined || Number(x.updatedAt || 0) > rUpd;
+    });
+
+    let latestRemote = data.recipes;
+    for (const pEntry of pendingToPush) {
+      try {
+        const upResp = await fetch(PO_RECIPES_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          body: JSON.stringify({ recipe: pEntry.recipe })
+        });
+        const upData = await upResp.json().catch(() => null);
+        if (upResp.ok && upData && upData.ok && Array.isArray(upData.recipes)) {
+          latestRemote = upData.recipes;
+          pEntry.pendingSync = false;
+        }
+      } catch { }
+    }
+
+    poSavedRecipesCache = fusionarBibliotecaRecetas(poSavedRecipesCache, latestRemote);
+    poSavedRecipesSyncMode = 'cloud';
+    _poImpSaveLocalLibrary();
+    renderizarBibliotecaRecetasPourover();
+
+    if (opts.restoreActive && !poImportedRecipe) {
+      const savedActiveId = _poImpGetActiveId();
+      const match = savedActiveId
+        ? poSavedRecipesCache.find((x) => x && x.id === savedActiveId)
+        : null;
+      if (match) {
+        aplicarRecetaImportadaPourover(match.recipe, {
+          saveToCloud: false,
+          silentToast: true,
+          skipScroll: true
+        });
+      }
+    }
+    if (manual) {
+      _poImpToast(`☁️ Recetas sincronizadas (${poSavedRecipesCache.length})`, '#10b981');
+    }
+    return true;
+  } catch {
+    poSavedRecipesSyncMode = 'local';
+    renderizarBibliotecaRecetasPourover();
+    if (manual) {
+      _poImpToast('Sin conexión con la nube — mostrando caché local', '#f59e0b');
+    }
+    return false;
+  } finally {
+    poSavedRecipesSyncInFlight = false;
+  }
+}
+
+function abrirRecetaGuardadaPourover(id) {
+  const cleanId = _poImpSanitizeId(id);
+  const entry = poSavedRecipesCache.find((x) => x && _poImpSanitizeId(x.id) === cleanId);
+  if (!entry || !entry.recipe) {
+    _poImpToast('No se encontró la receta seleccionada.', '#ef4444');
+    return false;
+  }
+  _poImpSetActiveId(entry.id);
+  const ok = aplicarRecetaImportadaPourover(entry.recipe, { saveToCloud: false });
+  renderizarBibliotecaRecetasPourover();
+  return ok;
+}
+
+function descargarRecetaGuardadaPourover(id) {
+  const cleanId = _poImpSanitizeId(id);
+  const entry = poSavedRecipesCache.find((x) => x && _poImpSanitizeId(x.id) === cleanId);
+  if (!entry || !entry.recipe) return;
+  const blob = new Blob([JSON.stringify(entry.recipe, null, 2)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${entry.id}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function eliminarRecetaGuardadaPourover(id) {
+  const cleanId = _poImpSanitizeId(id);
+  const entry = poSavedRecipesCache.find((x) => x && _poImpSanitizeId(x.id) === cleanId);
+  if (!entry) return;
+  const label = (entry.recipe && (entry.recipe.title || (entry.recipe.coffee && entry.recipe.coffee.name))) || cleanId;
+  if (typeof confirm === 'function' && !confirm(`¿Eliminar "${label}" de tus recetas guardadas en la web?`)) {
+    return;
+  }
+
+  poSavedRecipesCache = poSavedRecipesCache.filter((x) => x && _poImpSanitizeId(x.id) !== cleanId);
+  _poImpSaveLocalLibrary();
+  if (poImportedRecipeBase && _poImpSanitizeId(poImportedRecipeBase.id) === cleanId) {
+    limpiarRecetaImportadaPourover(true);
+  }
+  renderizarBibliotecaRecetasPourover();
+
+  if (!_poImpCanUseCloudApi()) {
+    _poImpToast('🗑️ Receta eliminada de la caché local', '#94a3b8');
+    return;
+  }
+  try {
+    const resp = await fetch(`${PO_RECIPES_API_URL}?id=${encodeURIComponent(cleanId)}`, {
+      method: 'DELETE',
+      cache: 'no-store'
+    });
+    const data = await resp.json().catch(() => null);
+    if (resp.ok && data && data.ok && Array.isArray(data.recipes)) {
+      poSavedRecipesCache = fusionarBibliotecaRecetas(poSavedRecipesCache, data.recipes);
+      poSavedRecipesSyncMode = 'cloud';
+      _poImpSaveLocalLibrary();
+      renderizarBibliotecaRecetasPourover();
+    }
+    _poImpToast('🗑️ Receta eliminada de la web', '#94a3b8');
+  } catch {
+    _poImpToast('Eliminada localmente — no se pudo conectar con la nube', '#f59e0b');
+  }
+}
+
+function aplicarRecetaImportadaPourover(rawOrObj, opts = {}) {
   const res = validarYNormalizarRecetaPourover(rawOrObj);
   if (!res.ok) {
     _poImpToast(`⚠️ ${res.error}`, '#ef4444');
@@ -852,6 +1273,7 @@ function aplicarRecetaImportadaPourover(rawOrObj) {
   }
 
   const baseRecipe = res.recipe;
+  baseRecipe.id = _poImpSanitizeId(baseRecipe.id || (baseRecipe.coffee && baseRecipe.coffee.name) || baseRecipe.title || '');
   const baseCups = detectarTazasBaseRecetaPourover(baseRecipe);
   const baseIced = Boolean(baseRecipe.brew.iced);
   const baseIcePct = baseIced ? _poImpClamp(Math.round(Number(baseRecipe.brew.icePct || 40)), 20, 60) : 40;
@@ -959,9 +1381,18 @@ function aplicarRecetaImportadaPourover(rawOrObj) {
     poImportingSyncLock = false;
   }
 
-  _poImpToast(`📄 Receta cargada: ${recipe.title}`, '#10b981');
+  _poImpSetActiveId(baseRecipe.id);
+  if (opts.saveToCloud !== false) {
+    guardarRecetaEnBibliotecaWeb(baseRecipe);
+  } else {
+    renderizarBibliotecaRecetasPourover();
+  }
+
+  if (!opts.silentToast) {
+    _poImpToast(`📄 Receta cargada: ${recipe.title}`, '#10b981');
+  }
   const panel = document.getElementById('poImportedRecipePanel');
-  if (panel && typeof panel.scrollIntoView === 'function') {
+  if (!opts.skipScroll && panel && typeof panel.scrollIntoView === 'function') {
     panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   return true;
@@ -1101,6 +1532,7 @@ function limpiarRecetaImportadaPourover(silent = false) {
   poImportedRecipe = null;
   poImportedRenderedInstanceId = null;
   poImportedChecklistState = {};
+  _poImpSetActiveId('');
   const panel = document.getElementById('poImportedRecipePanel');
   if (panel) {
     panel.hidden = true;
@@ -1113,11 +1545,12 @@ function limpiarRecetaImportadaPourover(silent = false) {
     statusBadge.hidden = true;
     statusBadge.textContent = '';
   }
+  renderizarBibliotecaRecetasPourover();
   if (!poImportingSyncLock && typeof enviarConfigPourover === 'function') {
     enviarConfigPourover(true);
   }
   if (!silent) {
-    _poImpToast('Receta JSON retirada — volviste a los presets integrados', '#94a3b8');
+    _poImpToast('Vista de receta cerrada — sigue guardada en tu biblioteca', '#94a3b8');
   }
 }
 
@@ -1425,15 +1858,19 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
     ? `<div class="po-imported-rationale" style="border-color:rgba(56,189,248,0.3); color:#bae6fd;"><b>💧 Agua:</b> ${_poImpEscapeHtml(r.water.note)}</div>`
     : '';
 
+  const eyebrowTxt = poSavedRecipesSyncMode === 'local'
+    ? '💾 RECETA GUARDADA LOCAL (SIN CONEXIÓN A LA NUBE)'
+    : '☁️ RECETA GUARDADA EN LA WEB · PC, TABLET Y TELÉFONO';
+
   panel.innerHTML = `
     <div class="po-imported-head">
       <div style="min-inline-size:0;">
-        <div class="po-imported-eyebrow">📄 RECETA JSON TEMPORAL · NO GUARDADA AL RECARGAR</div>
+        <div class="po-imported-eyebrow">${eyebrowTxt}</div>
         <h2 class="po-imported-title">${_poImpEscapeHtml(r.title)}</h2>
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
         <button type="button" class="ikape-mini-btn" style="color:#fca5a5; border-color:rgba(248,113,113,0.45);"
-          onclick="limpiarRecetaImportadaPourover(false)">✖ Quitar receta</button>
+          onclick="limpiarRecetaImportadaPourover(false)">✖ Cerrar vista</button>
       </div>
     </div>
     ${variantBarHtml}
@@ -1533,6 +1970,25 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
   if (pasteBtn) {
     pasteBtn.addEventListener('click', cargarRecetaPouroverDesdeTexto);
   }
+  const refreshBtn = document.getElementById('btnRefreshSavedRecipes');
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', () => sincronizarRecetasGuardadasWeb(true));
+  }
+  poSavedRecipesCache = _poImpLoadLocalLibrary();
+  poSavedRecipesLoadedLocal = true;
+  renderizarBibliotecaRecetasPourover();
+  const initialActiveId = _poImpGetActiveId();
+  if (initialActiveId && !poImportedRecipe) {
+    const cachedMatch = poSavedRecipesCache.find((x) => x && _poImpSanitizeId(x.id) === _poImpSanitizeId(initialActiveId));
+    if (cachedMatch && cachedMatch.recipe) {
+      aplicarRecetaImportadaPourover(cachedMatch.recipe, {
+        saveToCloud: false,
+        silentToast: true,
+        skipScroll: true
+      });
+    }
+  }
+  sincronizarRecetasGuardadasWeb(false, { restoreActive: true });
 })();
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -1541,6 +1997,8 @@ if (typeof module !== 'undefined' && module.exports) {
     validarYNormalizarRecetaPourover,
     detectarTazasBaseRecetaPourover,
     construirVariacionRecetaImportada,
-    escalarEtapasRecetaImportada
+    escalarEtapasRecetaImportada,
+    prepararEntradaRecetaGuardada,
+    fusionarBibliotecaRecetas
   };
 }
