@@ -435,108 +435,501 @@
 
     <!-- VISTA PRINCIPAL DEDICADA: ESTACIÓN DE CAFÉS FILTRADOS / POUR-OVER -->
     <section id="pouroverMainView" class="po-main-view" aria-labelledby="pouroverTitle" hidden>
-      <div class="po-header-bar">
-        <div class="report-header-info">
-          <div class="report-title-row">
-            <h1 id="pouroverTitle" class="report-title-heading">🫖 ESTACIÓN DE FILTRADOS / POUR-OVER</h1>
-            <span id="poPhaseBadge" class="phase-badge">LISTO</span>
-          </div>
-          <div style="font-size:12px; color:var(--muted); margin-top:3px;">
-            Motor autónomo a 1 Hz en ESP32 IKAPE (.190) · Auto-Dosis de espresso en pausa mientras filtras
-          </div>
+      <!-- 1. HEADER COMPACTO -->
+      <div class="po-studio-header">
+        <div class="po-studio-brand">
+          <h1 id="pouroverTitle" class="po-studio-title">Pour-Over</h1>
+          <span id="poPhaseBadge" class="phase-badge">LISTO</span>
+          <span id="poScaleLiveBadge" class="po-scale-pill">⚖️ Buscando balanza...</span>
         </div>
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="header-pill-btn" style="border-color:rgba(167,139,250,0.55); color:#ddd6fe;"
-            onclick="document.getElementById('poRecipeFileInp')?.click()">📂 Cargar Receta (.json)</button>
-          <button type="button" class="header-pill-btn" style="border-color:rgba(16,185,129,0.55); color:#6ee7b7;"
-            onclick="abrirEntrenadorVertidos()">🎯 Entrenador Vertidos</button>
-          <button type="button" class="header-pill-btn" onclick="abrirBovedaCafes()">🫘 Abrir Bóveda</button>
-          <button type="button" class="header-pill-btn" style="border-color:rgba(230,126,34,0.55); color:var(--gold);"
-            onclick="setMainView('espresso')">← Volver a Espresso</button>
+        <div class="po-header-actions">
+          <button type="button" id="btnPoDirectBle" class="header-pill-btn po-pill-ble"
+            onclick="conectarBalanzaDirectaPourover()">📡 BLE Directo</button>
+          <button type="button" class="header-pill-btn"
+            onclick="document.getElementById('poRecipeFileInp')?.click()">📂 Cargar .json</button>
+          <button type="button" class="header-pill-btn"
+            onclick="abrirEntrenadorVertidos()">🎯 Entrenador</button>
+          <button type="button" class="header-pill-btn"
+            onclick="abrirBovedaCafes()">🫘 Bóveda</button>
         </div>
       </div>
 
-      <!-- 4 KPI POUR-OVER (ESTILO ATELIER) -->
-      <div class="atelier-kpi-row">
-        <article class="atelier-kpi-card"
-          style="min-block-size:120px; align-items:stretch; border-color:rgba(16,185,129,0.45);">
-          <div class="atelier-kpi-head">
-            <span>AGUA VERTIDA</span>
-            <span id="poValPctBadge" style="color:var(--success);">0%</span>
+      <!-- 2. BARRA DE TELEMETRÍA UNIFICADA -->
+      <div class="po-telemetry-strip" aria-label="Telemetría de filtrado">
+        <article class="po-metric-cell is-water">
+          <div class="po-metric-head">
+            <span>Agua vertida</span>
+            <span id="poValPctBadge" class="po-metric-badge is-green">0%</span>
           </div>
-          <div class="monitor-val" id="poValWeight" style="font-size:32px; color:#34d399;">0.0 g</div>
-          <div style="display:flex; flex-direction:column; gap:6px; margin-top:auto;">
-            <div class="report-stat-sub" id="poValWeightSub">Meta: 240 g</div>
-            <div class="atelier-stock-track">
-              <div id="poWaterProgressFill" class="atelier-stock-fill"
-                style="background:linear-gradient(90deg,#10b981,#34d399);"></div>
-            </div>
+          <div class="po-metric-val is-green" id="poValWeight">0.0 g</div>
+          <div class="po-metric-sub" id="poValWeightSub">Meta: 240 g</div>
+          <div class="po-metric-progress">
+            <div id="poWaterProgressFill" class="po-metric-progress-fill"></div>
           </div>
         </article>
 
-        <article class="atelier-kpi-card" style="min-block-size:120px; align-items:stretch;">
-          <div class="atelier-kpi-head"><span>CRONÓMETRO</span></div>
-          <div class="monitor-val" id="poValTime" style="font-size:32px; color:var(--text);">0:00.0</div>
-          <div class="report-stat-sub" id="poValTimeSub" style="margin-top:auto;">Auto-inicio disponible</div>
+        <article class="po-metric-cell">
+          <div class="po-metric-head"><span>Tiempo</span></div>
+          <div class="po-metric-val" id="poValTime">0:00.0</div>
+          <div class="po-metric-sub" id="poValTimeSub">Auto-inicio disponible</div>
         </article>
 
-        <article class="atelier-kpi-card"
-          style="min-block-size:120px; align-items:stretch; border-color:rgba(56,189,248,0.45);">
-          <div class="atelier-kpi-head"><span>CAUDAL TETERA</span></div>
-          <div class="monitor-val" id="poValFlow" style="font-size:32px; color:#38bdf8;">0.0 g/s</div>
-          <div class="report-stat-sub" id="poValFlowSub" style="margin-top:auto;">Ideal V60: 3.5–6.0 g/s</div>
+        <article class="po-metric-cell is-flow">
+          <div class="po-metric-head"><span>Caudal</span></div>
+          <div class="po-metric-val is-blue" id="poValFlow">0.0 g/s</div>
+          <div class="po-metric-sub" id="poValFlowSub">Ideal V60: 3.5–6.0 g/s</div>
         </article>
 
-        <article class="atelier-kpi-card"
-          style="min-block-size:120px; align-items:stretch; border-color:rgba(245,158,11,0.45);">
-          <div class="atelier-kpi-head">
-            <span>RATIO &amp; GRANO</span>
-            <span id="poBeanKpiBadge"
-              style="color:var(--gold); font-size:10px; max-inline-size:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Sin
-              bolsa</span>
+        <article class="po-metric-cell is-ratio">
+          <div class="po-metric-head">
+            <span>Ratio</span>
+            <span id="poBeanKpiBadge" class="po-metric-bean">Sin bolsa</span>
           </div>
-          <div class="monitor-val" id="poValRatio" style="font-size:32px; color:var(--gold);">1:0.0</div>
-          <div class="report-stat-sub" id="poValRatioSub" style="margin-top:auto;">15.0g café</div>
+          <div class="po-metric-val is-gold" id="poValRatio">1:0.0</div>
+          <div class="po-metric-sub" id="poValRatioSub">15.0g café</div>
         </article>
       </div>
 
-      <!-- WORKSPACE POUR-OVER: 65% GUÍA + ETAPAS + GRÁFICO | 35% GRANO + RECETA + CONTROLES -->
-      <div class="atelier-workspace">
-        <div class="atelier-main-col">
+      <!-- 3. WORKSPACE PRINCIPAL: ACTIONS + STAGE + SETUP -->
+      <div class="po-studio-grid">
+        <!-- DOCK DE ACCIÓN RÁPIDA (SIEMPRE ARRIBA EN MÓVIL, ARRIBA DERECHA EN ESCRITORIO) -->
+        <div class="po-action-dock" aria-label="Controles de extracción">
+          <div class="po-dock-hero-row">
+            <button type="button" class="btn btn-hero-pump po-dock-primary"
+              onclick="comandoPourover('arm', true)">🎯 Armar Auto-Inicio</button>
+            <button type="button" id="btnPoBrewAssist" class="btn po-brew-assist-launch-btn po-dock-primary"
+              onclick="iniciarBrewAssistPourover()">🧭 Brew Assist</button>
+          </div>
+          <div class="po-dock-sec-row">
+            <button type="button" id="btnPoStartStop" class="btn po-dock-sec is-accent"
+              onclick="alternarStartStopPourover()">▶ Iniciar</button>
+            <button type="button" class="btn po-dock-sec"
+              onclick="tararBalanzaPourover()">⚖️ Tare 0.0g</button>
+            <button type="button" class="btn po-dock-sec"
+              onclick="comandoPourover('reset', false)">↺ Reset</button>
+          </div>
+        </div>
+
+        <!-- ESCENARIO DE FILTRADO -->
+        <div class="po-brew-stage">
           <section id="poBrewAssistCard" class="panel po-brew-assist-card" hidden
             aria-label="Asistente Brew Assist guiado por balanza"></section>
 
           <section id="poImportedRecipePanel" class="panel po-imported-panel" hidden
             aria-label="Ficha de receta Pour-Over cargada"></section>
 
-          <div id="poActiveGuide"
-            style="background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.40); border-radius:12px; padding:12px 14px; font-size:13px; color:#e0f2fe; font-weight:600;">
-            Enjuaga el filtro, agrega el café molido, pulsa «ARMAR AUTO-INICIO + TARE» y comienza el Bloom.
+          <div id="poActiveGuide" class="po-active-guide">
+            Enjuaga el filtro, agrega el café molido, pulsa «Armar Auto-Inicio» y comienza el Bloom.
           </div>
 
           <div id="poStagesGrid" class="po-stage-list"></div>
 
-          <div class="panel">
-            <div class="panel-title"
-              style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <span>CURVA DE VERTIDO &amp; CAUDAL EN VIVO</span>
-              <div style="display:flex; gap:12px; font-size:11px; text-transform:none; letter-spacing:0;">
-                <span style="color:#10b981; font-weight:600;">● Agua (g)</span>
-                <span style="color:#38bdf8; font-weight:600;">● Caudal (g/s)</span>
-                <span style="color:#fbbf24; font-weight:600;">┄ Guía receta</span>
+          <div class="panel po-chart-panel">
+            <div class="panel-title po-chart-head">
+              <span>Curva de vertido &amp; caudal</span>
+              <div class="po-chart-legend">
+                <span class="is-water">● Agua (g)</span>
+                <span class="is-flow">● Caudal (g/s)</span>
+                <span class="is-guide">┄ Guía</span>
               </div>
             </div>
-            <div style="block-size:290px; position:relative;">
-              <canvas id="pouroverCanvas"
-                style="display:block; inline-size:100%; block-size:100%; margin-top:0; background:#120e0c; border:1px solid var(--border); border-radius:10px;"></canvas>
+            <div class="po-chart-wrap">
+              <canvas id="pouroverCanvas" class="po-chart-canvas"></canvas>
             </div>
           </div>
+        </div>
 
-          <!-- TABLA COMPARATIVA DE MOLIENDA (4 MOLINILLOS) -->
-          <div id="poGrindersTablePanel" class="panel" style="display:flex; flex-direction:column; gap:10px;">
-            <div class="panel-title" style="margin-bottom:0; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span id="poGrindersTableHeading">⚙️ AJUSTES DE MOLIENDA · MIS 4 MOLINILLOS</span>
-              <span id="poGrindersTableSub" style="font-size:11px; color:var(--muted); text-transform:none; letter-spacing:0; font-weight:600;">DF54 · Mischief M40 RedClix · MHW-3BOMBER R3 · Timemore Whirly 01S</span>
+        <!-- SETUP UNIFICADO -->
+        <div class="po-setup-col">
+          <div class="panel po-setup-card">
+            <!-- SECCIÓN GRANO -->
+            <div class="po-setup-section">
+              <div class="po-setup-head">
+                <label for="poBeanSel">🫘 Grano</label>
+                <button type="button" class="po-link-btn" onclick="abrirBovedaCafes()">Bóveda</button>
+              </div>
+              <select id="poBeanSel" name="poBeanId" class="report-select po-setup-select"
+                onchange="seleccionarGranoPourover()">
+                <option value="">Cargando bóveda de cafés...</option>
+              </select>
+              <div id="poBeanStockInfo" class="po-stock-line">
+                Selecciona un grano para descontar automáticamente los gramos de su bolsa.
+              </div>
+              <div class="atelier-stock-track po-stock-thin" title="Stock restante en la bolsa seleccionada">
+                <div id="poBeanStockFill" class="atelier-stock-fill"></div>
+              </div>
+            </div>
+
+            <!-- SECCIÓN RECETA -->
+            <div class="po-setup-section">
+              <div class="po-setup-head">
+                <label for="poMethodSel">🫖 Receta</label>
+                <button type="button" class="po-link-btn"
+                  onclick="seleccionarTabHerramientasPourover('recipes', { scroll: true })">📚 Biblioteca</button>
+              </div>
+              <div class="po-field-grid">
+                <div class="po-field" style="grid-column: 1 / -1;">
+                  <select id="poMethodSel" name="poMethod" onchange="cambiarRecetaFiltrado(true)">
+                    <optgroup label="Hario V60">
+                      <option value="v60">V60 Clásico 4 Etapas (1:16)</option>
+                      <option value="v60_hoff">V60 Hoffmann 1 Taza (1:16.7)</option>
+                      <option value="v60_46">V60 Tetsu Kasuya 4:6 (1:15)</option>
+                    </optgroup>
+                    <optgroup label="Origami Dripper">
+                      <option value="origami">Origami Pulsos Dulces (1:15.5)</option>
+                      <option value="ori_wave">Origami Filtro Wave 3 Vertidos (1:16)</option>
+                      <option value="ori_clar">Origami Alta Claridad (1:16.5)</option>
+                    </optgroup>
+                    <optgroup label="Hario Switch (Híbrido)">
+                      <option value="sw_god">Switch Receta Dios / Kasuya (1:15)</option>
+                      <option value="sw_imm">Switch Inmersión Total (1:15)</option>
+                      <option value="sw_hyb">Switch Híbrido 50/50 (1:16)</option>
+                      <option value="sw_cc">Switch Coffee Chronicler (1:16)</option>
+                    </optgroup>
+                    <optgroup label="Timemore B75 (Cama Plana)">
+                      <option value="b75_fast">B75 Rápido Dulzor &amp; Balance (1:15.5)</option>
+                      <option value="b75_4p">B75 4 Pulsos Claridad (1:16)</option>
+                      <option value="b75_mel">B75 2 Vertidos Alta Dulzura (1:15)</option>
+                    </optgroup>
+                    <optgroup label="AeroPress">
+                      <option value="aeropress">AeroPress Inmersión Clásica (1:13)</option>
+                      <option value="ap_hoff">AeroPress Hoffmann Estándar (1:18)</option>
+                      <option value="ap_inv">AeroPress Invertido Concentrado (1:10)</option>
+                      <option value="ap_ice">AeroPress Iced / Flash Brew (1:14)</option>
+                    </optgroup>
+                    <optgroup label="Otro">
+                      <option value="custom">Libre / Personalizado</option>
+                    </optgroup>
+                  </select>
+                </div>
+                <div class="po-field">
+                  <label for="poDoseInp">Café (g)</label>
+                  <input type="number" id="poDoseInp" name="poDose" step="any" min="5" max="75" value="15.0"
+                    oninput="actualizarPreviewDescuentoPourover(); cambiarRecetaFiltrado(false, true);"
+                    onchange="cambiarRecetaFiltrado(false)">
+                </div>
+                <div class="po-field">
+                  <label for="poWaterInp">Agua (g)</label>
+                  <input type="number" id="poWaterInp" name="poWater" step="any" min="50" max="1500" value="240"
+                    oninput="enviarConfigPourover(true)" onchange="enviarConfigPourover()">
+                </div>
+              </div>
+
+              <div id="poIcedBox" class="po-iced-row">
+                <div class="po-iced-row-top">
+                  <label class="ikape-switch-item po-iced-switch" for="poIcedSwitch">
+                    <input id="poIcedSwitch" type="checkbox" switch onchange="alternarModoHieloPourover()">
+                    <span>🧊 Con hielo (Flash Brew)</span>
+                  </label>
+                  <select id="poIcePctSel" class="po-ice-pct-sel" onchange="cambiarModoHieloPourover()" hidden>
+                    <option value="35">35% Hielo · 65% Cal.</option>
+                    <option value="40" selected>40% Hielo · 60% Cal.</option>
+                    <option value="45">45% Hielo · 55% Cal.</option>
+                    <option value="50">50% Hielo · 50% Cal.</option>
+                  </select>
+                </div>
+                <div id="poIcedSplitInfo" class="po-iced-split" hidden></div>
+              </div>
+
+              <div id="poRecipeMetaTip" class="po-meta-tip">
+                🌡️ 93°C · Molienda media-fina · Cónico limpio y balanceado
+              </div>
+            </div>
+
+            <!-- SECCIÓN MOLINILLO -->
+            <div id="poGrinderBox" class="po-setup-section po-grinder-integrated">
+              <div class="po-field-grid po-two-col">
+                <div class="po-field">
+                  <label for="poGrinderSel">⚙️ Molinillo</label>
+                  <select id="poGrinderSel" name="poGrinder">
+                    <option value="df54">Turin DF54 (0–90)</option>
+                    <option value="m40">Mischief M40 RedClix</option>
+                    <option value="r3">MHW-3BOMBER R3</option>
+                    <option value="whirly">Timemore Whirly 01S</option>
+                  </select>
+                </div>
+                <div class="po-field">
+                  <label for="poRoastOverrideSel">🔥 Tueste</label>
+                  <select id="poRoastOverrideSel" name="poRoastOverride">
+                    <option value="auto">Auto (bolsa)</option>
+                    <option value="Claro">Claro (-6% fino)</option>
+                    <option value="Medio">Medio (base)</option>
+                    <option value="Oscuro">Oscuro (+8% grueso)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="po-grind-hero">
+                <div class="po-grind-hero-info">
+                  <div id="poActiveGrindVal" class="po-grind-hero-val">58</div>
+                  <div id="poActiveGrindEq" class="po-grind-hero-eq">5,8 en escala 0,0–9,0</div>
+                  <div id="poActiveGrindRange" class="po-grind-hero-range">Rango: 54–64</div>
+                </div>
+                <div class="po-grind-hero-ctrl">
+                  <button type="button" id="btnPoGrindMinus" class="ikape-mini-btn po-grind-step-btn"
+                    aria-label="Ajustar molienda más fina">−</button>
+                  <button type="button" id="btnPoGrindPlus" class="ikape-mini-btn po-grind-step-btn"
+                    aria-label="Ajustar molienda más gruesa">+</button>
+                  <button type="button" id="btnPoResetGrindOffset" class="ikape-mini-btn po-grind-step-btn" hidden
+                    title="Restaurar ajuste sugerido base">↺</button>
+                </div>
+              </div>
+
+              <div id="poGrindAdjustTags" class="po-grind-tags"></div>
+              <div class="po-grind-foot">
+                <span id="poActiveGrindMeta">Planas 54 mm · ~8–11 µm/pt</span>
+                <span id="poGrindOffsetBadge" class="po-offset-chip" hidden></span>
+              </div>
+            </div>
+
+            <!-- DRAWER AVANZADO COLAPSADO POR DEFECTO -->
+            <details id="poAdvancedDeckDetails" class="po-drawer">
+              <summary>⚙️ Balanza, stock y exportar</summary>
+              <div class="po-drawer-body">
+                <div class="po-field">
+                  <label for="poScaleSourceSel">Balanza para vertido</label>
+                  <select id="poScaleSourceSel" onchange="cambiarBalanzaPourover()">
+                    <option value="auto" selected>Auto (BLE Directo, IKAPE .190 o Timemore .189)</option>
+                    <option value="webble">BLE Directo en navegador (Timemore / IKAPE)</option>
+                    <option value="ikape">Balanza IKAPE (.190)</option>
+                    <option value="timemore">Balanza Timemore (.189)</option>
+                  </select>
+                </div>
+                <button type="button" class="ikape-mini-btn po-drawer-btn"
+                  onclick="reconectarHardwareEsp()">🔄 Reintentar ESP (.190 / .189)</button>
+
+                <div class="po-drawer-divider"></div>
+
+                <label class="ikape-switch-item po-drawer-switch" for="poAutoDeductSwitch">
+                  <input id="poAutoDeductSwitch" type="checkbox" switch checked>
+                  <span>Descontar grano al iniciar filtrado</span>
+                </label>
+                <div class="po-drawer-actions">
+                  <button type="button" id="btnPoDeductNow" class="ikape-mini-btn po-drawer-btn is-gold"
+                    onclick="descontarGramosBovedaPourover(true)">➖ Descontar 15.0g</button>
+                  <button type="button" class="ikape-mini-btn po-drawer-btn"
+                    onclick="cargarBovedaDesdeIkape(false)" title="Actualizar bolsas desde ESP32 IKAPE">🔄 Sync bóveda</button>
+                </div>
+
+                <button type="button" class="ikape-mini-btn po-drawer-btn is-gold"
+                  onclick="descargarCsvPourover()">📥 Descargar CSV Pour-Over</button>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. DOCK UNIFICADO DE HERRAMIENTAS SECUNDARIAS -->
+      <section id="poToolsDock" class="panel po-tools-dock" aria-label="Herramientas Pour-Over">
+        <div class="po-tools-tabs" role="tablist" aria-label="Secciones de herramientas Pour-Over">
+          <button type="button" class="po-tool-tab is-active" role="tab" id="poToolTabRecipes"
+            data-po-tool-tab="recipes" aria-selected="true" aria-controls="poToolPanelRecipes"
+            onclick="seleccionarTabHerramientasPourover('recipes')">
+            <span>📚 Recetas (.json)</span>
+          </button>
+          <button type="button" class="po-tool-tab" role="tab" id="poToolTabHistory"
+            data-po-tool-tab="history" aria-selected="false" aria-controls="poToolPanelHistory"
+            onclick="seleccionarTabHerramientasPourover('history')">
+            <span>📜 Historial &amp; IA</span>
+            <span id="poHistoryCountBadge" class="po-tab-badge">0</span>
+          </button>
+          <button type="button" class="po-tool-tab" role="tab" id="poToolTabWater"
+            data-po-tool-tab="water" aria-selected="false" aria-controls="poToolPanelWater"
+            onclick="seleccionarTabHerramientasPourover('water')">
+            <span>💧 Agua RO</span>
+            <span id="poWaterTdsBadge" class="po-tab-badge">~108 ppm</span>
+          </button>
+          <button type="button" class="po-tool-tab" role="tab" id="poToolTabGrinders"
+            data-po-tool-tab="grinders" aria-selected="false" aria-controls="poToolPanelGrinders"
+            onclick="seleccionarTabHerramientasPourover('grinders')">
+            <span>⚙️ 4 Molinillos</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: RECETAS (.JSON) -->
+        <div id="poToolPanelRecipes" class="po-tool-panel" role="tabpanel"
+          aria-labelledby="poToolTabRecipes" data-po-tool-panel="recipes">
+          <div id="poRecipeDropZone" class="po-recipe-upload-box">
+            <div class="po-recipe-upload-top">
+              <div>
+                <div class="po-recipe-upload-title">Importar receta Pour-Over (.json)</div>
+                <div class="po-recipe-upload-sub">Arrastra, sube o pega un .json: se sincroniza en PC, tablet y teléfono.</div>
+              </div>
+              <label class="ikape-mini-btn po-upload-btn">
+                ⬆️ Subir .json
+                <input type="file" id="poRecipeFileInp" accept=".json,application/json" hidden>
+              </label>
+            </div>
+            <div id="poRecipeLoadedStatus" class="po-recipe-loaded-status" hidden></div>
+            <details id="poRecipePasteDetails" class="po-recipe-paste-details">
+              <summary>📋 Pegar JSON directamente</summary>
+              <textarea id="poRecipePasteInp" rows="4" placeholder='{"schema":"esp-resso-pourover-recipe/v1", ...}'></textarea>
+              <button type="button" id="btnPoLoadPastedJson" class="ikape-mini-btn po-upload-btn"
+                style="inline-size:100%;">📥 Cargar JSON pegado</button>
+            </details>
+          </div>
+
+          <div id="poSavedRecipesWrap" class="po-saved-recipes-wrap">
+            <div class="po-saved-recipes-head">
+              <span id="poSavedRecipesTitle">📚 Recetas guardadas (0)</span>
+              <div class="po-saved-recipes-head-right">
+                <span id="poSavedRecipesSyncBadge" class="po-sync-badge" role="status">☁️ Nube</span>
+                <button type="button" id="btnRefreshSavedRecipes" class="ikape-mini-btn po-refresh-recipes-btn"
+                  aria-label="Sincronizar recetas guardadas desde la nube" title="Sincronizar desde la nube">🔄</button>
+              </div>
+            </div>
+            <div id="poSavedRecipesList" class="po-saved-recipes-list" role="list"
+              aria-label="Recetas Pour-Over guardadas en la web"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: HISTORIAL & IA -->
+        <div id="poToolPanelHistory" class="po-tool-panel" role="tabpanel"
+          aria-labelledby="poToolTabHistory" data-po-tool-panel="history" hidden>
+          <section id="poHistoryPanel" class="po-tool-inner" aria-label="Historial de Pour-Over">
+            <div class="po-tool-head">
+              <span class="po-tool-subhead">Filtrados guardados &amp; análisis con Gemini</span>
+              <div class="po-tool-head-actions">
+                <button type="button" class="ikape-mini-btn"
+                  onclick="sincronizarHistorialPourover(true)">🔄 Sync IKAPE (.190)</button>
+                <button type="button" class="ikape-mini-btn po-danger-btn"
+                  onclick="limpiarHistorialPourover()">🗑️ Vaciar</button>
+              </div>
+            </div>
+            <div class="gemini-po-sensory-bar" role="group" aria-label="Contexto sensorial opcional para analizar Pour-Over con Gemini">
+              <div class="gemini-po-sensory-field">
+                <label for="poGeminiTasteSel">✨ Feedback para IA Pour-Over</label>
+                <select id="poGeminiTasteSel" name="poGeminiTaste">
+                  <option value="">Sin calificar (solo curva)</option>
+                  <option value="sour">🍋 Agrio / salado (sub-extraído)</option>
+                  <option value="balanced">⚖️ Dulce / equilibrado</option>
+                  <option value="bitter_dry">🪵 Amargo / seco / astringente</option>
+                  <option value="watery_channel">💧 Aguado / canalizado</option>
+                </select>
+              </div>
+              <div class="gemini-po-sensory-field is-note">
+                <label for="poGeminiNoteInp">Observación del filtrado (opcional)</label>
+                <input type="text" id="poGeminiNoteInp" name="poGeminiNote" maxlength="180"
+                  placeholder="Ej. cama fangosa al final, 92°C, poco cuerpo, filtro Abaca">
+              </div>
+            </div>
+            <div id="poHistoryList" class="po-history-grid">
+              <div style="color:var(--muted); font-size:12px;">Sin filtrados guardados aún. Al terminar un Pour-Over se guardará aquí y en IKAPE (.190).</div>
+            </div>
+            <div id="poGeminiResultBox" class="gemini-result-box" hidden style="margin-top:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <strong id="poGeminiTitle" class="gemini-res-title">✨ Analista Pour-Over Gemini</strong>
+                <button type="button" class="ikape-mini-btn" style="font-size:11px;"
+                  onclick="document.getElementById('poGeminiResultBox').hidden=true;">✖ Ocultar</button>
+              </div>
+              <div id="poGeminiBody" style="margin-top:6px; font-size:12px; color:#e2e8f0; line-height:1.5;"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 3: AGUA RO & GOTARIOS -->
+        <div id="poToolPanelWater" class="po-tool-panel" role="tabpanel"
+          aria-labelledby="poToolTabWater" data-po-tool-panel="water" hidden>
+          <div class="po-tool-inner">
+            <div class="po-water-layout">
+              <div class="po-water-controls">
+                <div class="po-field">
+                  <label for="poWaterProfileSel">Perfil objetivo (base Ósmosis Inversa)</label>
+                  <select id="poWaterProfileSel" onchange="seleccionarPerfilAguaPourover()">
+                    <option value="clarity" selected>Filtrados Alta Claridad (39 KH / 69 GH · ~108 TDS)</option>
+                    <option value="floral">Filtrados Ligera / Floral (30 KH / 55 GH · ~85 TDS)</option>
+                    <option value="balanced">Filtrados Balance / Dulzor (40 KH / 80 GH · ~120 TDS)</option>
+                    <option value="espresso">Espresso RO Cero Sarro (45 KH / 65 GH · ~110 TDS)</option>
+                    <option value="custom">Personalizado (editar KH / GH)</option>
+                  </select>
+                </div>
+                <div class="po-field">
+                  <label for="poKettleVolInp">Volumen hervidor / tanque (ml)</label>
+                  <div class="po-vol-row">
+                    <input type="number" id="poKettleVolInp" step="any" min="100" max="5000" value="800"
+                      oninput="actualizarCalculadoraAguaPourover()">
+                    <div class="po-vol-presets">
+                      <button type="button" class="ikape-mini-btn po-preset-btn" onclick="fijarVolumenHervidor(300)">300</button>
+                      <button type="button" class="ikape-mini-btn po-preset-btn" onclick="fijarVolumenHervidor(500)">500</button>
+                      <button type="button" class="ikape-mini-btn po-preset-btn" onclick="fijarVolumenHervidor(600)">600</button>
+                      <button type="button" class="ikape-mini-btn po-preset-btn is-gold" onclick="fijarVolumenHervidor(800)">800</button>
+                      <button type="button" class="ikape-mini-btn po-preset-btn" onclick="fijarVolumenHervidor(1000)">1L</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="po-water-output">
+                <div id="poWaterDropsBox" class="po-water-drops-grid">
+                  <div class="po-drop-card is-kh">
+                    <div class="po-drop-label">Gotario A · Bicarbonato (KH)</div>
+                    <div id="poDropsAVal" class="po-drop-val">21 gotas</div>
+                    <div id="poDropsASub" class="po-drop-sub">~52.5 mg · ~39 ppm KH</div>
+                  </div>
+                  <div class="po-drop-card is-gh">
+                    <div class="po-drop-label">Gotario B · Epsom (GH)</div>
+                    <div id="poDropsBVal" class="po-drop-val">27 gotas</div>
+                    <div id="poDropsBSub" class="po-drop-sub">~135.0 mg · ~69 ppm GH</div>
+                  </div>
+                </div>
+                <div id="poWaterFormulaHint" class="po-water-hint">
+                  Agua base Ósmosis Inversa (0% calcio = 0 sarro en termobloque) · Stock A: 2,5 g/50 g · Stock B: 5 g/50 g.
+                </div>
+              </div>
+            </div>
+
+            <details id="poWaterAdvancedDetails" class="po-drawer">
+              <summary>🔧 Calibración avanzada (KH/GH objetivo, RO base y g/gota)</summary>
+              <div class="po-drawer-body">
+                <div class="po-field-grid">
+                  <div class="po-field">
+                    <label for="poTargetKhInp">Meta KH (ppm)</label>
+                    <input type="number" id="poTargetKhInp" step="any" min="0" max="150" value="39"
+                      oninput="marcarAguaPersonalizadaPourover()">
+                  </div>
+                  <div class="po-field">
+                    <label for="poTargetGhInp">Meta GH (ppm)</label>
+                    <input type="number" id="poTargetGhInp" step="any" min="0" max="250" value="69"
+                      oninput="marcarAguaPersonalizadaPourover()">
+                  </div>
+                  <div class="po-field">
+                    <label for="poBaseKhInp">Base RO KH (ppm)</label>
+                    <input type="number" id="poBaseKhInp" step="any" min="0" max="60" value="0"
+                      title="Dureza de carbonatos residual de tu ósmosis inversa (0 si RO pura)"
+                      oninput="actualizarCalculadoraAguaPourover()">
+                  </div>
+                  <div class="po-field">
+                    <label for="poBaseGhInp">Base RO GH (ppm)</label>
+                    <input type="number" id="poBaseGhInp" step="any" min="0" max="60" value="0"
+                      title="Dureza general residual de tu ósmosis inversa (0 si RO pura)"
+                      oninput="actualizarCalculadoraAguaPourover()">
+                  </div>
+                  <div class="po-field">
+                    <label for="poDropWeightInp">Calibración gotario (g/gota)</label>
+                    <div class="po-vol-row">
+                      <input type="number" id="poDropWeightInp" step="0.001" min="0.02" max="0.10" value="0.05"
+                        oninput="actualizarCalculadoraAguaPourover()">
+                      <div class="po-vol-presets">
+                        <button type="button" class="ikape-mini-btn po-preset-btn"
+                          onclick="document.getElementById('poDropWeightInp').value='0.05';actualizarCalculadoraAguaPourover();">0.05g</button>
+                        <button type="button" class="ikape-mini-btn po-preset-btn"
+                          onclick="document.getElementById('poDropWeightInp').value='0.04';actualizarCalculadoraAguaPourover();">0.04g</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- TAB 4: TABLA COMPARATIVA 4 MOLINILLOS -->
+        <div id="poToolPanelGrinders" class="po-tool-panel" role="tabpanel"
+          aria-labelledby="poToolTabGrinders" data-po-tool-panel="grinders" hidden>
+          <div id="poGrindersTablePanel" class="po-tool-inner">
+            <div class="po-tool-head">
+              <span id="poGrindersTableHeading" class="po-tool-subhead">Ajustes de molienda · Mis 4 molinillos</span>
+              <span id="poGrindersTableSub" class="po-tool-meta">DF54 · Mischief M40 RedClix · MHW-3BOMBER R3 · Timemore Whirly 01S</span>
             </div>
             <div tabindex="0" role="region" aria-labelledby="poGrindersTableHeading" class="table-wrapper">
               <table class="po-grinder-table">
@@ -555,360 +948,6 @@
               </table>
             </div>
           </div>
-        </div>
-
-        <div class="atelier-side-col">
-          <!-- SELECCIÓN DE GRANO DE LA BÓVEDA Y DESCUENTO DE STOCK -->
-          <div class="panel" style="display:flex; flex-direction:column; gap:12px;">
-            <div class="panel-title" style="margin-bottom:0;">GRANO DE BÓVEDA &amp; RECETA</div>
-
-            <div class="po-bean-box">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <label for="poBeanSel"
-                  style="font-size:11px; font-weight:700; color:var(--gold); text-transform:uppercase; letter-spacing:0.05em;">🫘
-                  Bolsa a Utilizar</label>
-                <button type="button" class="ikape-mini-btn"
-                  style="padding:2px 8px; min-block-size:24px; font-size:10px;" onclick="cargarBovedaDesdeIkape(false)"
-                  title="Actualizar bolsas desde ESP32 IKAPE">🔄 Sincronizar</button>
-              </div>
-              <select id="poBeanSel" name="poBeanId" class="report-select"
-                style="max-inline-size:none; inline-size:100%; min-block-size:38px;"
-                onchange="seleccionarGranoPourover()">
-                <option value="">Cargando bóveda de cafés...</option>
-              </select>
-              <div id="poBeanStockInfo"
-                style="font-size:11px; color:var(--muted); line-height:1.4; font-variant-numeric:tabular-nums;">
-                Selecciona un grano para descontar automáticamente los gramos de su bolsa.
-              </div>
-              <div class="atelier-stock-track" title="Stock restante en la bolsa seleccionada">
-                <div id="poBeanStockFill" class="atelier-stock-fill"></div>
-              </div>
-              <div
-                style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:4px; border-top:1px dashed var(--border);">
-                <label class="ikape-switch-item" for="poAutoDeductSwitch" style="min-block-size:32px; font-size:11px;">
-                  <input id="poAutoDeductSwitch" type="checkbox" switch checked>
-                  <span>Descontar al iniciar filtrado</span>
-                </label>
-                <button type="button" id="btnPoDeductNow" class="ikape-mini-btn"
-                  style="border-color:rgba(245,158,11,0.55); color:var(--gold); font-size:11px;"
-                  onclick="descontarGramosBovedaPourover(true)">➖ Descontar 15.0g ahora</button>
-              </div>
-            </div>
-
-            <div class="po-field-grid">
-              <div class="po-field" style="grid-column: 1 / -1;">
-                <div id="poRecipeDropZone" class="po-recipe-upload-box">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <div style="min-inline-size:0;">
-                      <div style="font-size:11px; font-weight:700; color:#ddd6fe;">📄 RECETAS POUR-OVER (.JSON)</div>
-                      <div style="font-size:10.5px; color:var(--muted);">Sube o pega un .json: se guarda en la web para PC, tablet y teléfono</div>
-                    </div>
-                    <label class="ikape-mini-btn"
-                      style="border-color:rgba(167,139,250,0.55); color:#ddd6fe; font-size:11px; cursor:pointer; display:inline-flex; align-items:center;">
-                      ⬆️ Subir .json
-                      <input type="file" id="poRecipeFileInp" accept=".json,application/json" hidden>
-                    </label>
-                  </div>
-                  <div id="poRecipeLoadedStatus" class="po-recipe-loaded-status" hidden></div>
-                  <div id="poSavedRecipesWrap" class="po-saved-recipes-wrap">
-                    <div class="po-saved-recipes-head">
-                      <span id="poSavedRecipesTitle">📚 Recetas guardadas (0)</span>
-                      <div class="po-saved-recipes-head-right">
-                        <span id="poSavedRecipesSyncBadge" class="po-sync-badge" role="status">☁️ Nube</span>
-                        <button type="button" id="btnRefreshSavedRecipes" class="ikape-mini-btn po-refresh-recipes-btn"
-                          aria-label="Sincronizar recetas guardadas desde la nube" title="Sincronizar desde la nube">🔄</button>
-                      </div>
-                    </div>
-                    <div id="poSavedRecipesList" class="po-saved-recipes-list" role="list"
-                      aria-label="Recetas Pour-Over guardadas en la web"></div>
-                  </div>
-                  <details id="poRecipePasteDetails" class="po-recipe-paste-details">
-                    <summary>📋 Pegar JSON directamente</summary>
-                    <textarea id="poRecipePasteInp" rows="4" placeholder='{"schema":"esp-resso-pourover-recipe/v1", ...}'></textarea>
-                    <button type="button" id="btnPoLoadPastedJson" class="ikape-mini-btn"
-                      style="border-color:rgba(167,139,250,0.55); color:#ddd6fe; width:100%;">📥 Cargar JSON pegado</button>
-                  </details>
-                </div>
-              </div>
-              <div class="po-field" style="grid-column: 1 / -1;">
-                <label for="poMethodSel">Método / Receta</label>
-                <select id="poMethodSel" name="poMethod" onchange="cambiarRecetaFiltrado(true)">
-                  <optgroup label="Hario V60">
-                    <option value="v60">V60 Clásico 4 Etapas (1:16)</option>
-                    <option value="v60_hoff">V60 Hoffmann 1 Taza (1:16.7)</option>
-                    <option value="v60_46">V60 Tetsu Kasuya 4:6 (1:15)</option>
-                  </optgroup>
-                  <optgroup label="Origami Dripper">
-                    <option value="origami">Origami Pulsos Dulces (1:15.5)</option>
-                    <option value="ori_wave">Origami Filtro Wave 3 Vertidos (1:16)</option>
-                    <option value="ori_clar">Origami Alta Claridad (1:16.5)</option>
-                  </optgroup>
-                  <optgroup label="Hario Switch (Híbrido)">
-                    <option value="sw_god">Switch Receta Dios / Kasuya (1:15)</option>
-                    <option value="sw_imm">Switch Inmersión Total (1:15)</option>
-                    <option value="sw_hyb">Switch Híbrido 50/50 (1:16)</option>
-                    <option value="sw_cc">Switch Coffee Chronicler (1:16)</option>
-                  </optgroup>
-                  <optgroup label="Timemore B75 (Cama Plana)">
-                    <option value="b75_fast">B75 Rápido Dulzor &amp; Balance (1:15.5)</option>
-                    <option value="b75_4p">B75 4 Pulsos Claridad (1:16)</option>
-                    <option value="b75_mel">B75 2 Vertidos Alta Dulzura (1:15)</option>
-                  </optgroup>
-                  <optgroup label="AeroPress">
-                    <option value="aeropress">AeroPress Inmersión Clásica (1:13)</option>
-                    <option value="ap_hoff">AeroPress Hoffmann Estándar (1:18)</option>
-                    <option value="ap_inv">AeroPress Invertido Concentrado (1:10)</option>
-                    <option value="ap_ice">AeroPress Iced / Flash Brew (1:14)</option>
-                  </optgroup>
-                  <optgroup label="Otro">
-                    <option value="custom">Libre / Personalizado</option>
-                  </optgroup>
-                </select>
-                <div id="poRecipeMetaTip"
-                  style="margin-top:6px; font-size:11px; color:#cbd5e1; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:8px; padding:6px 9px; line-height:1.35;">
-                  🌡️ 93°C · Molienda media-fina · Cónico limpio y balanceado
-                </div>
-              </div>
-              <div class="po-field">
-                <label for="poDoseInp">Café Molido (g)</label>
-                <input type="number" id="poDoseInp" name="poDose" step="any" min="5" max="75" value="15.0"
-                  oninput="actualizarPreviewDescuentoPourover(); cambiarRecetaFiltrado(false, true);"
-                  onchange="cambiarRecetaFiltrado(false)">
-              </div>
-              <div class="po-field">
-                <label for="poWaterInp">Agua Total Meta (g)</label>
-                <input type="number" id="poWaterInp" name="poWater" step="any" min="50" max="1500" value="240"
-                  oninput="enviarConfigPourover(true)" onchange="enviarConfigPourover()">
-              </div>
-              <div class="po-field" id="poIcedBox"
-                style="grid-column: 1 / -1; background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:8px 10px; gap:6px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                  <label class="ikape-switch-item" for="poIcedSwitch" style="min-block-size:28px; font-size:12px; color:#bae6fd; font-weight:700; text-transform:none; letter-spacing:0;">
-                    <input id="poIcedSwitch" type="checkbox" switch onchange="alternarModoHieloPourover()">
-                    <span>🧊 Con Hielo (Flash Brew)</span>
-                  </label>
-                  <select id="poIcePctSel" onchange="cambiarModoHieloPourover()" hidden
-                    style="min-block-size:30px; padding:4px 8px; font-size:11px; max-inline-size:170px; background:#14100d; color:#e0f2fe; border:1px solid rgba(56,189,248,0.45); border-radius:6px;">
-                    <option value="35">35% Hielo · 65% Cal.</option>
-                    <option value="40" selected>40% Hielo · 60% Cal.</option>
-                    <option value="45">45% Hielo · 55% Cal.</option>
-                    <option value="50">50% Hielo · 50% Cal.</option>
-                  </select>
-                </div>
-                <div id="poIcedSplitInfo" hidden
-                  style="font-size:11px; color:#e0f2fe; line-height:1.4; border-top:1px dashed rgba(56,189,248,0.25); padding-top:5px;">
-                </div>
-              </div>
-            </div>
-
-            <!-- MOLINILLO ACTIVO & CALIBRACIÓN POUR-OVER -->
-            <div id="poGrinderBox" class="po-grinder-box">
-              <div class="po-field-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
-                <div class="po-field">
-                  <label for="poGrinderSel">⚙️ Tu Molinillo</label>
-                  <select id="poGrinderSel" name="poGrinder">
-                    <option value="df54">Turin DF54 (0–90)</option>
-                    <option value="m40">Mischief M40 RedClix</option>
-                    <option value="r3">MHW-3BOMBER R3</option>
-                    <option value="whirly">Timemore Whirly 01S</option>
-                  </select>
-                </div>
-                <div class="po-field">
-                  <label for="poRoastOverrideSel">🔥 Tueste Grano</label>
-                  <select id="poRoastOverrideSel" name="poRoastOverride">
-                    <option value="auto">Auto (según bolsa)</option>
-                    <option value="Claro">Claro (-6% fino)</option>
-                    <option value="Medio">Medio (base)</option>
-                    <option value="Oscuro">Oscuro (+8% grueso)</option>
-                  </select>
-                </div>
-              </div>
-              <div class="po-grind-hero">
-                <div style="min-inline-size:0;">
-                  <div id="poActiveGrindVal" class="po-grind-hero-val">58</div>
-                  <div id="poActiveGrindEq" class="po-grind-hero-eq">5,8 en escala 0,0–9,0</div>
-                  <div id="poActiveGrindRange" class="po-grind-hero-range">Rango: 54–64</div>
-                </div>
-                <div class="po-grind-hero-ctrl">
-                  <button type="button" id="btnPoGrindMinus" class="ikape-mini-btn" aria-label="Ajustar molienda más fina">− Fino</button>
-                  <button type="button" id="btnPoGrindPlus" class="ikape-mini-btn" aria-label="Ajustar molienda más gruesa">+ Grueso</button>
-                  <button type="button" id="btnPoResetGrindOffset" class="ikape-mini-btn" hidden title="Restaurar ajuste sugerido base">↺</button>
-                </div>
-              </div>
-              <div id="poGrindAdjustTags" class="po-grind-tags"></div>
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span id="poActiveGrindMeta" style="font-size:10.5px; color:var(--muted);">Planas 54 mm · ~8–11 µm/pt</span>
-                <span id="poGrindOffsetBadge" class="po-offset-chip" hidden></span>
-              </div>
-            </div>
-
-            <div class="ctrl-section-label" style="margin-top:4px; display:flex; justify-content:space-between; align-items:center; gap:6px;">
-              <span>OPERACIÓN POUR-OVER</span>
-              <span id="poScaleLiveBadge" style="font-size:10px; color:#94a3b8; font-weight:700;">⚖️ Buscando balanza...</span>
-            </div>
-            <div class="po-field" style="margin-bottom:4px;">
-              <label for="poScaleSourceSel" style="font-size:10px;">Balanza para Vertido</label>
-              <select id="poScaleSourceSel" onchange="cambiarBalanzaPourover()">
-                <option value="auto" selected>Auto (BLE Directo, IKAPE .190 o Timemore .189)</option>
-                <option value="webble">BLE Directo en navegador (Timemore / IKAPE)</option>
-                <option value="ikape">Balanza IKAPE (.190)</option>
-                <option value="timemore">Balanza Timemore (.189)</option>
-              </select>
-            </div>
-            <div class="dual-btn-grid" style="margin-bottom:4px;">
-              <button type="button" id="btnPoDirectBle" class="ikape-mini-btn"
-                style="font-size:11px; border-color:rgba(56,189,248,0.45); color:#7dd3fc; padding:6px 8px;"
-                onclick="conectarBalanzaDirectaPourover()">📡 Conectar BLE Directo</button>
-              <button type="button" class="ikape-mini-btn"
-                style="font-size:11px; padding:6px 8px;"
-                onclick="reconectarHardwareEsp()">🔄 Reintentar ESP (.190/.189)</button>
-            </div>
-            <button type="button" id="btnPoBrewAssist" class="btn po-brew-assist-launch-btn" style="margin-bottom:4px;"
-              onclick="iniciarBrewAssistPourover()">🧭 BREW ASSIST (Grano → Jarra → Café → Auto)</button>
-            <button type="button" class="btn btn-hero-pump" style="margin-bottom:4px;"
-              onclick="comandoPourover('arm', true)">🎯 ARMAR AUTO-INICIO + TARE</button>
-            <button type="button" id="btnPoStartStop" class="btn"
-              style="border-color:rgba(56,189,248,0.55); color:#7dd3fc; margin-bottom:4px;"
-              onclick="alternarStartStopPourover()">▶ INICIAR MANUAL</button>
-            <div class="dual-btn-grid">
-              <button type="button" class="btn" style="font-size:12px;" onclick="tararBalanzaPourover()">⚖️ TARE
-                0.0g</button>
-              <button type="button" class="btn" style="font-size:12px;" onclick="comandoPourover('reset', false)">↺
-                REINICIAR</button>
-            </div>
-            <button type="button" class="btn"
-              style="margin-top:4px; margin-bottom:0; font-size:12px; color:#fde68a; border-color:rgba(245,158,11,0.45);"
-              onclick="descargarCsvPourover()">📥 DESCARGAR CSV POUR-OVER</button>
-          </div>
-
-          <!-- CALCULADORA DE MINERALIZACIÓN DE AGUA RO (GOTARIO A KH + GOTARIO B GH) -->
-          <div class="panel" style="display:flex; flex-direction:column; gap:10px;">
-            <div class="panel-title" style="margin-bottom:0; display:flex; justify-content:space-between; align-items:center;">
-              <span>💧 AGUA RO &amp; GOTARIOS (KH / GH)</span>
-              <span id="poWaterTdsBadge" style="font-size:10px; color:#7dd3fc; font-weight:700;">~108 ppm</span>
-            </div>
-
-            <div class="po-field-grid">
-              <div class="po-field" style="grid-column: 1 / -1;">
-                <label for="poWaterProfileSel">Perfil Objetivo (Agua base: Ósmosis Inversa)</label>
-                <select id="poWaterProfileSel" onchange="seleccionarPerfilAguaPourover()">
-                  <option value="clarity" selected>Filtrados Alta Claridad (39 KH / 69 GH · ~108 TDS)</option>
-                  <option value="floral">Filtrados Ligera / Floral (30 KH / 55 GH · ~85 TDS)</option>
-                  <option value="balanced">Filtrados Balance / Dulzor (40 KH / 80 GH · ~120 TDS)</option>
-                  <option value="espresso">Espresso RO Cero Sarro (45 KH / 65 GH · ~110 TDS)</option>
-                  <option value="custom">Personalizado (editar KH / GH)</option>
-                </select>
-              </div>
-              <div class="po-field" style="grid-column: 1 / -1;">
-                <label for="poKettleVolInp">Volumen Hervidor / Tanque (ml)</label>
-                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                  <input type="number" id="poKettleVolInp" step="any" min="100" max="5000" value="800"
-                    style="flex:1 1 90px;" oninput="actualizarCalculadoraAguaPourover()">
-                  <div style="display:flex; gap:4px; flex-wrap:wrap;">
-                    <button type="button" class="ikape-mini-btn" style="padding:3px 7px; font-size:10px;" onclick="fijarVolumenHervidor(300)">300</button>
-                    <button type="button" class="ikape-mini-btn" style="padding:3px 7px; font-size:10px;" onclick="fijarVolumenHervidor(500)">500</button>
-                    <button type="button" class="ikape-mini-btn" style="padding:3px 7px; font-size:10px;" onclick="fijarVolumenHervidor(600)">600</button>
-                    <button type="button" class="ikape-mini-btn" style="padding:3px 7px; font-size:10px; border-color:var(--accent); color:#fde68a;" onclick="fijarVolumenHervidor(800)">800</button>
-                    <button type="button" class="ikape-mini-btn" style="padding:3px 7px; font-size:10px;" onclick="fijarVolumenHervidor(1000)">1L</button>
-                  </div>
-                </div>
-              </div>
-              <div class="po-field">
-                <label for="poTargetKhInp">Meta KH (ppm)</label>
-                <input type="number" id="poTargetKhInp" step="any" min="0" max="150" value="39"
-                  oninput="marcarAguaPersonalizadaPourover()">
-              </div>
-              <div class="po-field">
-                <label for="poTargetGhInp">Meta GH (ppm)</label>
-                <input type="number" id="poTargetGhInp" step="any" min="0" max="250" value="69"
-                  oninput="marcarAguaPersonalizadaPourover()">
-              </div>
-              <div class="po-field">
-                <label for="poBaseKhInp">Base RO KH (ppm)</label>
-                <input type="number" id="poBaseKhInp" step="any" min="0" max="60" value="0"
-                  title="Dureza de carbonatos residual de tu ósmosis inversa (0 si RO pura)"
-                  oninput="actualizarCalculadoraAguaPourover()">
-              </div>
-              <div class="po-field">
-                <label for="poBaseGhInp">Base RO GH (ppm)</label>
-                <input type="number" id="poBaseGhInp" step="any" min="0" max="60" value="0"
-                  title="Dureza general residual de tu ósmosis inversa (0 si RO pura)"
-                  oninput="actualizarCalculadoraAguaPourover()">
-              </div>
-              <div class="po-field" style="grid-column: 1 / -1;">
-                <label for="poDropWeightInp">Calibración Gotario (g/gota)</label>
-                <div style="display:flex; gap:6px; align-items:center;">
-                  <input type="number" id="poDropWeightInp" step="0.001" min="0.02" max="0.10" value="0.05"
-                    style="flex:1 1 90px;" oninput="actualizarCalculadoraAguaPourover()">
-                  <button type="button" class="ikape-mini-btn" style="padding:3px 8px; font-size:10px;"
-                    onclick="document.getElementById('poDropWeightInp').value='0.05';actualizarCalculadoraAguaPourover();">0.05g</button>
-                  <button type="button" class="ikape-mini-btn" style="padding:3px 8px; font-size:10px;"
-                    onclick="document.getElementById('poDropWeightInp').value='0.04';actualizarCalculadoraAguaPourover();">0.04g</button>
-                </div>
-              </div>
-            </div>
-
-            <div id="poWaterDropsBox"
-              style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px;">
-              <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.35); border-radius:9px; padding:8px 10px;">
-                <div style="font-size:10px; font-weight:700; color:#fbbf24; text-transform:uppercase;">Gotario A · Bicarbonato (KH)</div>
-                <div id="poDropsAVal" style="font-size:20px; font-weight:800; color:#fef3c7; margin:2px 0;">21 gotas</div>
-                <div id="poDropsASub" style="font-size:10.5px; color:#cbd5e1;">~52.5 mg · ~39 ppm KH</div>
-              </div>
-              <div style="background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.35); border-radius:9px; padding:8px 10px;">
-                <div style="font-size:10px; font-weight:700; color:#38bdf8; text-transform:uppercase;">Gotario B · Epsom (GH)</div>
-                <div id="poDropsBVal" style="font-size:20px; font-weight:800; color:#e0f2fe; margin:2px 0;">27 gotas</div>
-                <div id="poDropsBSub" style="font-size:10.5px; color:#cbd5e1;">~135.0 mg · ~69 ppm GH</div>
-              </div>
-            </div>
-            <div id="poWaterFormulaHint" style="font-size:10.5px; color:var(--muted); line-height:1.35;">
-              Agua base Ósmosis Inversa (0% calcio = 0 sarro en termobloque) · Stock A: 2,5 g/50 g · Stock B: 5 g/50 g.
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- HISTORIAL PERSISTENTE POUR-OVER & ANÁLISIS GEMINI -->
-      <section id="poHistoryPanel" class="panel" style="margin-top:14px;" aria-label="Historial de Pour-Over">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span class="panel-title" style="margin:0;">📜 HISTORIAL DE FILTRADOS / POUR-OVER</span>
-            <span id="poHistoryCountBadge" class="phase-badge">0 guardados</span>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="ikape-mini-btn" style="font-size:11px;"
-              onclick="sincronizarHistorialPourover(true)">🔄 Sync IKAPE (.190)</button>
-            <button type="button" class="ikape-mini-btn" style="font-size:11px; color:#fca5a5; border-color:rgba(248,113,113,0.4);"
-              onclick="limpiarHistorialPourover()">🗑️ Vaciar</button>
-          </div>
-        </div>
-        <div class="gemini-po-sensory-bar" role="group" aria-label="Contexto sensorial opcional para analizar Pour-Over con Gemini">
-          <div class="gemini-po-sensory-field">
-            <label for="poGeminiTasteSel">✨ Feedback para IA Pour-Over</label>
-            <select id="poGeminiTasteSel" name="poGeminiTaste">
-              <option value="">Sin calificar (solo curva)</option>
-              <option value="sour">🍋 Agrio / salado (sub-extraído)</option>
-              <option value="balanced">⚖️ Dulce / equilibrado</option>
-              <option value="bitter_dry">🪵 Amargo / seco / astringente</option>
-              <option value="watery_channel">💧 Aguado / canalizado</option>
-            </select>
-          </div>
-          <div class="gemini-po-sensory-field is-note">
-            <label for="poGeminiNoteInp">Observación del filtrado (opcional)</label>
-            <input type="text" id="poGeminiNoteInp" name="poGeminiNote" maxlength="180"
-              placeholder="Ej. cama fangosa al final, 92°C, poco cuerpo, filtro Abaca">
-          </div>
-        </div>
-        <div id="poHistoryList" class="po-history-grid">
-          <div style="color:var(--muted); font-size:12px;">Sin filtrados guardados aún. Al terminar un Pour-Over se guardará aquí y en IKAPE (.190).</div>
-        </div>
-        <div id="poGeminiResultBox" class="gemini-result-box" hidden style="margin-top:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <strong id="poGeminiTitle" class="gemini-res-title">✨ Analista Pour-Over Gemini</strong>
-            <button type="button" class="ikape-mini-btn" style="font-size:11px;"
-              onclick="document.getElementById('poGeminiResultBox').hidden=true;">✖ Ocultar</button>
-          </div>
-          <div id="poGeminiBody" style="margin-top:6px; font-size:12px; color:#e2e8f0; line-height:1.5;"></div>
         </div>
       </section>
     </section>

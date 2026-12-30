@@ -469,6 +469,10 @@ function seleccionarPerfilAguaPourover() {
     if (khEl) khEl.value = String(prof.kh);
     if (ghEl) ghEl.value = String(prof.gh);
   }
+  if (pid === 'custom') {
+    const det = document.getElementById('poWaterAdvancedDetails');
+    if (det) det.open = true;
+  }
   actualizarCalculadoraAguaPourover();
 }
 
@@ -497,7 +501,7 @@ function actualizarCalculadoraAguaPourover() {
   if (aSub) aSub.textContent = `~${res.totalMgA.toFixed(1)} mg · ~${res.actualKh} ppm KH (${res.khPerDrop.toFixed(1)}/gota)`;
   if (bVal) bVal.textContent = `${res.dropsB} ${res.dropsB === 1 ? 'gota' : 'gotas'}`;
   if (bSub) bSub.textContent = `~${res.totalMgB.toFixed(1)} mg · ~${res.actualGh} ppm GH (${res.ghPerDrop.toFixed(1)}/gota)`;
-  if (tdsBadge) tdsBadge.textContent = `RO + gotas ≈ ${res.approxTds} ppm TDS`;
+  if (tdsBadge) tdsBadge.textContent = `~${res.approxTds} ppm`;
   if (hintEl) {
     const baseTxt = (res.baseKh > 0 || res.baseGh > 0) ? `Base RO ${res.baseKh}/${res.baseGh} ppm` : 'Agua base RO (0 sarro CaCO3)';
     hintEl.textContent = `${baseTxt} · ${res.volMl} ml · Gotero ${res.dropG.toFixed(3).replace(/0$/, '')} g/gota (${res.mgPerDropA.toFixed(1)} mg A / ${res.mgPerDropB.toFixed(1)} mg B)`;
@@ -723,6 +727,55 @@ function descontarGramosBovedaPourover(manual = false) {
     });
 }
 
+const PO_TOOL_TABS = ['recipes', 'history', 'water', 'grinders'];
+
+function seleccionarTabHerramientasPourover(tabId, opts = {}) {
+  const target = PO_TOOL_TABS.includes(tabId) ? tabId : 'recipes';
+  try { localStorage.setItem('po_tools_tab', target); } catch { }
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('[data-po-tool-tab]').forEach((btn) => {
+      const isAct = btn.getAttribute('data-po-tool-tab') === target;
+      btn.classList.toggle('is-active', isAct);
+      btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      btn.tabIndex = isAct ? 0 : -1;
+    });
+    document.querySelectorAll('[data-po-tool-panel]').forEach((panel) => {
+      panel.hidden = (panel.getAttribute('data-po-tool-panel') !== target);
+    });
+    if (opts.scroll) {
+      document.getElementById('poToolsDock')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    if (opts.focus) {
+      document.querySelector(`[data-po-tool-tab="${target}"]`)?.focus();
+    }
+  }
+  return target;
+}
+
+(function initPoToolsTabsKeyboard() {
+  if (typeof document === 'undefined') return;
+  const bar = document.querySelector('#poToolsDock .po-tools-tabs');
+  if (!bar) return;
+  bar.addEventListener('keydown', (e) => {
+    const idx = PO_TOOL_TABS.findIndex((t) =>
+      document.querySelector(`[data-po-tool-tab="${t}"]`) === document.activeElement
+    );
+    if (idx < 0) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const step = e.key === 'ArrowRight' ? 1 : -1;
+      const next = PO_TOOL_TABS[(idx + step + PO_TOOL_TABS.length) % PO_TOOL_TABS.length];
+      seleccionarTabHerramientasPourover(next, { focus: true });
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      seleccionarTabHerramientasPourover(PO_TOOL_TABS[0], { focus: true });
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      seleccionarTabHerramientasPourover(PO_TOOL_TABS[PO_TOOL_TABS.length - 1], { focus: true });
+    }
+  });
+})();
+
 function setMainView(view) {
   const target = (view === 'pourover') ? 'pourover' : 'espresso';
   currentMainView = target;
@@ -757,6 +810,7 @@ function setMainView(view) {
     if (scaleSel && savedScale) scaleSel.value = savedScale;
     actualizarTipRecetaFiltrado(methEl ? methEl.value : 'v60');
     cargarConfigAguaPourover();
+    seleccionarTabHerramientasPourover(localStorage.getItem('po_tools_tab') || 'recipes');
     poblarSelectorGranosPourover();
     if (typeof reconectarHardwareEsp === 'function') reconectarHardwareEsp(true);
     if (typeof ikapeOnline !== 'undefined' && ikapeOnline) cargarBovedaDesdeIkape(true);
@@ -830,15 +884,15 @@ function actualizarBtnWebBlePourover() {
   const btn = document.getElementById('btnPoDirectBle');
   if (!btn) return;
   if (poWebBle.connecting) {
-    btn.textContent = '⏳ Conectando BLE...';
+    btn.textContent = '⏳ BLE...';
     btn.disabled = true;
   } else if (poWebBle.connected) {
-    btn.textContent = `🔌 Desconectar ${poWebBle.label}`;
+    btn.textContent = '🔌 Desconectar BLE';
     btn.style.borderColor = 'rgba(16,185,129,0.55)';
     btn.style.color = '#6ee7b7';
     btn.disabled = false;
   } else {
-    btn.textContent = '📡 Conectar BLE Directo';
+    btn.textContent = '📡 BLE Directo';
     btn.style.borderColor = 'rgba(56,189,248,0.45)';
     btn.style.color = '#7dd3fc';
     btn.disabled = false;
@@ -1492,19 +1546,19 @@ function renderizarVistaPourover(d) {
   if (st === 1) {
     badge.className = 'phase-badge is-adjust';
     badge.innerText = '🎯 ARMADO (AUTO)';
-    btnSS.innerText = '▶ INICIAR YA';
+    btnSS.innerText = '▶ Iniciar ya';
   } else if (st === 2) {
     badge.className = 'phase-badge is-live';
     badge.innerText = '● FILTRANDO';
-    btnSS.innerText = '⏹ FINALIZAR';
+    btnSS.innerText = '⏹ Finalizar';
   } else if (st === 3) {
     badge.className = 'phase-badge is-good';
     badge.innerText = '✔ TERMINADO';
-    btnSS.innerText = '▶ REANUDAR';
+    btnSS.innerText = '▶ Reanudar';
   } else {
     badge.className = 'phase-badge';
     badge.innerText = 'LISTO';
-    btnSS.innerText = '▶ INICIAR MANUAL';
+    btnSS.innerText = '▶ Iniciar';
   }
 
   const stages = obtenerEtapasFiltrado(method, dose, split.totalWater, split);
@@ -2211,7 +2265,9 @@ function limpiarHistorialPourover() {
 function renderizarHistorialPourover() {
   const grid = document.getElementById('poHistoryList');
   const badge = document.getElementById('poHistoryCountBadge');
-  if (badge) badge.textContent = `${poHistoryItems.length} guardado${poHistoryItems.length === 1 ? '' : 's'}`;
+  if (badge) badge.textContent = badge.classList.contains('po-tab-badge')
+    ? String(poHistoryItems.length)
+    : `${poHistoryItems.length} guardado${poHistoryItems.length === 1 ? '' : 's'}`;
   if (!grid) return;
   if (poHistoryItems.length === 0) {
     grid.innerHTML = '<div style="color:var(--muted); font-size:12px;">Sin filtrados guardados aún. Al terminar un Pour-Over se guardará aquí y en IKAPE (.190).</div>';

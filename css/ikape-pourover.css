@@ -2316,3 +2316,881 @@ input[type="checkbox"][switch]:focus-visible,
     transition: inline-size 0.15s ease-out;
   }
 }
+
+/* =========================================================================
+   POUR-OVER STUDIO REDESIGN ("BARISTA FLOW")
+   Interfaz simplificada, jerarquizada y responsiva (Warm Specialty Atelier)
+   ========================================================================= */
+
+.po-studio-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 2px 2px 0;
+}
+
+.po-studio-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+.po-studio-title {
+  margin: 0;
+  font-size: clamp(20px, 2.4vw, 24px);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  line-height: 1.1;
+}
+
+.po-scale-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.po-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.po-header-actions .header-pill-btn {
+  padding: 6px 11px;
+  min-block-size: 34px;
+  font-size: 11.5px;
+  border-radius: 999px;
+}
+
+.po-pill-ble {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+/* Barra unificada de telemetría (4 celdas en escritorio, 2×2 en móvil) */
+.po-telemetry-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: color-mix(in oklab, var(--panel) 94%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+}
+
+@media (min-width: 760px) {
+  .po-telemetry-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.po-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 15px;
+  min-inline-size: 0;
+  border-inline-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--border);
+}
+
+@media (max-width: 759px) {
+  .po-metric-cell:nth-child(2n) {
+    border-inline-end: none;
+  }
+  .po-metric-cell:nth-child(n + 3) {
+    border-block-end: none;
+  }
+}
+
+@media (min-width: 760px) {
+  .po-metric-cell {
+    border-block-end: none;
+  }
+  .po-metric-cell:last-child {
+    border-inline-end: none;
+  }
+}
+
+.po-metric-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.po-metric-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.po-metric-badge.is-green {
+  color: #34d399;
+}
+
+.po-metric-bean {
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  max-inline-size: 115px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.po-metric-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(23px, 2.5vw, 29px);
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.1;
+}
+
+.po-metric-val.is-green { color: #34d399; }
+.po-metric-val.is-blue { color: #38bdf8; }
+.po-metric-val.is-gold { color: var(--gold); }
+
+.po-metric-sub {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.po-metric-progress {
+  inline-size: 100%;
+  block-size: 4px;
+  border-radius: 999px;
+  background: #2b221c;
+  overflow: hidden;
+  margin-top: 3px;
+}
+
+.po-metric-progress-fill {
+  block-size: 100%;
+  inline-size: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  transition: inline-size 0.25s ease;
+}
+
+/* Workspace principal: Grid Areas (móvil: actions -> stage -> setup; escritorio: stage | actions/setup) */
+.po-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "actions"
+    "stage"
+    "setup";
+  gap: 14px;
+  align-items: start;
+  inline-size: 100%;
+}
+
+@media (min-width: 960px) {
+  .po-studio-grid {
+    grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "stage actions"
+      "stage setup";
+    gap: 14px 16px;
+  }
+}
+
+.po-action-dock {
+  grid-area: actions;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: color-mix(in oklab, var(--panel) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+.po-dock-hero-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.po-dock-sec-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.po-action-dock .btn {
+  margin-bottom: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.po-dock-primary {
+  padding: 12px 10px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+
+.po-dock-sec {
+  padding: 9px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 9px;
+}
+
+.po-dock-sec.is-accent {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #7dd3fc;
+}
+
+.po-brew-stage {
+  grid-area: stage;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.po-active-guide {
+  background: rgba(56, 189, 248, 0.06);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-inline-start: 3px solid #38bdf8;
+  border-radius: 10px;
+  padding: 11px 14px;
+  font-size: 12.5px;
+  color: #e0f2fe;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.po-chart-panel {
+  padding: 14px 16px;
+}
+
+.po-chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.po-chart-legend {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.po-chart-legend .is-water { color: #10b981; }
+.po-chart-legend .is-flow { color: #38bdf8; }
+.po-chart-legend .is-guide { color: #fbbf24; }
+
+.po-chart-wrap {
+  block-size: 265px;
+  position: relative;
+}
+
+.po-chart-canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  margin-top: 0;
+  background: #120e0c;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+/* Columna Setup unificada (sin cajas anidadas) */
+.po-setup-col {
+  grid-area: setup;
+  min-inline-size: 0;
+}
+
+.po-setup-card {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 16px 12px;
+}
+
+.po-setup-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.po-setup-section:first-child {
+  border-top: none;
+}
+
+.po-setup-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.po-setup-head label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.po-link-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  color: var(--gold);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 5px;
+}
+
+.po-link-btn:hover {
+  text-decoration: underline;
+}
+
+.po-link-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.po-setup-select {
+  max-inline-size: none;
+  inline-size: 100%;
+  min-block-size: 38px;
+}
+
+.po-stock-line {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.po-stock-thin {
+  block-size: 5px;
+  margin-top: 0;
+}
+
+.po-two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.po-iced-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(56, 189, 248, 0.05);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+}
+
+.po-iced-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.po-iced-switch {
+  min-block-size: 26px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #bae6fd;
+}
+
+.po-ice-pct-sel {
+  min-block-size: 28px;
+  padding: 3px 8px;
+  font-size: 11px;
+  max-inline-size: 165px;
+  background: #14100d;
+  color: #e0f2fe;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 6px;
+}
+
+.po-iced-split {
+  font-size: 11px;
+  color: #e0f2fe;
+  line-height: 1.35;
+  border-top: 1px dashed rgba(56, 189, 248, 0.22);
+  padding-top: 5px;
+}
+
+.po-meta-tip {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* Integración limpia del molinillo dentro de la tarjeta setup */
+.po-grinder-integrated {
+  background: transparent;
+  border-radius: 0;
+  padding-inline: 0;
+  border-color: var(--border);
+}
+
+.po-grinder-integrated .po-grind-hero {
+  background: rgba(251, 191, 36, 0.06);
+  border: 1px solid rgba(251, 191, 36, 0.2);
+  padding: 8px 11px;
+}
+
+.po-grind-hero-info {
+  min-inline-size: 0;
+}
+
+.po-grind-step-btn {
+  min-inline-size: 34px;
+  min-block-size: 34px;
+  padding: 4px 8px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.po-grind-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* Drawers / acordeones limpios */
+.po-drawer {
+  border-top: 1px solid var(--border);
+  margin-top: 2px;
+}
+
+.po-drawer > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 11px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.po-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.po-drawer > summary::after {
+  content: "";
+  inline-size: 7px;
+  block-size: 7px;
+  border-inline-end: 2px solid var(--muted);
+  border-block-end: 2px solid var(--muted);
+  rotate: 45deg;
+  margin-inline-end: 4px;
+  transition: rotate 0.16s ease;
+}
+
+.po-drawer[open] > summary::after {
+  rotate: -135deg;
+}
+
+.po-drawer > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.po-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-bottom: 6px;
+}
+
+.po-drawer-divider {
+  border-top: 1px dashed var(--border);
+  margin-block: 2px;
+}
+
+.po-drawer-switch {
+  min-block-size: 28px;
+  font-size: 12px;
+}
+
+.po-drawer-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.po-drawer-btn {
+  inline-size: 100%;
+  min-block-size: 34px;
+  font-size: 11.5px;
+  padding: 6px 10px;
+}
+
+.po-drawer-btn.is-gold {
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+
+/* Dock unificado de herramientas secundarias con pestañas */
+.po-tools-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 16px 16px;
+}
+
+.po-tools-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #3f332a transparent;
+}
+
+.po-tools-tabs::-webkit-scrollbar {
+  height: 4px;
+}
+
+.po-tools-tabs::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.po-tools-tabs::-webkit-scrollbar-thumb {
+  background: #3f332a;
+  border-radius: 999px;
+}
+
+.po-tool-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 7px 13px;
+  min-block-size: 36px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.po-tool-tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.po-tool-tab.is-active {
+  background: rgba(230, 126, 34, 0.16);
+  border-color: rgba(230, 126, 34, 0.55);
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.po-tool-tab:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.po-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.po-tool-tab.is-active .po-tab-badge {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
+}
+
+.po-tool-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.po-tool-panel[hidden] {
+  display: none !important;
+}
+
+.po-tool-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.po-tool-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.po-tool-subhead {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #e2e8f0;
+}
+
+.po-tool-meta {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.po-tool-head-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.po-danger-btn {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+/* Recetas guardadas en ancho completo (grilla responsiva) */
+.po-recipe-upload-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.po-recipe-upload-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ddd6fe;
+}
+
+.po-recipe-upload-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.po-upload-btn {
+  border-color: rgba(167, 139, 250, 0.55);
+  color: #ddd6fe;
+  font-size: 11.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 34px;
+  padding: 5px 12px;
+}
+
+.po-tools-dock .po-saved-recipes-wrap {
+  border-top: none;
+  padding-top: 0;
+  gap: 8px;
+}
+
+.po-tools-dock .po-saved-recipes-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  max-block-size: 320px;
+}
+
+/* Calculadora de agua RO en 2 columnas */
+.po-water-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (min-width: 780px) {
+  .po-water-layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
+
+.po-water-controls,
+.po-water-output {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.po-vol-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.po-vol-row input {
+  flex: 1 1 90px;
+}
+
+.po-vol-presets {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.po-preset-btn {
+  padding: 4px 8px;
+  min-block-size: 32px;
+  font-size: 11px;
+}
+
+.po-preset-btn.is-gold {
+  border-color: var(--accent);
+  color: #fde68a;
+}
+
+.po-water-drops-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.po-drop-card {
+  border-radius: 10px;
+  padding: 11px 12px;
+}
+
+.po-drop-card.is-kh {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.po-drop-card.is-gh {
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.po-drop-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.po-drop-card.is-kh .po-drop-label { color: #fbbf24; }
+.po-drop-card.is-gh .po-drop-label { color: #38bdf8; }
+
+.po-drop-val {
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  margin: 3px 0 2px;
+}
+
+.po-drop-card.is-kh .po-drop-val { color: #fef3c7; }
+.po-drop-card.is-gh .po-drop-val { color: #e0f2fe; }
+
+.po-drop-sub {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.po-water-hint {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.po-tools-dock .po-drawer {
+  margin-top: 4px;
+}
+
+@media (max-width: 520px) {
+  .po-dock-hero-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .po-water-drops-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .po-header-actions {
+    inline-size: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .po-header-actions .header-pill-btn {
+    justify-content: center;
+  }
+  .po-tools-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible;
+  }
+  .po-tool-tab {
+    justify-content: center;
+    padding: 7px 8px;
+    font-size: 11.5px;
+  }
+}

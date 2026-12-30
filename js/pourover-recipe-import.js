@@ -973,8 +973,8 @@ function _poImpUpdateEyebrow() {
   const eb = document.querySelector('#poImportedRecipePanel .po-imported-eyebrow');
   if (!eb) return;
   eb.textContent = poSavedRecipesSyncMode === 'local'
-    ? '💾 RECETA GUARDADA LOCAL (SIN CONEXIÓN A LA NUBE)'
-    : '☁️ RECETA GUARDADA EN LA WEB · PC, TABLET Y TELÉFONO';
+    ? '💾 Local'
+    : '☁️ Nube';
 }
 
 function renderizarBibliotecaRecetasPourover() {

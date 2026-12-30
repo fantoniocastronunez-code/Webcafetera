@@ -361,6 +361,12 @@ function _baGetGrinderReminder() {
   const imp = (typeof obtenerRecetaImportadaPourover === 'function')
     ? obtenerRecetaImportadaPourover()
     : null;
+  const activeValTxt = document.getElementById('poActiveGrindVal')?.textContent?.trim() || '';
+  const grinderSelEl = document.getElementById('poGrinderSel');
+  const activeNameTxt = grinderSelEl?.selectedOptions?.[0]?.textContent?.trim() || '';
+  if (activeValTxt && activeValTxt !== '--') {
+    return activeNameTxt ? `${activeNameTxt}: ${activeValTxt}` : activeValTxt;
+  }
   const primaryTxt = document.getElementById('poGrinderPrimaryVal')?.textContent?.trim() || '';
   const nameTxt = document.getElementById('poGrinderNameBadge')?.textContent?.trim() || '';
   if (primaryTxt && primaryTxt !== '--') {
