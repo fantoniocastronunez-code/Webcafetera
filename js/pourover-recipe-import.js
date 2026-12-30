@@ -1861,6 +1861,7 @@ function _poImpApplyCoachToDom(panel, coach, stages, curW, elapsedSec, curFlow, 
 
   panel.querySelectorAll('[data-stepper-idx]').forEach((btn) => {
     const idx = Number(btn.getAttribute('data-stepper-idx'));
+    const s = stages[idx];
     const isCurrent = idx === coach.idx;
     const isDone = (coach.phase === 'done') || (idx < coach.idx && coach.phase !== 'preview');
     const isWaiting = isCurrent && coach.phase === 'waiting';
@@ -1869,7 +1870,26 @@ function _poImpApplyCoachToDom(panel, coach, stages, curW, elapsedSec, curFlow, 
     btn.classList.toggle('is-waiting', isWaiting);
     if (isCurrent) btn.setAttribute('aria-current', 'step');
     else btn.removeAttribute('aria-current');
+    if (s) {
+      const bEl = btn.querySelector('b');
+      const nextMeta = s.pourG > 0 ? `${s.targetW}g` : _poImpFmtSec(s.endSec);
+      if (bEl && bEl.textContent !== nextMeta) bEl.textContent = nextMeta;
+    }
   });
+
+  const dosePillEl = panel.querySelector('[data-rec-pill="dose"]');
+  if (dosePillEl && poImportedRecipe) {
+    const dVal = (typeof document !== 'undefined' && parseFloat(String(document.getElementById('poDoseInp')?.value || '').replace(',', '.'))) || poImportedRecipe.brew.doseG;
+    const wVal = (typeof document !== 'undefined' && parseFloat(String(document.getElementById('poWaterInp')?.value || '').replace(',', '.'))) || poImportedRecipe.brew.totalWaterG;
+    const sp = (typeof obtenerBalanceHieloPourover === 'function')
+      ? obtenerBalanceHieloPourover(poImportedRecipe.method.baseMethod, dVal, wVal)
+      : { iced: poImportedRecipe.brew.iced, pourWater: wVal, iceWater: poImportedRecipe.brew.iceWaterG, totalWater: wVal };
+    const ratioLive = (sp.totalWater / Math.max(1, dVal)).toFixed(1).replace(/\.0$/, '');
+    const pillTxt = sp.iced
+      ? `🧊 ${dVal}g → ${sp.pourWater}g + ${sp.iceWater}g hielo`
+      : `⚖️ ${dVal}g → ${sp.totalWater}g (1:${ratioLive})`;
+    if (dosePillEl.textContent !== pillTxt) dosePillEl.textContent = pillTxt;
+  }
 
   panel.querySelectorAll('tr[data-stage-idx]').forEach((tr) => {
     const idx = Number(tr.getAttribute('data-stage-idx'));
@@ -1941,7 +1961,7 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
   const compactPills = [];
   if (r.method.dripper) compactPills.push(`<span class="po-imported-pill">🫖 ${_poImpEscapeHtml(r.method.dripper)}</span>`);
   if (r.brew.tempC !== null) compactPills.push(`<span class="po-imported-pill">🌡️ ${_poImpEscapeHtml(`${r.brew.tempC}°C`)}</span>`);
-  compactPills.push(`<span class="po-imported-pill">${split.iced
+  compactPills.push(`<span class="po-imported-pill" data-rec-pill="dose">${split.iced
     ? `🧊 ${_poImpEscapeHtml(`${r.brew.doseG}g → ${split.pourWater}g + ${split.iceWater}g hielo`)}`
     : `⚖️ ${_poImpEscapeHtml(`${r.brew.doseG}g → ${split.totalWater}g (1:${r.brew.ratio})`)}`}</span>`);
   if (gIdForPill && r.grinders[gIdForPill]) {
@@ -2168,6 +2188,8 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
       </div>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <span class="po-imported-eyebrow">${syncTagTxt}</span>
+        <button type="button" class="ikape-mini-btn" style="color:#7dd3fc; border-color:rgba(56,189,248,0.5); min-block-size:28px; padding:3px 9px; font-size:11px;"
+          onclick="iniciarBrewAssistPourover()">🧭 Brew Assist</button>
         <button type="button" class="ikape-mini-btn" style="color:#fca5a5; border-color:rgba(248,113,113,0.45); min-block-size:28px; padding:3px 9px; font-size:11px;"
           onclick="limpiarRecetaImportadaPourover(false)">✖ Cerrar</button>
       </div>

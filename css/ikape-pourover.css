@@ -1943,3 +1943,248 @@ input[type="checkbox"][switch]:focus-visible,
   font-size: 10px;
   white-space: nowrap;
 }
+
+/* --- BREW ASSIST (JARRA -> TARA -> CAFÉ -> RATIO -> 1ER CHORRO) --- */
+.po-brew-assist-launch-btn {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.12);
+  color: #e0f2fe;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.po-brew-assist-launch-btn.is-active {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.24);
+  color: #f0f9ff;
+}
+
+.po-brew-assist-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 15px;
+  border-color: rgba(56, 189, 248, 0.65);
+  background: linear-gradient(180deg, rgba(14, 116, 144, 0.18), rgba(15, 13, 18, 0.96));
+}
+
+.po-brew-assist-card[hidden] {
+  display: none !important;
+}
+
+.po-brew-assist-card.is-step-coffee {
+  border-color: rgba(251, 191, 36, 0.68);
+  background: linear-gradient(180deg, rgba(180, 83, 9, 0.18), rgba(15, 13, 18, 0.96));
+}
+
+.po-brew-assist-card.is-compact {
+  padding: 9px 13px;
+  border-color: rgba(16, 185, 129, 0.62);
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.16), rgba(15, 13, 18, 0.96));
+}
+
+.po-ba-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.po-ba-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.po-ba-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #7dd3fc;
+  text-transform: uppercase;
+}
+
+.po-brew-assist-card.is-step-coffee .po-ba-eyebrow {
+  color: #fde68a;
+}
+
+.po-ba-title {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.po-ba-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.po-ba-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(0, 0, 0, 0.24);
+  font-size: 10.5px;
+  color: #94a3b8;
+  min-inline-size: 0;
+}
+
+.po-ba-step span {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.po-ba-step b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.po-ba-step.is-current {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  color: #f0f9ff;
+}
+
+.po-ba-step.is-current span {
+  background: #38bdf8;
+  color: #082f49;
+}
+
+.po-ba-step.is-done {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.12);
+  color: #a7f3d0;
+}
+
+.po-ba-step.is-done span {
+  background: rgba(16, 185, 129, 0.35);
+  color: #ecfdf5;
+}
+
+.po-ba-body {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.po-ba-weight-wrap {
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.po-ba-weight-big {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 32px;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.1;
+}
+
+.po-ba-stable-track {
+  inline-size: 100%;
+  block-size: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.po-ba-stable-fill {
+  block-size: 100%;
+  inline-size: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #10b981);
+}
+
+.po-brew-assist-card.is-step-coffee .po-ba-stable-fill {
+  background: linear-gradient(90deg, #fbbf24, #10b981);
+}
+
+.po-ba-hint {
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.po-ba-calc-box {
+  flex: 0 1 250px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.po-ba-calc-box span {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.po-ba-calc-box strong {
+  font-size: 14px;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.po-ba-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.po-ba-ribbon {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.po-ba-ribbon-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.po-ba-ribbon-info strong {
+  color: #6ee7b7;
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .po-ba-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .po-ba-stable-fill {
+    transition: inline-size 0.15s ease-out;
+  }
+}

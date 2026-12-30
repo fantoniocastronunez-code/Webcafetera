@@ -1277,6 +1277,10 @@ function comandoPourover(action, withTare) {
   if (action === 'reset') {
     poHistorySavedForRun = false;
     poDeductedForRun = false;
+    if (typeof cancelarBrewAssistPourover === 'function' &&
+        !(typeof poBrewAssistInternalReset !== 'undefined' && poBrewAssistInternalReset)) {
+      cancelarBrewAssistPourover(true);
+    }
     actualizarPreviewDescuentoPourover();
     Object.assign(poLocal, {
       state: 0, tareOffset: 0, tareSettlingUntil: 0, startMs: 0, accumMs: 0,
@@ -1537,6 +1541,9 @@ function renderizarVistaPourover(d) {
 
   if (typeof actualizarEstadoVivoFichaRecetaImportada === 'function') {
     actualizarEstadoVivoFichaRecetaImportada(elapsed, st, stages, curW, curF);
+  }
+  if (typeof actualizarBrewAssistPourover === 'function') {
+    actualizarBrewAssistPourover(d, split);
   }
 
   dibujarCanvasPourover(d, stages, targetW);

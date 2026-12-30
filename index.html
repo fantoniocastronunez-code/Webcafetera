@@ -503,6 +503,9 @@
       <!-- WORKSPACE POUR-OVER: 65% GUÍA + ETAPAS + GRÁFICO | 35% GRANO + RECETA + CONTROLES -->
       <div class="atelier-workspace">
         <div class="atelier-main-col">
+          <section id="poBrewAssistCard" class="panel po-brew-assist-card" hidden
+            aria-label="Asistente Brew Assist guiado por balanza"></section>
+
           <section id="poImportedRecipePanel" class="panel po-imported-panel" hidden
             aria-label="Ficha de receta Pour-Over cargada"></section>
 
@@ -760,6 +763,8 @@
                 style="font-size:11px; padding:6px 8px;"
                 onclick="reconectarHardwareEsp()">🔄 Reintentar ESP (.190/.189)</button>
             </div>
+            <button type="button" id="btnPoBrewAssist" class="btn po-brew-assist-launch-btn" style="margin-bottom:4px;"
+              onclick="iniciarBrewAssistPourover()">🧭 BREW ASSIST (Jarra → Café → Auto)</button>
             <button type="button" class="btn btn-hero-pump" style="margin-bottom:4px;"
               onclick="comandoPourover('arm', true)">🎯 ARMAR AUTO-INICIO + TARE</button>
             <button type="button" id="btnPoStartStop" class="btn"
@@ -2184,6 +2189,7 @@
   <script defer src="js/pourover-recipe-import.js"></script>
   <script defer src="js/pourover-grinders.js"></script>
   <script defer src="js/pourover.js"></script>
+  <script defer src="js/pourover-brew-assist.js"></script>
   <script defer src="js/ikape-oled.js"></script>
   <script defer src="js/main.js"></script>
 </body>
