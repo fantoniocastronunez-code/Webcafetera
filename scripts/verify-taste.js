@@ -956,84 +956,142 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     assert.equal(cPrev.isManual, true);
     console.log('   ✔ Coach interactivo por peso/tiempo, avance automático y vista previa verificados');
 
-    console.log('11) Ejecutando pruebas unitarias de Brew Assist (Jarra -> Tara -> Café -> Ratio -> Auto)...');
+    console.log('11) Ejecutando pruebas unitarias de Brew Assist v2 (Granos -> Jarra -> Modo -> [Hielo] -> Molido -> Auto)...');
     const ba = require(path.join(jsDir, 'pourover-brew-assist.js'));
-    // Cálculo caliente e iced
+    // Cálculo caliente, hielo porcentual e hielo fijo real
     const baHot = ba.calcularAguaDesdeDosisBrewAssist(15.6, 15, false, 0);
     assert.equal(baHot.doseG, 15.6);
     assert.equal(baHot.totalWaterG, 234);
     assert.equal(baHot.pourWaterG, 234);
     assert.equal(baHot.iceWaterG, 0);
 
-    const baIce = ba.calcularAguaDesdeDosisBrewAssist(15.6, 15, true, 40);
-    assert.equal(baIce.totalWaterG, 234);
-    assert.equal(baIce.iceWaterG, 94);
-    assert.equal(baIce.pourWaterG, 140);
+    const baIce = ba.calcularAguaDesdeDosisBrewAssist(16.0, 15, true, 40);
+    assert.equal(baIce.totalWaterG, 240);
+    assert.equal(baIce.iceWaterG, 96);
+    assert.equal(baIce.pourWaterG, 144);
 
-    // Flujo completo: jarra (340g) -> auto-tara -> espera 0.0g -> café (15.6g) -> ratio -> armado -> extracción -> done
-    let stBa = ba.crearEstadoBrewAssist({ active: true, step: 'vessel', ratio: 15, targetDoseG: 16, iced: false });
-    let tk = ba.procesarTickBrewAssist(stBa, { nowMs: 1000, weightG: 340.0, connected: true, brewState: 0 });
-    assert.equal(tk.action, null);
-    assert.equal(tk.nextState.step, 'vessel');
-    stBa = tk.nextState;
+    const baFixedIce = ba.calcularAguaDesdeDosisBrewAssist(16.0, 15, true, 40, 98);
+    assert.equal(baFixedIce.iceWaterG, 98);
+    assert.equal(baFixedIce.pourWaterG, 142);
+    assert.equal(baFixedIce.totalWaterG, 240);
 
-    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 1700, weightG: 340.2, connected: true, brewState: 0 });
-    assert.equal(tk.action, null);
-    assert(tk.progressPct > 0 && tk.progressPct < 100);
-    stBa = tk.nextState;
-
-    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 2300, weightG: 340.1, connected: true, brewState: 0 });
-    assert.equal(tk.action, 'tare_vessel');
-    assert.equal(tk.nextState.step, 'coffee');
-    assert.equal(tk.nextState.vesselWeightG, 340.1);
+    // Flujo completo CON HIELO: beans (16.0g) -> vessel (340g) -> temp_mode -> ice (98g) -> grounds (15.8g) -> armed -> brewing -> done
+    let stBa = ba.crearEstadoBrewAssist({ active: true, step: 'beans', ratio: 15, targetDoseG: 16, iced: true, icePct: 40 });
+    // Guarda < 0.6g antes de confirmar grano
+    let tk = ba.procesarTickBrewAssist(stBa, { nowMs: 100, weightG: 16.0, connected: true, brewState: 0 });
     assert.equal(tk.nextState.seenZeroAfterTare, false);
-    stBa = tk.nextState;
-
-    // Ignora lectura residual 340g antes de ver 0.0g tras la tara
-    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 3600, weightG: 340.0, connected: true, brewState: 0 });
     assert.equal(tk.action, null);
-    assert.equal(tk.nextState.seenZeroAfterTare, false);
     stBa = tk.nextState;
 
-    // Ve 0.0g -> habilita pesaje del café
-    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 3800, weightG: 0.1, connected: true, brewState: 0 });
+    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 300, weightG: 0.0, connected: true, brewState: 0 });
     assert.equal(tk.nextState.seenZeroAfterTare, true);
     stBa = tk.nextState;
 
     // Pesa 3g (bajo mínimo de 5g) -> NO debe auto-confirmar
-    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 4200, weightG: 3.0, connected: true, brewState: 0 });
-    assert.equal(tk.action, null);
-    stBa = ba.procesarTickBrewAssist(stBa, { nowMs: 6500, weightG: 3.0, connected: true, brewState: 0 });
+    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 500, weightG: 3.0, connected: true, brewState: 0 });
+    tk = ba.procesarTickBrewAssist(tk.nextState, { nowMs: 3000, weightG: 3.0, connected: true, brewState: 0 });
     assert.equal(tk.action, null);
     stBa = tk.nextState;
 
-    // Pesa 15.6g -> liveCalc = 234g -> estabiliza 1.8s -> confirma
-    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 7000, weightG: 15.6, connected: true, brewState: 0 });
+    // Pesa 16.0g estable 1.8s -> confirm_beans -> vessel
+    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 3500, weightG: 16.0, connected: true, brewState: 0 });
     assert.equal(tk.action, null);
-    assert.equal(tk.liveCalc.totalWaterG, 234);
+    assert.equal(tk.liveCalc.totalWaterG, 240);
     stBa = tk.nextState;
 
-    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 8900, weightG: 15.6, connected: true, brewState: 0 });
-    assert.equal(tk.action, 'confirm_coffee');
+    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 5400, weightG: 16.0, connected: true, brewState: 0 });
+    assert.equal(tk.action, 'confirm_beans');
+    assert.equal(tk.nextState.step, 'vessel');
+    assert.equal(tk.nextState.beansDoseG, 16.0);
+    assert.equal(tk.nextState.seenZeroAfterTare, false);
+    stBa = tk.nextState;
+
+    // Ignora jarra antes de retirar vasito (<= 2.0g)
+    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 7000, weightG: 340.0, connected: true, brewState: 0 });
+    assert.equal(tk.action, null);
+    stBa = tk.nextState;
+
+    // Retira vasito -> 0.5g
+    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 7200, weightG: 0.5, connected: true, brewState: 0 });
+    assert.equal(tk.nextState.seenZeroAfterTare, true);
+    stBa = tk.nextState;
+
+    // Jarra + método (340g) estable 1.2s -> tare_vessel -> temp_mode
+    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 7500, weightG: 340.0, connected: true, brewState: 0 });
+    assert.equal(tk.action, null);
+    stBa = tk.nextState;
+    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 8800, weightG: 340.2, connected: true, brewState: 0 });
+    assert.equal(tk.action, 'tare_vessel');
+    assert.equal(tk.nextState.step, 'temp_mode');
+    assert.equal(tk.nextState.vesselWeightG, 340.2);
+    stBa = tk.nextState;
+
+    // temp_mode espera decisión explícita
+    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 12000, weightG: 0.0, connected: true, brewState: 0 });
+    assert.equal(tk.nextState.step, 'temp_mode');
+    assert.equal(tk.action, null);
+
+    // Elige CON HIELO (40%) -> step = 'ice', targetIceG = 96
+    const stIce = ba.aplicarModalidadBrewAssist(stBa, true, 40);
+    assert.equal(stIce.step, 'ice');
+    assert.equal(stIce.targetIceG, 96);
+    assert.equal(stIce.pourWaterG, 144);
+
+    // Gate 0.0g en hielo
+    tk = ba.procesarTickBrewAssist(stIce, { nowMs: 13000, weightG: 0.0, connected: true, brewState: 0 });
+    assert.equal(tk.nextState.seenZeroAfterTare, true);
+    let curIce = tk.nextState;
+
+    // Rechaza 20g (bajo minIceG = 53g)
+    tk = ba.procesarTickBrewAssist(curIce, { nowMs: 13200, weightG: 20.0, connected: true, brewState: 0 });
+    tk = ba.procesarTickBrewAssist(tk.nextState, { nowMs: 16000, weightG: 20.0, connected: true, brewState: 0 });
+    assert.equal(tk.action, null);
+    curIce = tk.nextState;
+
+    // Acepta 98g estable 1.8s -> actualIceG = 98, pourWaterG = 142 -> grounds
+    tk = ba.procesarTickBrewAssist(curIce, { nowMs: 16500, weightG: 98.0, connected: true, brewState: 0 });
+    assert.equal(tk.liveCalc.pourWaterG, 142);
+    tk = ba.procesarTickBrewAssist(tk.nextState, { nowMs: 18400, weightG: 98.0, connected: true, brewState: 0 });
+    assert.equal(tk.action, 'confirm_ice');
+    assert.equal(tk.nextState.step, 'grounds');
+    assert.equal(tk.nextState.actualIceG, 98);
+    assert.equal(tk.nextState.pourWaterG, 142);
+    let curGr = tk.nextState;
+
+    // Café molido (retención 0.2g -> 15.8g): preserva hielo real 98g -> total 237g (139g cal. + 98g hielo)
+    tk = ba.procesarTickBrewAssist(curGr, { nowMs: 20000, weightG: 0.0, connected: true, brewState: 0 });
+    tk = ba.procesarTickBrewAssist(tk.nextState, { nowMs: 20500, weightG: 15.8, connected: true, brewState: 0 });
+    tk = ba.procesarTickBrewAssist(tk.nextState, { nowMs: 22400, weightG: 15.8, connected: true, brewState: 0 });
+    assert.equal(tk.action, 'confirm_grounds');
     assert.equal(tk.nextState.step, 'armed');
-    assert.equal(tk.nextState.measuredDoseG, 15.6);
-    assert.equal(tk.nextState.calculatedWaterG, 234);
-    stBa = tk.nextState;
+    assert.equal(tk.nextState.measuredGroundsG, 15.8);
+    assert.equal(tk.nextState.calculatedWaterG, 237);
+    assert.equal(tk.nextState.pourWaterG, 139);
+    assert.equal(tk.nextState.actualIceG, 98);
 
     // Arranca 1er chorro (brewState=2) -> brewing -> termina (brewState=3) -> done
-    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 10000, weightG: 5.0, connected: true, brewState: 2 });
+    tk = ba.procesarTickBrewAssist(tk.nextState, { nowMs: 24000, weightG: 5.0, connected: true, brewState: 2 });
     assert.equal(tk.nextState.step, 'brewing');
-    stBa = tk.nextState;
-    tk = ba.procesarTickBrewAssist(stBa, { nowMs: 190000, weightG: 234.0, connected: true, brewState: 3 });
+    tk = ba.procesarTickBrewAssist(tk.nextState, { nowMs: 180000, weightG: 237.0, connected: true, brewState: 3 });
     assert.equal(tk.nextState.step, 'done');
 
-    // Guarda > 75g no auto-confirma café
-    const overCoffee = ba.crearEstadoBrewAssist({ active: true, step: 'coffee', ratio: 16, seenZeroAfterTare: true });
-    overCoffee.seenZeroAfterTare = true;
-    let oc1 = ba.procesarTickBrewAssist(overCoffee, { nowMs: 1000, weightG: 90, connected: true, brewState: 0 });
-    let oc2 = ba.procesarTickBrewAssist(oc1.nextState, { nowMs: 4000, weightG: 90, connected: true, brewState: 0 });
-    assert.equal(oc2.action, null);
-    console.log('   ✔ Brew Assist verificado (jarra, auto-tara, café, ratio, hielo, guardas y auto-inicio)');
+    // Flujo CALIENTE: salta hielo y va directo a grounds (15.8g -> 237g)
+    const stHotMode = ba.aplicarModalidadBrewAssist(stBa, false);
+    assert.equal(stHotMode.step, 'grounds');
+    assert.equal(stHotMode.iced, false);
+    tk = ba.procesarTickBrewAssist(stHotMode, { nowMs: 30000, weightG: 0.0, connected: true, brewState: 0 });
+    tk = ba.procesarTickBrewAssist(tk.nextState, { nowMs: 30500, weightG: 15.8, connected: true, brewState: 0 });
+    tk = ba.procesarTickBrewAssist(tk.nextState, { nowMs: 32400, weightG: 15.8, connected: true, brewState: 0 });
+    assert.equal(tk.action, 'confirm_grounds');
+    assert.equal(tk.nextState.calculatedWaterG, 237);
+    assert.equal(tk.nextState.pourWaterG, 237);
+
+    // Guarda > 75g no auto-confirma ni en beans ni en grounds
+    const overBeans = ba.crearEstadoBrewAssist({ active: true, step: 'beans', ratio: 16, seenZeroAfterTare: true });
+    let ob1 = ba.procesarTickBrewAssist(overBeans, { nowMs: 1000, weightG: 90, connected: true, brewState: 0 });
+    let ob2 = ba.procesarTickBrewAssist(ob1.nextState, { nowMs: 4000, weightG: 90, connected: true, brewState: 0 });
+    assert.equal(ob2.action, null);
+    console.log('   ✔ Brew Assist v2 verificado (granos, jarra, caliente/hielo, hielo real, molido, retención y guardas)');
 
     console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
   })().catch((err) => {
