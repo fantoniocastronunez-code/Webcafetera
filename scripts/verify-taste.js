@@ -61,6 +61,7 @@ const requiredIds = [
   'poSavedRecipesList',
   'poSavedRecipesSyncBadge',
   'btnRefreshSavedRecipes',
+  'btnSyncRecipesHmi',
   'quickGrindCard',
   'quickGrindInp',
   'btnQuickGrindDec',
@@ -1157,7 +1158,15 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     assert.equal(hmiPayload.stages[0].valve, 1);
     assert.equal(hmiPayload.stages[1].valve, 2);
     assert.equal(hmiPayload.waterHint, '39 KH / 69 GH');
-    console.log('   ✔ Tombstones Pour-Over, mantenimiento y payload HMI 7B verificados');
+    const fakeLib = Array.from({ length: 18 }, (_, i) => ({
+      id: `r_${i}`,
+      recipe: { ...hmiSample.recipe, id: `r_${i}`, title: `Receta ${i}` }
+    }));
+    const hmiLibPayload = poRecMod.construirPayloadBibliotecaHmi(fakeLib, 'r_2');
+    assert.equal(hmiLibPayload.activeId, 'r_2');
+    assert.equal(hmiLibPayload.recipes.length, 16);
+    assert.equal(hmiLibPayload.recipes[0].id, 'r_0');
+    console.log('   ✔ Tombstones Pour-Over, mantenimiento y biblioteca HMI 7B verificados');
 
     console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
   })().catch((err) => {

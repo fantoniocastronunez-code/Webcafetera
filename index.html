@@ -777,6 +777,10 @@
               <span id="poSavedRecipesTitle">📚 Recetas guardadas (0)</span>
               <div class="po-saved-recipes-head-right">
                 <span id="poSavedRecipesSyncBadge" class="po-sync-badge" role="status">☁️ Nube</span>
+                <button type="button" id="btnSyncRecipesHmi" class="ikape-mini-btn po-refresh-recipes-btn"
+                  onclick="enviarBibliotecaPouroverAHmi(true)"
+                  aria-label="Enviar biblioteca de recetas JSON a la pantalla HMI 7 pulgadas"
+                  title="Enviar todas tus recetas .json a la pantalla HMI 7&quot;">📺 HMI</button>
                 <button type="button" id="btnRefreshSavedRecipes" class="ikape-mini-btn po-refresh-recipes-btn"
                   aria-label="Sincronizar recetas guardadas desde la nube" title="Sincronizar desde la nube">🔄</button>
               </div>

@@ -1159,11 +1159,13 @@ async function guardarRecetaEnBibliotecaWeb(baseRecipe) {
     poSavedRecipesSyncMode = 'cloud';
     _poImpSaveLocalLibrary();
     renderizarBibliotecaRecetasPourover();
+    enviarBibliotecaPouroverAHmi(false);
     _poImpToast('☁️ Receta guardada en la web (PC, tablet y teléfono)', '#10b981');
     return true;
   } catch {
     poSavedRecipesSyncMode = 'local';
     renderizarBibliotecaRecetasPourover();
+    enviarBibliotecaPouroverAHmi(false);
     _poImpToast('💾 Guardada local (se sincronizará cuando la web esté en línea)', '#f59e0b');
     return false;
   }
@@ -1238,6 +1240,7 @@ async function sincronizarRecetasGuardadasWeb(manual = false, opts = {}) {
     poSavedRecipesSyncMode = 'cloud';
     _poImpSaveLocalLibrary();
     renderizarBibliotecaRecetasPourover();
+    enviarBibliotecaPouroverAHmi(false);
 
     if (opts.restoreActive && !poImportedRecipe) {
       const savedActiveId = _poImpGetActiveId();
@@ -1339,8 +1342,10 @@ async function eliminarRecetaGuardadaPourover(id) {
       _poImpSaveLocalLibrary();
       renderizarBibliotecaRecetasPourover();
     }
+    enviarBibliotecaPouroverAHmi(false);
     _poImpToast('🗑️ Receta eliminada de la web', '#94a3b8');
   } catch {
+    enviarBibliotecaPouroverAHmi(false);
     _poImpToast('Eliminada localmente — se sincronizará al reconectar con la nube', '#f59e0b');
   }
 }
@@ -2183,6 +2188,81 @@ function enviarRecetaPouroverAHmi(recipeOrPayload = null, manual = false) {
   });
 }
 
+function construirPayloadBibliotecaHmi(entries, activeId = '') {
+  const list = Array.isArray(entries) ? entries : [];
+  const recipes = [];
+  for (const entry of list) {
+    if (recipes.length >= 16) break;
+    const rawRec = entry && entry.recipe ? entry.recipe : entry;
+    const p = construirPayloadRecetaHmi(rawRec);
+    if (p && Array.isArray(p.stages) && p.stages.length > 0) {
+      if (entry && entry.id) p.id = String(entry.id).slice(0, 31);
+      p.isCustomJson = 1;
+      recipes.push(p);
+    }
+  }
+  return {
+    activeId: String(activeId || '').slice(0, 31),
+    recipes
+  };
+}
+
+let poHmiLibPushTimer = null;
+function enviarBibliotecaPouroverAHmi(manual = false) {
+  if (typeof fetch !== 'function') return Promise.resolve(false);
+  if (!poSavedRecipesLoadedLocal) {
+    poSavedRecipesCache = _poImpLoadLocalLibrary();
+    poSavedRecipesLoadedLocal = true;
+  }
+  const activeId = _poImpGetActiveId();
+  const payload = construirPayloadBibliotecaHmi(poSavedRecipesCache, activeId);
+  if (!payload || payload.recipes.length === 0) {
+    if (manual) _poImpToast('No hay recetas .json guardadas aún para enviar.', '#f59e0b');
+    return Promise.resolve(false);
+  }
+
+  const doPost = async () => {
+    const candidates = [];
+    if (typeof resolverUrlHmi7B === 'function') {
+      try {
+        const resolved = await resolverUrlHmi7B(false);
+        if (resolved) candidates.push(resolved);
+      } catch { }
+    }
+    if (!candidates.includes('http://OSTER-HMI-7B.local')) candidates.push('http://OSTER-HMI-7B.local');
+    if (!candidates.includes('http://192.168.1.122')) candidates.push('http://192.168.1.122');
+
+    for (const base of candidates) {
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 4500);
+        const resp = await fetch(`${base}/pouroverLibrary`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        });
+        clearTimeout(tid);
+        if (resp.ok) {
+          if (manual) _poImpToast(`📺 ${payload.recipes.length} recetas .json enviadas a HMI 7"`, '#10b981');
+          return true;
+        }
+      } catch { }
+    }
+    if (manual) _poImpToast('⚠️ No se pudo conectar con HMI 7"', '#f59e0b');
+    return false;
+  };
+
+  if (manual) return doPost();
+  if (poHmiLibPushTimer) clearTimeout(poHmiLibPushTimer);
+  return new Promise((resolve) => {
+    poHmiLibPushTimer = setTimeout(() => {
+      poHmiLibPushTimer = null;
+      doPost().then(resolve);
+    }, 650);
+  });
+}
+
 function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledStagesOverride = null, curWeight = 0, curFlow = 0) {
   const panel = document.getElementById('poImportedRecipePanel');
   if (!panel) return;
@@ -2591,6 +2671,9 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
       }
     }
     sincronizarRecetasGuardadasWeb(false, { restoreActive: true });
+    if (poSavedRecipesCache.length > 0) {
+      setTimeout(() => { enviarBibliotecaPouroverAHmi(false); }, 1800);
+    }
   };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', restoreActiveRecipeWhenReady, { once: true });
@@ -2610,6 +2693,7 @@ if (typeof module !== 'undefined' && module.exports) {
     prepararEntradaRecetaGuardada,
     fusionarBibliotecaRecetas,
     aplicarTombstonesBibliotecaRecetas,
-    construirPayloadRecetaHmi
+    construirPayloadRecetaHmi,
+    construirPayloadBibliotecaHmi
   };
 }
