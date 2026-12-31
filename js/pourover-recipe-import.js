@@ -1470,6 +1470,7 @@ function aplicarRecetaImportadaPourover(rawOrObj, opts = {}) {
   }
 
   _poImpSetActiveId(baseRecipe.id);
+  enviarRecetaPouroverAHmi(recipe, false);
   if (opts.saveToCloud !== false) {
     guardarRecetaEnBibliotecaWeb(baseRecipe);
   } else {
@@ -1556,6 +1557,7 @@ function aplicarVariacionRecetaImportada(patch = {}, opts = {}) {
   } finally {
     poImportingSyncLock = false;
   }
+  enviarRecetaPouroverAHmi(recipe, false);
 
   if (opts.focusSelector) {
     const focusEl = document.querySelector(`#poImportedRecipePanel ${opts.focusSelector}`);
@@ -2080,6 +2082,107 @@ function sincronizarMetaRecetaABoveda() {
   return true;
 }
 
+function construirPayloadRecetaHmi(recipe) {
+  if (!recipe || !recipe.brew) return null;
+  const b = recipe.brew;
+  const m = recipe.method || {};
+  const c = recipe.coffee || {};
+  const gNames = { df54: 'DF54', m40: 'M40', r3: 'R3', whirly: 'Whirly' };
+  const recG = (recipe.grinders && recipe.grinders.recommended) || 'df54';
+  const gObj = recipe.grinders && (recipe.grinders[recG] || recipe.grinders.df54 || recipe.grinders.m40 || recipe.grinders.r3 || recipe.grinders.whirly);
+  const gHint = gObj ? `${gNames[recG] || recG.toUpperCase()} ${gObj.value}` : '';
+  const wHint = (recipe.water && (recipe.water.khPpm !== null || recipe.water.ghPpm !== null))
+    ? `${recipe.water.khPpm ?? '-'} KH / ${recipe.water.ghPpm ?? '-'} GH`
+    : 'Agua RO';
+  const flowMin = (Array.isArray(b.flowRangeGs) && b.flowRangeGs.length >= 1) ? Number(b.flowRangeGs[0]) : 3.0;
+  const flowMax = (Array.isArray(b.flowRangeGs) && b.flowRangeGs.length >= 2) ? Number(b.flowRangeGs[1]) : Math.max(flowMin + 1.0, 4.5);
+  const rawStages = Array.isArray(recipe.stages) ? recipe.stages.slice(0, 10) : [];
+  const stages = rawStages.map((s) => ({
+    name: String(s.name || 'Etapa').slice(0, 27),
+    startSec: Math.max(0, Math.round(Number(s.startSec || 0))),
+    pourEndSec: Math.max(0, Math.round(Number(s.pourEndSec || s.startSec || 0))),
+    endSec: Math.max(0, Math.round(Number(s.endSec || (Number(s.startSec || 0) + 30)))),
+    pourG: Number(Number(s.pourG || 0).toFixed(1)),
+    targetW: Number(Number(s.targetW || 0).toFixed(1)),
+    valve: s.valve === 'open' ? 1 : (s.valve === 'closed' ? 2 : 0),
+    tempC: s.tempC !== null && s.tempC !== undefined ? Number(s.tempC) : Number(b.tempC || 93),
+    flowGs: String(s.flowGs || '').slice(0, 15),
+    technique: String(s.technique || '').slice(0, 35),
+    tip: String(s.tip || '').slice(0, 87)
+  }));
+  return {
+    isCustomJson: recipe.isCustomJson === false ? 0 : 1,
+    id: String(recipe.id || 'custom').slice(0, 31),
+    title: String(recipe.title || c.name || 'Receta Filtrados').slice(0, 47),
+    beanName: String(c.name || '').slice(0, 35),
+    dripper: String(m.dripper || m.id || 'V60').slice(0, 27),
+    methodId: String(m.id || 'custom').slice(0, 15),
+    doseG: Number(b.doseG || 15),
+    totalWaterG: Number(b.totalWaterG || 240),
+    pourWaterG: Number(b.pourWaterG || b.totalWaterG || 240),
+    iceWaterG: b.iced ? Number(b.iceWaterG || 0) : 0,
+    iced: b.iced ? 1 : 0,
+    icePct: b.iced ? Math.round(Number(b.icePct || 40)) : 0,
+    tempC: Number(b.tempC ?? 93),
+    targetTimeSec: Math.max(30, Math.round(Number(b.targetTimeSec || 165))),
+    flowMinGs: Number(flowMin.toFixed(1)),
+    flowMaxGs: Number(Math.max(flowMin, flowMax).toFixed(1)),
+    grinderHint: gHint.slice(0, 39),
+    waterHint: wHint.slice(0, 35),
+    stages
+  };
+}
+
+let poHmiPushTimer = null;
+function enviarRecetaPouroverAHmi(recipeOrPayload = null, manual = false) {
+  if (typeof fetch !== 'function') return Promise.resolve(false);
+  const src = recipeOrPayload || poImportedRecipe || poImportedRecipeBase;
+  if (!src) return Promise.resolve(false);
+  const payload = Array.isArray(src.stages) && src.brew ? construirPayloadRecetaHmi(src) : src;
+  if (!payload || !Array.isArray(payload.stages) || payload.stages.length === 0) return Promise.resolve(false);
+
+  const doPost = async () => {
+    const candidates = [];
+    if (typeof resolverUrlHmi7B === 'function') {
+      try {
+        const resolved = await resolverUrlHmi7B(false);
+        if (resolved) candidates.push(resolved);
+      } catch { }
+    }
+    if (!candidates.includes('http://OSTER-HMI-7B.local')) candidates.push('http://OSTER-HMI-7B.local');
+    if (!candidates.includes('http://192.168.1.122')) candidates.push('http://192.168.1.122');
+
+    for (const base of candidates) {
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 3000);
+        const resp = await fetch(`${base}/pouroverRecipe`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        });
+        clearTimeout(tid);
+        if (resp.ok) {
+          if (manual) _poImpToast('📺 Receta enviada a pantalla HMI 7"', '#10b981');
+          return true;
+        }
+      } catch { }
+    }
+    if (manual) _poImpToast('⚠️ No se pudo conectar con HMI 7"', '#f59e0b');
+    return false;
+  };
+
+  if (manual) return doPost();
+  if (poHmiPushTimer) clearTimeout(poHmiPushTimer);
+  return new Promise((resolve) => {
+    poHmiPushTimer = setTimeout(() => {
+      poHmiPushTimer = null;
+      doPost().then(resolve);
+    }, 350);
+  });
+}
+
 function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledStagesOverride = null, curWeight = 0, curFlow = 0) {
   const panel = document.getElementById('poImportedRecipePanel');
   if (!panel) return;
@@ -2352,6 +2455,8 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <span class="po-imported-eyebrow">${syncTagTxt}</span>
         ${enrichBtnHtml}
+        <button type="button" class="ikape-mini-btn" style="color:#a5f3fc; border-color:rgba(34,211,238,0.45); min-block-size:28px; padding:3px 9px; font-size:11px;"
+          onclick="enviarRecetaPouroverAHmi(null, true)" title="Enviar esta receta con pasos interactivos a la pantalla HMI 7&quot;">📺 Enviar a HMI</button>
         <button type="button" class="ikape-mini-btn" style="color:#7dd3fc; border-color:rgba(56,189,248,0.5); min-block-size:28px; padding:3px 9px; font-size:11px;"
           onclick="iniciarBrewAssistPourover()">🧭 Brew Assist</button>
         <button type="button" class="ikape-mini-btn" style="color:#fca5a5; border-color:rgba(248,113,113,0.45); min-block-size:28px; padding:3px 9px; font-size:11px;"
@@ -2504,6 +2609,7 @@ if (typeof module !== 'undefined' && module.exports) {
     calcularPasoInteractivoPourover,
     prepararEntradaRecetaGuardada,
     fusionarBibliotecaRecetas,
-    aplicarTombstonesBibliotecaRecetas
+    aplicarTombstonesBibliotecaRecetas,
+    construirPayloadRecetaHmi
   };
 }

@@ -1134,7 +1134,30 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     assert.equal(mDue.items[0].doneSince, 33);
     assert.equal(mDue.items[0].isDue, true);
     assert.equal(mDue.items[1].isDue, false);
-    console.log('   ✔ Tombstones Pour-Over y recordatorios de mantenimiento verificados');
+
+    // Payload Pour-Over -> HMI 7B
+    const hmiSample = poRecMod.validarYNormalizarRecetaPourover({
+      schema: poRecMod.PO_RECIPE_SCHEMA_ID,
+      title: 'Switch Prueba HMI',
+      coffee: { name: 'Ybaiá' },
+      method: { id: 'sw_hyb', dripper: 'Hario Switch' },
+      brew: { doseG: 15, totalWaterG: 240, iced: true, icePct: 40, pourWaterG: 144, iceWaterG: 96, tempC: 93, flowRangeGs: [3.0, 4.5] },
+      water: { khPpm: 39, ghPpm: 69 },
+      stages: [
+        { name: 'Bloom', startSec: 0, pourEndSec: 10, endSec: 40, pourG: 45, targetW: 45, valve: 'open', tip: 'Abrir válvula' },
+        { name: 'Inmersión', startSec: 40, pourEndSec: 65, endSec: 120, pourG: 99, targetW: 144, valve: 'closed', tip: 'Cerrar válvula' }
+      ]
+    });
+    assert.equal(hmiSample.ok, true);
+    const hmiPayload = poRecMod.construirPayloadRecetaHmi(hmiSample.recipe);
+    assert.equal(hmiPayload.iced, 1);
+    assert.equal(hmiPayload.pourWaterG, 144);
+    assert.equal(hmiPayload.iceWaterG, 96);
+    assert.equal(hmiPayload.stages.length, 2);
+    assert.equal(hmiPayload.stages[0].valve, 1);
+    assert.equal(hmiPayload.stages[1].valve, 2);
+    assert.equal(hmiPayload.waterHint, '39 KH / 69 GH');
+    console.log('   ✔ Tombstones Pour-Over, mantenimiento y payload HMI 7B verificados');
 
     console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
   })().catch((err) => {

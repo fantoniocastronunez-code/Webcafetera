@@ -391,6 +391,47 @@ function enviarConfigPourover(onlyPreview = false) {
   if (!onlyPreview && typeof ikapeOnline !== 'undefined' && ikapeOnline) {
     fetch(`http://192.168.1.190/pouroverCmd?action=config&method=${encodeURIComponent(method)}&dose=${dose}&water=${split.pourWater}`).catch(() => { });
   }
+  if (!onlyPreview && typeof enviarRecetaPouroverAHmi === 'function' &&
+      !(typeof obtenerRecetaImportadaPourover === 'function' && obtenerRecetaImportadaPourover())) {
+    const rec = POUROVER_RECIPES[method] || POUROVER_RECIPES.v60;
+    const stages = obtenerEtapasFiltrado(method, dose, totalWater, split);
+    const beanSel = document.getElementById('poBeanSel');
+    const beanName = beanSel && beanSel.selectedIndex >= 0 ? String(beanSel.options[beanSel.selectedIndex].text || '').replace(/\s*\(.*$/, '') : '';
+    const lastEnd = stages.length ? Number(stages[stages.length - 1].endSec || 165) : 165;
+    enviarRecetaPouroverAHmi({
+      isCustomJson: 0,
+      id: method,
+      title: String(rec.name || method).slice(0, 47),
+      beanName: beanName.slice(0, 35),
+      dripper: String(rec.name || method).slice(0, 27),
+      methodId: String(method).slice(0, 15),
+      doseG: Number(dose),
+      totalWaterG: Number(totalWater),
+      pourWaterG: Number(split.pourWater),
+      iceWaterG: split.iced ? Number(split.iceWater) : 0,
+      iced: split.iced ? 1 : 0,
+      icePct: split.iced ? Math.round(Number(split.icePct || 40)) : 0,
+      tempC: 93,
+      targetTimeSec: Math.max(30, Math.round(lastEnd)),
+      flowMinGs: 3.0,
+      flowMaxGs: 4.5,
+      grinderHint: (typeof obtenerResumenMoliendaPouroverParaTip === 'function' ? obtenerResumenMoliendaPouroverParaTip(method, split.iced) : '').slice(0, 39),
+      waterHint: '39 KH / 69 GH',
+      stages: stages.slice(0, 10).map((s) => ({
+        name: String(s.name || 'Etapa').slice(0, 27),
+        startSec: Math.max(0, Math.round(Number(s.startSec || 0))),
+        pourEndSec: Math.max(0, Math.round(Number(s.pourEndSec || s.startSec || 0))),
+        endSec: Math.max(0, Math.round(Number(s.endSec || (Number(s.startSec || 0) + 30)))),
+        pourG: Number(Number(s.pourG || 0).toFixed(1)),
+        targetW: Number(Number(s.targetW || 0).toFixed(1)),
+        valve: s.valve === 'open' ? 1 : (s.valve === 'closed' ? 2 : 0),
+        tempC: 93,
+        flowGs: String(s.flowGs || '').slice(0, 15),
+        technique: String(s.technique || '').slice(0, 35),
+        tip: String(s.tip || '').slice(0, 87)
+      }))
+    }, false);
+  }
   renderizarVistaPourover(lastPoCurveData || { state: 0, elapsed: 0, currentWeight: 0, currentFlow: 0, weight: [], flow: [] });
 }
 
