@@ -13,7 +13,7 @@ const PO_GRINDERS = {
     name: 'Turin DF54',
     shortName: 'DF54',
     burrs: 'Planas 54 mm',
-    stepLabel: '~8–11 µm/pt (4 µm en 30–50)',
+    stepLabel: '~8,3 µm/pt (rosca 1 mm · 120 marcas)',
     zeroNote: '0 = roce suave de muelas (chirp)',
     scaleHint: 'Dial estándar 0–90 (equiv. 0,0–9,0)',
     stepDelta: 1,
@@ -25,7 +25,7 @@ const PO_GRINDERS = {
     name: 'Mischief M40 (RedClix)',
     shortName: 'M40 RedClix',
     burrs: 'Cónicas heptagonales · Eje RedClix',
-    stepLabel: '15 µm/click (24 clicks/vuelta)',
+    stepLabel: '15 µm/click (12 clicks/vuelta · 2× eje std)',
     zeroNote: '0 = cierre horario total sin forzar',
     scaleHint: 'Clicks totales desde 0 (2× eje estándar)',
     stepDelta: 1,
@@ -69,146 +69,146 @@ const PO_RECIPE_GRIND_BASE = {
   v60: {
     texture: 'Media-fina (sal fina / arena)',
     drawdown: '~2:45–3:05',
-    df54: [54, 58, 64],
+    df54: [64, 68, 74],
     m40: [44, 48, 52],
-    r3: [90, 100, 110],
+    r3: [76, 82, 88],
     whirly: [45, 48, 54]
   },
   v60_hoff: {
     texture: 'Media-fina (alta extracción 5 pulsos)',
     drawdown: '~2:55–3:10',
-    df54: [50, 55, 60],
+    df54: [60, 65, 70],
     m40: [42, 46, 50],
-    r3: [85, 95, 105],
+    r3: [72, 78, 84],
     whirly: [42, 45, 51]
   },
   v60_46: {
     texture: 'Media-gruesa (drenado rápido Kasuya)',
     drawdown: '~3:20–3:45',
-    df54: [68, 73, 78],
+    df54: [74, 79, 84],
     m40: [56, 60, 66],
-    r3: [115, 125, 135],
+    r3: [92, 100, 108],
     whirly: [54, 57, 63]
   },
   origami: {
     texture: 'Media (5 pulsos dulces)',
     drawdown: '~3:10–3:35',
-    df54: [58, 63, 68],
+    df54: [66, 71, 76],
     m40: [46, 50, 54],
-    r3: [95, 105, 115],
+    r3: [74, 80, 86],
     whirly: [48, 51, 57]
   },
   ori_wave: {
     texture: 'Media (filtro fondo plano Wave)',
     drawdown: '~2:35–2:55',
-    df54: [60, 65, 71],
+    df54: [68, 73, 78],
     m40: [48, 52, 56],
-    r3: [98, 108, 118],
+    r3: [76, 82, 88],
     whirly: [48, 51, 57]
   },
   ori_clar: {
     texture: 'Media-fina (cono rápido / alta claridad)',
     drawdown: '~2:20–2:35',
-    df54: [50, 55, 61],
+    df54: [62, 67, 72],
     m40: [42, 46, 50],
-    r3: [85, 95, 105],
+    r3: [72, 78, 84],
     whirly: [42, 45, 51]
   },
   sw_god: {
     texture: 'Media-fina (híbrido Switch Kasuya)',
     drawdown: '~2:55–3:10',
-    df54: [54, 58, 64],
+    df54: [64, 68, 74],
     m40: [44, 48, 52],
-    r3: [90, 100, 110],
+    r3: [74, 80, 86],
     whirly: [45, 48, 54]
   },
   sw_imm: {
     texture: 'Media (inmersión total 2:00)',
     drawdown: '~3:05–3:25',
-    df54: [60, 66, 72],
+    df54: [68, 74, 80],
     m40: [48, 53, 58],
-    r3: [100, 110, 120],
+    r3: [80, 88, 96],
     whirly: [48, 54, 60]
   },
   sw_hyb: {
     texture: 'Media-fina (híbrido 50/50)',
     drawdown: '~2:50–3:05',
-    df54: [54, 59, 65],
+    df54: [64, 69, 75],
     m40: [44, 48, 52],
-    r3: [90, 100, 110],
+    r3: [72, 78, 84],
     whirly: [45, 48, 54]
   },
   sw_cc: {
     texture: 'Media (Coffee Chronicler mitad abierta)',
     drawdown: '~2:45–3:00',
-    df54: [58, 63, 69],
+    df54: [66, 72, 78],
     m40: [48, 52, 56],
-    r3: [98, 108, 118],
+    r3: [76, 82, 88],
     whirly: [48, 51, 57]
   },
   b75_fast: {
     texture: 'Media-fina (B75 cama rápida)',
     drawdown: '~2:10–2:25',
-    df54: [50, 55, 61],
+    df54: [60, 65, 71],
     m40: [42, 46, 50],
-    r3: [85, 95, 105],
+    r3: [68, 74, 80],
     whirly: [42, 45, 51]
   },
   b75_4p: {
     texture: 'Fina-media (tuestes claros B75)',
     drawdown: '~2:25–2:40',
-    df54: [48, 53, 58],
+    df54: [58, 63, 68],
     m40: [40, 44, 48],
-    r3: [80, 90, 100],
+    r3: [66, 72, 78],
     whirly: [42, 45, 48]
   },
   b75_mel: {
     texture: 'Fina-media (2 vertidos alta dulzura)',
     drawdown: '~2:15–2:30',
-    df54: [49, 54, 59],
+    df54: [59, 64, 69],
     m40: [41, 45, 49],
-    r3: [82, 92, 102],
+    r3: [68, 74, 80],
     whirly: [42, 45, 48]
   },
   aeropress: {
     texture: 'Media-fina (sal de mesa)',
     drawdown: '~2:00–2:15',
-    df54: [46, 51, 57],
+    df54: [52, 57, 63],
     m40: [40, 44, 48],
-    r3: [75, 85, 95],
+    r3: [60, 68, 76],
     whirly: [36, 39, 45]
   },
   ap_hoff: {
     texture: 'Fina-media (taza limpia estilo filtro)',
     drawdown: '~3:00–3:10',
-    df54: [42, 47, 53],
+    df54: [48, 53, 59],
     m40: [36, 40, 44],
-    r3: [70, 78, 86],
+    r3: [56, 62, 70],
     whirly: [33, 36, 42]
   },
   ap_inv: {
     texture: 'Fina-media concentrada (invertida)',
     drawdown: '~2:00–2:10',
-    df54: [36, 41, 47],
+    df54: [42, 47, 53],
     m40: [30, 34, 38],
-    r3: [55, 62, 70],
+    r3: [46, 52, 60],
     whirly: [27, 30, 36]
   },
   ap_ice: {
     texture: 'Fina-media Flash Brew (ya compensado hielo)',
     drawdown: '~2:00–2:10',
-    df54: [38, 43, 49],
+    df54: [44, 49, 55],
     m40: [34, 38, 42],
-    r3: [65, 72, 80],
+    r3: [52, 58, 66],
     whirly: [30, 33, 39],
     alreadyIcedCalibrated: true
   },
   custom: {
     texture: 'Media equilibrada (punto de partida)',
     drawdown: '~2:45–3:05',
-    df54: [55, 60, 66],
+    df54: [64, 70, 76],
     m40: [46, 50, 54],
-    r3: [90, 100, 110],
+    r3: [74, 80, 88],
     whirly: [45, 48, 54]
   }
 };
@@ -265,8 +265,8 @@ function formatearValorMolinilloPo(grinderId, rawVal) {
 
   if (grinderId === 'm40') {
     const clamped = Math.max(g.minVal, Math.min(g.maxVal, val));
-    const turns = Math.floor(clamped / 24);
-    const rem = clamped % 24;
+    const turns = Math.floor(clamped / 12);
+    const rem = clamped % 12;
     const stdEq = (clamped / 2).toFixed(1).replace(/\.0$/, '').replace('.', ',');
     return {
       val: clamped,

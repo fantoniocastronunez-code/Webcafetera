@@ -443,7 +443,11 @@ const poGr = require(path.join(jsDir, 'pourover-grinders.js'));
 
   const fM40 = poGr.formatearValorMolinilloPo('m40', 48);
   assert.equal(fM40.primary, '48 clicks');
-  assert(fM40.secondary.includes('2v+0'));
+  assert(fM40.secondary.includes('4v+0'));
+
+  const fM40b = poGr.formatearValorMolinilloPo('m40', 40);
+  assert.equal(fM40b.primary, '40 clicks');
+  assert(fM40b.secondary.includes('3v+4'));
 
   const fR3 = poGr.formatearValorMolinilloPo('r3', 95);
   assert.equal(fR3.primary, '95 clicks');
