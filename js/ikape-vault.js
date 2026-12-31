@@ -314,7 +314,7 @@ function calcularFrescuraPostTueste(roastIso) {
   if (days < 5) return { label: `🫧 Desgasificando · Día ${days}`, cls: 'fresh-degas', days };
   if (days <= 35) return { label: `✨ Óptimo · Día ${days}`, cls: 'fresh-opt', days };
   if (days <= 60) return { label: `⏳ Madurando · Día ${days}`, cls: 'fresh-aging', days };
-  return { label: `📉 Día ${days} post-tueste`, cls: 'fresh-old', days };
+  return { label: `📉 Día ${days}`, cls: 'fresh-old', days };
 }
 
 function mostrarToastIkape(msg, color) {
@@ -729,17 +729,75 @@ function cargarBovedaDesdeIkape(silencioso = false) {
     });
 }
 
+let vaultFilterMode = 'all';
+let vaultSearchQuery = '';
+let vaultSortMode = 'default';
+
+function filtrarBovedaTipo(mode) {
+  vaultFilterMode = ['all', 'espresso', 'filter'].includes(mode) ? mode : 'all';
+  document.querySelectorAll('[data-vault-filter]').forEach((btn) => {
+    const act = btn.getAttribute('data-vault-filter') === vaultFilterMode;
+    btn.classList.toggle('is-active', act);
+    btn.setAttribute('aria-selected', act ? 'true' : 'false');
+  });
+  renderizarTarjetasBoveda();
+}
+
+function actualizarBusquedaBoveda(val) {
+  vaultSearchQuery = String(val || '').trim().toLowerCase();
+  const clearBtn = document.getElementById('btnVaultSearchClear');
+  if (clearBtn) clearBtn.hidden = !vaultSearchQuery;
+  renderizarTarjetasBoveda();
+}
+
+function limpiarBusquedaBoveda() {
+  vaultSearchQuery = '';
+  const inp = document.getElementById('vaultSearchInp');
+  if (inp) { inp.value = ''; inp.focus(); }
+  const clearBtn = document.getElementById('btnVaultSearchClear');
+  if (clearBtn) clearBtn.hidden = true;
+  renderizarTarjetasBoveda();
+}
+
+function cambiarOrdenBoveda(mode) {
+  vaultSortMode = mode || 'default';
+  renderizarTarjetasBoveda();
+}
+
+function restablecerFiltrosBoveda() {
+  vaultFilterMode = 'all';
+  vaultSearchQuery = '';
+  vaultSortMode = 'default';
+  const inp = document.getElementById('vaultSearchInp');
+  if (inp) inp.value = '';
+  const clearBtn = document.getElementById('btnVaultSearchClear');
+  if (clearBtn) clearBtn.hidden = true;
+  const sortEl = document.getElementById('vaultSortSel');
+  if (sortEl) sortEl.value = 'default';
+  document.querySelectorAll('[data-vault-filter]').forEach((btn) => {
+    const act = btn.getAttribute('data-vault-filter') === 'all';
+    btn.classList.toggle('is-active', act);
+    btn.setAttribute('aria-selected', act ? 'true' : 'false');
+  });
+  renderizarTarjetasBoveda();
+}
+
 function mostrarFormularioBoveda(visible, scrollIntoView = false) {
   const form = document.getElementById('beanVaultForm');
   const btn = document.getElementById('btnToggleAddBean');
   if (!form) return;
   form.hidden = !visible;
   if (btn) {
-    btn.textContent = visible ? '✖ OCULTAR FORMULARIO' : '➕ AGREGAR CAFÉ';
+    btn.textContent = visible ? '✕ Ocultar' : '+ Agregar café';
     btn.setAttribute('aria-expanded', visible ? 'true' : 'false');
   }
   if (visible && scrollIntoView) {
-    requestAnimationFrame(() => form.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    const scroller = document.querySelector('#beansVaultDialog .vault-scroll-body');
+    if (scroller && typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      requestAnimationFrame(() => form.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    }
   }
 }
 
@@ -764,35 +822,21 @@ function abrirBovedaCafes() {
   cargarBovedaDesdeIkape(true);
 }
 
-function construirMetaHtmlTarjetaGrano(b, extInfo, doseForCost) {
+function construirMetaHtmlTarjetaGrano(b, extInfo) {
   if (!extInfo) return '';
   const specs = [];
-  if (extInfo.origin) specs.push(`📍 ${escapeHtmlSafe(extInfo.origin)}`);
-  if (extInfo.variety) specs.push(`🧬 ${escapeHtmlSafe(extInfo.variety)}`);
+  if (extInfo.origin) specs.push(escapeHtmlSafe(extInfo.origin));
+  if (extInfo.variety) specs.push(escapeHtmlSafe(extInfo.variety));
   if (extInfo.altitude) {
     const altStr = /msnm/i.test(extInfo.altitude) ? extInfo.altitude : `${extInfo.altitude} msnm`;
-    specs.push(`⛰️ ${escapeHtmlSafe(altStr)}`);
+    specs.push(escapeHtmlSafe(altStr));
   }
-  if (extInfo.roastLevel) specs.push(`🔥 Tueste ${escapeHtmlSafe(extInfo.roastLevel)}`);
-
-  const scaHtml = extInfo.scaScore !== null
-    ? `<span class="fresh-badge" style="color:#fde047; border-color:rgba(250,204,21,0.45); background:rgba(250,204,21,0.12);">★ ${escapeHtmlSafe(extInfo.scaScore)} SCA</span>`
-    : '';
-
-  const priceParts = [];
-  if (extInfo.bagPrice !== null) priceParts.push(`Bolsa <b>${formatearPrecioCoffee(extInfo.bagPrice)}</b>`);
-  if (extInfo.pricePerGram !== null) priceParts.push(`${formatearPrecioCoffee(extInfo.pricePerGram)}/g`);
-  if (extInfo.pricePerGram !== null && doseForCost > 0) {
-    priceParts.push(`<b style="color:#6ee7b7;">${formatearPrecioCoffee(extInfo.pricePerGram * doseForCost)}/taza</b> (${doseForCost.toFixed(1)}g)`);
-  }
-
-  if (!specs.length && !scaHtml && !extInfo.notes && !priceParts.length) return '';
+  if (!specs.length && !extInfo.notes) return '';
 
   return `
-    <div style="display:flex; flex-direction:column; gap:4px; font-size:11px; background:rgba(255,255,255,0.03); border:1px solid #262930; border-radius:6px; padding:6px 8px;">
-      ${(specs.length || scaHtml) ? `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; flex-wrap:wrap;"><span style="color:#cbd5e1; line-height:1.35;">${specs.join(' · ')}</span>${scaHtml}</div>` : ''}
-      ${extInfo.notes ? `<div style="color:#fde68a; line-height:1.3;">🫐 ${escapeHtmlSafe(extInfo.notes)}</div>` : ''}
-      ${priceParts.length ? `<div style="color:#a7f3d0; font-size:10.5px;">💰 ${priceParts.join(' · ')}</div>` : ''}
+    <div class="bean-profile">
+      ${specs.length ? `<div class="bean-origin-line">${specs.join(' · ')}</div>` : ''}
+      ${extInfo.notes ? `<div class="bean-notes-line">“${escapeHtmlSafe(extInfo.notes)}”</div>` : ''}
     </div>
   `;
 }
@@ -805,20 +849,83 @@ function renderizarTarjetasBoveda() {
   if (!listEl) return;
 
   const allBeans = Array.isArray(vaultBeansCache) ? vaultBeansCache : [];
+  const activeBeans = allBeans.filter((b) => Number(b.remGrams || 0) > 0.05);
+  const depletedBeans = allBeans.filter((b) => Number(b.remGrams || 0) <= 0.05);
+
+  const espCount = activeBeans.filter((b) => !parsearProcesoYTipoGrano(b).isFilter).length;
+  const fltCount = activeBeans.filter((b) => parsearProcesoYTipoGrano(b).isFilter).length;
+  const totalStockG = activeBeans.reduce((acc, b) => acc + Math.max(0, Number(b.remGrams || 0)), 0);
+
+  const capEl = document.getElementById('vaultCapPill');
+  if (capEl) capEl.textContent = `${allBeans.length} / ${vaultMaxBeans}`;
+
   const subEl = document.getElementById('beansVaultSub');
   if (subEl) {
-    subEl.textContent = `Almacenada en la memoria Flash de la ESP32 IKAPE (${allBeans.length}/${vaultMaxBeans} bolsas) · Descuento automático de stock y frescura post-tueste`;
+    const stockTxt = totalStockG >= 1000 ? `${(totalStockG / 1000).toFixed(2)} kg` : `${Math.round(totalStockG)} g`;
+    subEl.textContent = `Stock activo: ${stockTxt} · ${espCount} Espresso · ${fltCount} Filtrados · ESP32 IKAPE`;
   }
-  const activeBeans = allBeans.filter(b => Number(b.remGrams || 0) > 0.05);
-  const depletedBeans = allBeans.filter(b => Number(b.remGrams || 0) <= 0.05);
+
+  const cntAll = document.getElementById('vaultCountAll');
+  const cntEsp = document.getElementById('vaultCountEsp');
+  const cntFlt = document.getElementById('vaultCountFlt');
+  if (cntAll) cntAll.textContent = String(activeBeans.length);
+  if (cntEsp) cntEsp.textContent = String(espCount);
+  if (cntFlt) cntFlt.textContent = String(fltCount);
+
+  // Filtrar y ordenar
+  const filteredBeans = activeBeans.filter((b) => {
+    const tipo = parsearProcesoYTipoGrano(b);
+    if (vaultFilterMode === 'espresso' && tipo.isFilter) return false;
+    if (vaultFilterMode === 'filter' && !tipo.isFilter) return false;
+    if (vaultSearchQuery) {
+      const ext = obtenerMetaExtendidaGrano(b, b.doseGrams || 15, b.initGrams || 250);
+      const hay = [b.name, b.roaster, tipo.process, ext.origin, ext.variety, ext.altitude, ext.notes, ext.roastLevel]
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(vaultSearchQuery)) return false;
+    }
+    return true;
+  });
+
+  const sortedBeans = [...filteredBeans].sort((a, b) => {
+    const ta = parsearProcesoYTipoGrano(a);
+    const tb = parsearProcesoYTipoGrano(b);
+    const aAct = !ta.isFilter && Number(a.id) === Number(vaultActiveBeanId);
+    const bAct = !tb.isFilter && Number(b.id) === Number(vaultActiveBeanId);
+
+    if (vaultSortMode === 'fresh') {
+      const da = calcularFrescuraPostTueste(a.roastDate).days;
+      const db = calcularFrescuraPostTueste(b.roastDate).days;
+      return (da === null ? 9999 : da) - (db === null ? 9999 : db);
+    }
+    if (vaultSortMode === 'stock_desc') {
+      return Number(b.remGrams || 0) - Number(a.remGrams || 0);
+    }
+    if (vaultSortMode === 'stock_asc') {
+      return Number(a.remGrams || 0) - Number(b.remGrams || 0);
+    }
+    if (vaultSortMode === 'sca_desc') {
+      const sa = obtenerMetaExtendidaGrano(a).scaScore ?? -1;
+      const sb = obtenerMetaExtendidaGrano(b).scaScore ?? -1;
+      return sb - sa;
+    }
+    if (vaultSortMode === 'name') {
+      return String(a.name || '').localeCompare(String(b.name || ''), 'es');
+    }
+    // Orden por defecto: activo primero, luego espresso/filtrados conservando orden original
+    if (aAct !== bAct) return aAct ? -1 : 1;
+    return 0;
+  });
 
   listEl.innerHTML = '';
   if (allBeans.length === 0) {
-    listEl.innerHTML = '<div style="color:#94a3b8; font-size:12px;">Conéctate a la ESP32 IKAPE (.190) o agrega tu primera bolsa abajo.</div>';
+    listEl.innerHTML = '<div class="vault-empty-state"><span>Conéctate a la ESP32 IKAPE (.190) o agrega tu primera bolsa.</span><button type="button" class="vault-add-btn" onclick="alternarFormularioBoveda()">+ Agregar café</button></div>';
   } else if (activeBeans.length === 0) {
-    listEl.innerHTML = '<div style="color:#94a3b8; font-size:12px;">No hay bolsas con stock disponible. Agrega una nueva bolsa abajo o repón una de Cafés Pasados.</div>';
+    listEl.innerHTML = '<div class="vault-empty-state"><span>No hay bolsas con stock disponible. Agrega una nueva o repón una de Cafés pasados.</span><button type="button" class="vault-add-btn" onclick="alternarFormularioBoveda()">+ Agregar café</button></div>';
+  } else if (sortedBeans.length === 0) {
+    listEl.innerHTML = '<div class="vault-empty-state"><span>Ninguna bolsa coincide con los filtros actuales.</span><button type="button" class="vault-ghost-btn" onclick="restablecerFiltrosBoveda()">Mostrar todas las bolsas</button></div>';
   } else {
-    activeBeans.forEach((b) => {
+    sortedBeans.forEach((b) => {
       const tipoInfo = parsearProcesoYTipoGrano(b);
       const isFilter = tipoInfo.isFilter;
       const isAct = !isFilter && Number(b.id) === Number(vaultActiveBeanId);
@@ -830,63 +937,79 @@ function renderizarTarjetasBoveda() {
         : doseG;
       const extInfo = obtenerMetaExtendidaGrano(b, doseCost, initG);
       const pct = Math.min(100, Math.round((remG / initG) * 100));
+      const stockCls = pct < 20 ? 'is-low' : (pct < 45 ? 'is-mid' : 'is-high');
       const shotsLeft = Math.floor(remG / doseG);
       const fresh = calcularFrescuraPostTueste(b.roastDate);
       const outW = (doseG * Number(b.targetRatio || 2.0)).toFixed(1);
       const cupsInfo = obtenerInfoTazasCafe(b);
-      const metaCardHtml = construirMetaHtmlTarjetaGrano(b, extInfo, doseCost);
-      const typeBadgeHtml = isFilter
-        ? `<span class="fresh-badge" style="color:#7dd3fc; border-color:rgba(56,189,248,0.45); background:rgba(56,189,248,0.12);">🫖 FILTRADOS</span>`
-        : `<span class="fresh-badge" style="color:#fde68a; border-color:rgba(245,158,11,0.40); background:rgba(245,158,11,0.10);">☕ ESPRESSO</span>`;
+      const metaCardHtml = construirMetaHtmlTarjetaGrano(b, extInfo);
+
+      const subParts = [b.roaster || 'Tostador local', tipoInfo.process];
+      if (extInfo.roastLevel) subParts.push(extInfo.roastLevel);
+
+      const scaHtml = extInfo.scaScore !== null
+        ? `<span class="bean-sca-pill">★ ${escapeHtmlSafe(extInfo.scaScore)}</span>`
+        : '';
 
       const recipeHtml = isFilter
-        ? `<div style="font-size:11px; color:#bae6fd; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.28); border-radius:5px; padding:6px 8px;">
-            🫖 Grano exclusivo para <b>Filtrados / Pour-Over</b> (sin parámetros de espresso)
-          </div>`
-        : `<div style="font-size:11px; color:#e2e8f0; background:#121212; border:1px solid #2b2b2b; border-radius:5px; padding:6px 8px;">
-            Dosis <b>${doseG.toFixed(1)}g</b> → <b>${outW}g</b> (1:${Number(b.targetRatio || 2).toFixed(1)})<br>
-            Bloque <b>${Math.round(b.targetTemp || 93)}°C</b> · DF54 <b>${fmtComma(b.grindDf54 || 2.0)}</b> · Pre ${b.preSec || 3}s / Pausa ${b.pauseSec || 3}s
+        ? ''
+        : `<div class="bean-recipe-strip">
+            <div class="bean-recipe-chip"><span>Dosis → Salida</span><b>${doseG.toFixed(1)}g → ${outW}g (1:${Number(b.targetRatio || 2).toFixed(1)})</b></div>
+            <div class="bean-recipe-chip"><span>Temperatura</span><b>${Math.round(b.targetTemp || 93)}°C</b></div>
+            <div class="bean-recipe-chip"><span>Molienda DF54</span><b>${fmtComma(b.grindDf54 || 2.0)}</b></div>
+            <div class="bean-recipe-chip"><span>Pre / Pausa</span><b>${b.preSec || 3}s / ${b.pauseSec || 3}s</b></div>
           </div>`;
 
-      const card = document.createElement('div');
-      card.className = 'bean-card' + (isAct ? ' is-active' : '');
+      const costParts = [];
+      if (extInfo.bagPrice !== null) costParts.push(`Bolsa ${formatearPrecioCoffee(extInfo.bagPrice)}`);
+      if (extInfo.pricePerGram !== null) costParts.push(`${formatearPrecioCoffee(extInfo.pricePerGram)}/g`);
+      if (extInfo.pricePerGram !== null && doseCost > 0) {
+        costParts.push(`<b>${formatearPrecioCoffee(extInfo.pricePerGram * doseCost)}/taza</b>`);
+      }
+      const costLineHtml = costParts.length
+        ? `<div class="bean-cost-line">${costParts.join(' · ')}</div>`
+        : '';
+
+      const stockMetaTxt = isFilter
+        ? `${escapeHtmlSafe(cupsInfo.label)}`
+        : `~${shotsLeft} shots · ${escapeHtmlSafe(cupsInfo.label)}`;
+
+      const card = document.createElement('article');
+      card.className = 'bean-card' + (isFilter ? ' is-filter' : '') + (isAct ? ' is-active' : '');
       card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-          <div>
-            <div style="font-weight:bold; font-size:14px; color:${isAct ? '#fbbf24' : '#f8fafc'};">
-              ${isAct ? '★ ' : ''}${escapeHtmlSafe(b.name)}
-            </div>
-            <div style="font-size:11px; color:#94a3b8;">
-              ${escapeHtmlSafe(b.roaster || 'Tostador local')} · ${escapeHtmlSafe(tipoInfo.process)}
-            </div>
-          </div>
-          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
-            ${typeBadgeHtml}
-            <span class="fresh-badge ${fresh.cls}">${escapeHtmlSafe(fresh.label)}</span>
-          </div>
+        <div class="bean-badges-row">
+          <span class="bean-type-pill ${isFilter ? 'is-filter' : 'is-espresso'}">${isFilter ? 'Filtrados' : 'Espresso'}</span>
+          ${isAct ? '<span class="bean-active-pill">★ Activo</span>' : ''}
+          ${fresh.days !== null ? `<span class="fresh-badge ${fresh.cls}">${escapeHtmlSafe(fresh.label)}</span>` : ''}
+          ${scaHtml}
+        </div>
+
+        <div class="bean-head">
+          <div class="bean-title">${escapeHtmlSafe(b.name)}</div>
+          <div class="bean-sub">${escapeHtmlSafe(subParts.join(' · '))}</div>
         </div>
 
         ${metaCardHtml}
-
-        <div>
-          <div style="display:flex; justify-content:space-between; font-size:11px; color:#cbd5e1;">
-            <span>Stock: <b>${remG.toFixed(1)}g</b> / ${initG.toFixed(0)}g</span>
-            <span style="color:${(!isFilter && shotsLeft <= 2) ? '#f87171' : '#94a3b8'};">${isFilter ? '' : `~${shotsLeft} shots · `}☕ ${escapeHtmlSafe(cupsInfo.label)}</span>
-          </div>
-          <div class="dose-progress-track" style="margin-top:4px;">
-            <div class="dose-progress-fill" style="inline-size:${pct}%; background:${pct < 20 ? '#ef4444' : '#10b981'};"></div>
-          </div>
-        </div>
-
         ${recipeHtml}
 
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto;">
+        <div class="bean-stock-block">
+          <div class="bean-stock-row">
+            <span><strong>${remG.toFixed(1)} g</strong> / ${initG.toFixed(0)} g</span>
+            <span class="bean-stock-meta${(!isFilter && shotsLeft <= 2) ? ' is-low' : ''}">${stockMetaTxt}</span>
+          </div>
+          <div class="bean-stock-track">
+            <div class="bean-stock-fill ${stockCls}" style="inline-size:${pct}%;"></div>
+          </div>
+          ${costLineHtml}
+        </div>
+
+        <div class="bean-actions-row">
           ${isFilter
-          ? `<button type="button" class="ikape-mini-btn" style="flex:1 1 130px; border-color:#38bdf8; color:#7dd3fc;" data-act="use-po">🫖 USAR EN POUR-OVER</button>`
-          : `<button type="button" class="ikape-mini-btn" style="flex:1 1 130px; border-color:#10b981; color:#6ee7b7;" data-act="select">⚡ ${isAct ? 'RE-APLICAR A OSTER' : 'ACTIVAR Y ENVIAR'}</button>`
-        }
-          <button type="button" class="ikape-mini-btn" data-act="edit" aria-label="Editar ${escapeHtmlSafe(b.name)}">✏️</button>
-          <button type="button" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" data-act="del" aria-label="Eliminar ${escapeHtmlSafe(b.name)}">🗑️</button>
+            ? `<button type="button" class="bean-act-primary is-filter" data-act="use-po">🫖 Usar en Pour-Over</button>`
+            : `<button type="button" class="bean-act-primary ${isAct ? 'is-active' : 'is-espresso'}" data-act="select">${isAct ? '⚡ Re-aplicar a Oster' : '⚡ Activar en Oster'}</button>`
+          }
+          <button type="button" class="bean-icon-btn" data-act="edit" title="Editar bolsa" aria-label="Editar ${escapeHtmlSafe(b.name)}">✏️</button>
+          <button type="button" class="bean-icon-btn is-danger" data-act="del" title="Eliminar bolsa" aria-label="Eliminar ${escapeHtmlSafe(b.name)}">🗑️</button>
         </div>
       `;
 
@@ -908,7 +1031,7 @@ function renderizarTarjetasBoveda() {
 
   if (pastSecEl && pastListEl) {
     const combinedPast = [
-      ...depletedBeans.map(b => ({ ...b, _archived: false })),
+      ...depletedBeans.map((b) => ({ ...b, _archived: false })),
       ...pastBeansArchive.map((b, idx) => ({ ...b, _archived: true, _archIdx: idx }))
     ];
     pastSecEl.hidden = combinedPast.length === 0;
@@ -922,60 +1045,58 @@ function renderizarTarjetasBoveda() {
       const doseG = Math.max(7, Number(b.doseGrams || 18.5));
       const doseCost = isFilter ? 15 : doseG;
       const extInfo = obtenerMetaExtendidaGrano(b, doseCost, initG);
-      const pastMetaHtml = construirMetaHtmlTarjetaGrano(b, extInfo, doseCost);
+      const pastMetaHtml = construirMetaHtmlTarjetaGrano(b, extInfo);
       const outW = (doseG * Number(b.targetRatio || 2.0)).toFixed(1);
       const cupsInfo = obtenerInfoTazasCafe(b);
-      const roastTxt = b.roastDate ? ` · Tueste ${escapeHtmlSafe(b.roastDate)}` : '';
+      const subParts = [b.roaster || 'Tostador local', tipoInfo.process];
+      if (b.roastDate) subParts.push(`Tueste ${b.roastDate}`);
       const finishedTxt = b.finishedAt ? ` · Fin ${escapeHtmlSafe(b.finishedAt)}` : '';
 
       const pastRecipeHtml = isFilter
-        ? `<div style="font-size:11px; color:#7dd3fc; background:#121212; border:1px solid #262930; border-radius:5px; padding:6px 8px;">
-            🫖 Bolsa de Filtrados / Pour-Over
-          </div>`
-        : `<div style="font-size:11px; color:#cbd5e1; background:#121212; border:1px solid #262930; border-radius:5px; padding:6px 8px;">
-            Última receta: <b>${doseG.toFixed(1)}g</b> → <b>${outW}g</b> (1:${Number(b.targetRatio || 2).toFixed(1)})<br>
-            Bloque <b>${Math.round(b.targetTemp || 93)}°C</b> · DF54 <b>${fmtComma(b.grindDf54 || 2.0)}</b> · Pre ${b.preSec || 3}s / Pausa ${b.pauseSec || 3}s
+        ? ''
+        : `<div class="bean-recipe-strip">
+            <div class="bean-recipe-chip"><span>Última dosis</span><b>${doseG.toFixed(1)}g → ${outW}g (1:${Number(b.targetRatio || 2).toFixed(1)})</b></div>
+            <div class="bean-recipe-chip"><span>DF54 / Temp</span><b>${fmtComma(b.grindDf54 || 2.0)} · ${Math.round(b.targetTemp || 93)}°C</b></div>
           </div>`;
 
-      const card = document.createElement('div');
-      card.className = 'bean-card is-depleted';
+      const card = document.createElement('article');
+      card.className = 'bean-card is-depleted' + (isFilter ? ' is-filter' : '');
       card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-          <div>
-            <div style="font-weight:bold; font-size:14px; color:#e2e8f0;">
-              ${isFilter ? '🫖 ' : '☕ '}${escapeHtmlSafe(b.name)}
-            </div>
-            <div style="font-size:11px; color:#94a3b8;">
-              ${escapeHtmlSafe(b.roaster || 'Tostador local')} · ${escapeHtmlSafe(tipoInfo.process)}${roastTxt}
-            </div>
-          </div>
-          <span class="fresh-badge" style="color:#fca5a5; border-color:rgba(239,68,68,0.45); background:rgba(239,68,68,0.12);">${b._archived ? 'ARCHIVADO' : 'AGOTADO'}</span>
+        <div class="bean-badges-row">
+          <span class="bean-type-pill ${isFilter ? 'is-filter' : 'is-espresso'}">${isFilter ? '🫖 Filtrados' : '☕ Espresso'}</span>
+          <span class="bean-status-pill is-out">${b._archived ? 'Archivado' : 'Agotado'}</span>
+        </div>
+
+        <div class="bean-head">
+          <div class="bean-title">${escapeHtmlSafe(b.name)}</div>
+          <div class="bean-sub">${escapeHtmlSafe(subParts.join(' · '))}</div>
         </div>
 
         ${pastMetaHtml}
-
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span class="cups-pill">☕ ${escapeHtmlSafe(cupsInfo.label)}</span>
-          <span style="font-size:10px; color:#64748b;">Bolsa ${initG.toFixed(0)}g${finishedTxt}</span>
-        </div>
-
         ${pastRecipeHtml}
 
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto;">
+        <div class="bean-stock-block">
+          <div class="bean-stock-row">
+            <span class="cups-pill">☕ ${escapeHtmlSafe(cupsInfo.label)}</span>
+            <span class="bean-stock-meta">Bolsa ${initG.toFixed(0)} g${finishedTxt}</span>
+          </div>
+        </div>
+
+        <div class="bean-actions-row">
           ${b._archived
-          ? `<button type="button" class="ikape-mini-btn" style="flex:1 1 120px; border-color:#38bdf8; color:#7dd3fc;" data-act="repeat">🔄 Repetir bolsa</button>
-               <button type="button" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" data-act="del-arch" aria-label="Eliminar del historial ${escapeHtmlSafe(b.name)}">🗑️</button>`
-          : `<button type="button" class="ikape-mini-btn" style="flex:1 1 110px; border-color:#38bdf8; color:#7dd3fc;" data-act="edit">🔄 Reponer / Editar</button>
-               <button type="button" class="ikape-mini-btn" style="border-color:#f59e0b; color:#fde68a;" data-act="archive" title="Guardar en historial y liberar slot en ESP32">📦 Archivar</button>
-               <button type="button" class="ikape-mini-btn" style="border-color:#7f1d1d; color:#fca5a5;" data-act="del" aria-label="Eliminar ${escapeHtmlSafe(b.name)}">🗑️</button>`
-        }
+            ? `<button type="button" class="bean-act-primary is-filter" data-act="repeat">🔄 Repetir bolsa</button>
+               <button type="button" class="bean-icon-btn is-danger" data-act="del-arch" aria-label="Eliminar del historial ${escapeHtmlSafe(b.name)}">🗑️</button>`
+            : `<button type="button" class="bean-act-primary is-filter" data-act="edit">🔄 Reponer</button>
+               <button type="button" class="bean-icon-btn" data-act="archive" title="Guardar en historial y liberar slot en ESP32">📦</button>
+               <button type="button" class="bean-icon-btn is-danger" data-act="del" aria-label="Eliminar ${escapeHtmlSafe(b.name)}">🗑️</button>`
+          }
         </div>
       `;
 
       if (b._archived) {
         card.querySelector('[data-act="repeat"]').addEventListener('click', () => {
           cargarBolsaEnFormulario({ ...b, id: -1, remGrams: b.initGrams || 250 });
-          document.getElementById('beanFormLegend').innerText = `🔄 REPETIR BOLSA: ${b.name}`;
+          document.getElementById('beanFormLegend').innerText = `🔄 Repetir bolsa: ${b.name}`;
         });
         card.querySelector('[data-act="del-arch"]').addEventListener('click', () => {
           if (!confirm(`¿Eliminar «${b.name}» del historial de cafés pasados?`)) return;
@@ -1143,7 +1264,7 @@ function cargarBolsaEnFormulario(b) {
   actualizarHintValorBolsa();
   const statusEl = document.getElementById('beanFormStatusBanner');
   if (statusEl) statusEl.style.display = 'none';
-  document.getElementById('beanFormLegend').innerText = `✏️ EDITANDO BOLSA: ${b.name}`;
+  document.getElementById('beanFormLegend').innerText = `✏️ Editando: ${b.name}`;
   mostrarFormularioBoveda(true, true);
   document.getElementById('bfName').focus();
 }
@@ -1159,7 +1280,7 @@ function limpiarFormularioBolsa(keepStatusBanner = true) {
     const statusEl = document.getElementById('beanFormStatusBanner');
     if (statusEl) statusEl.style.display = 'none';
   }
-  document.getElementById('beanFormLegend').innerText = '➕ AGREGAR / EDITAR BOLSA DE CAFÉ';
+  document.getElementById('beanFormLegend').innerText = '➕ Agregar bolsa de café';
 }
 
 function eliminarBolsaDeIkape(id, nombre) {

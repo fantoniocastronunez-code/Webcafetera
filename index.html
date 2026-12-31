@@ -1665,172 +1665,227 @@
   </dialog>
 
   <!-- MODAL NATIVO: BÓVEDA DE CAFÉS & RECETAS (MEMORIA NVS ESP32 IKAPE .190) -->
-  <dialog id="beansVaultDialog" class="app-dialog" closedby="any" aria-labelledby="beansVaultTitle">
-    <div class="app-dialog-shell">
-      <div class="report-header">
-        <div class="report-header-info">
-          <h1 id="beansVaultTitle" class="report-title-heading">🫘 BÓVEDA DE CAFÉS & RECETAS (IKAPE .190)</h1>
-          <div id="beansVaultSub" style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
-            Almacenada en la memoria Flash de la ESP32 IKAPE · Descuento automático de stock y frescura post-tueste
+  <dialog id="beansVaultDialog" class="app-dialog vault-dialog" closedby="any" aria-labelledby="beansVaultTitle">
+    <div class="vault-dialog-shell">
+      <!-- HEADER FIJO -->
+      <header class="vault-top-bar">
+        <div class="vault-top-brand">
+          <div class="vault-title-row">
+            <span class="vault-brand-icon" aria-hidden="true">🫘</span>
+            <h1 id="beansVaultTitle" class="vault-title">Bóveda de Cafés</h1>
+            <span id="vaultCapPill" class="vault-cap-pill">0 / 48</span>
+          </div>
+          <div id="beansVaultSub" class="vault-subtitle">
+            Stock, frescura post-tueste y recetas · ESP32 IKAPE (.190)
           </div>
         </div>
-        <button type="button" class="chart-close-btn" aria-label="Cerrar bóveda de cafés"
-          onclick="document.getElementById('beansVaultDialog').close()">✖</button>
+        <div class="vault-top-actions">
+          <button type="button" id="btnToggleAddBean" class="vault-add-btn" aria-expanded="false"
+            onclick="alternarFormularioBoveda()">+ Agregar café</button>
+          <button type="button" class="vault-ghost-btn"
+            onclick="sincronizarHmiYGranosManual()"
+            title="Sincronizar extracciones y conteo de shots con HMI 7&quot; y .190">🔄 Sync</button>
+          <button type="button" class="vault-close-btn" aria-label="Cerrar bóveda de cafés"
+            onclick="document.getElementById('beansVaultDialog').close()">✕</button>
+        </div>
+      </header>
+
+      <!-- BARRA DE FILTROS, BÚSQUEDA Y ORDEN -->
+      <div class="vault-toolbar">
+        <div class="vault-filter-group" role="tablist" aria-label="Filtrar bolsas por uso">
+          <button type="button" class="vault-filter-tab is-active" role="tab" aria-selected="true"
+            data-vault-filter="all" onclick="filtrarBovedaTipo('all')">
+            <span>Todos</span>
+            <span id="vaultCountAll" class="vault-tab-count">0</span>
+          </button>
+          <button type="button" class="vault-filter-tab" role="tab" aria-selected="false"
+            data-vault-filter="espresso" onclick="filtrarBovedaTipo('espresso')">
+            <span>☕ Espresso</span>
+            <span id="vaultCountEsp" class="vault-tab-count">0</span>
+          </button>
+          <button type="button" class="vault-filter-tab" role="tab" aria-selected="false"
+            data-vault-filter="filter" onclick="filtrarBovedaTipo('filter')">
+            <span>🫖 Filtrados</span>
+            <span id="vaultCountFlt" class="vault-tab-count">0</span>
+          </button>
+        </div>
+
+        <div class="vault-toolbar-right">
+          <div class="vault-search-wrap">
+            <span class="vault-search-icon" aria-hidden="true">🔍</span>
+            <input type="search" id="vaultSearchInp" class="vault-search-inp"
+              placeholder="Buscar café, tostador, origen o notas..."
+              aria-label="Buscar café en la bóveda"
+              oninput="actualizarBusquedaBoveda(this.value)">
+            <button type="button" id="btnVaultSearchClear" class="vault-search-clear" hidden
+              aria-label="Limpiar búsqueda" onclick="limpiarBusquedaBoveda()">✕</button>
+          </div>
+          <select id="vaultSortSel" class="vault-sort-select" aria-label="Ordenar bolsas"
+            onchange="cambiarOrdenBoveda(this.value)">
+            <option value="default">Orden: Activo primero</option>
+            <option value="fresh">Más fresco primero</option>
+            <option value="stock_desc">Mayor stock</option>
+            <option value="stock_asc">Menor stock</option>
+            <option value="sca_desc">Mayor SCA</option>
+            <option value="name">Nombre A–Z</option>
+          </select>
+        </div>
       </div>
 
-      <div id="beanSwitchBanner"
-        style="display:none; background:rgba(16,185,129,0.13); border:1px solid rgba(16,185,129,0.5); border-radius:8px; padding:10px 12px; font-size:12px; color:#d1fae5;"
-        role="status" aria-live="polite"></div>
+      <!-- CUERPO SCROLLABLE CON SCROLLBAR OSCURO -->
+      <div class="vault-scroll-body">
+        <div id="beanSwitchBanner" class="vault-banner" role="status" aria-live="polite" style="display:none;"></div>
 
-      <div id="beansVaultList" class="bean-vault-grid"></div>
+        <!-- FORMULARIO ARRIBA PARA EDICIÓN / ALTA INMEDIATA -->
+        <form id="beanVaultForm" class="vault-form-card" aria-labelledby="beanFormLegend" hidden>
+          <fieldset class="vault-fieldset">
+            <div class="vault-form-head">
+              <legend id="beanFormLegend" class="vault-form-legend">➕ Agregar bolsa de café</legend>
+              <button type="button" class="vault-close-btn is-sm" aria-label="Cerrar formulario"
+                onclick="mostrarFormularioBoveda(false)">✕</button>
+            </div>
+            <input type="hidden" id="bfId" name="id" value="-1">
 
-      <div style="display:flex; justify-content:flex-start; align-items:center; gap:8px; flex-wrap:wrap;">
-        <button type="button" id="btnToggleAddBean" class="btn-save"
-          style="margin-top:0; width:auto; padding:10px 18px; font-size:13px;"
-          onclick="alternarFormularioBoveda()">➕ AGREGAR CAFÉ</button>
-        <button type="button" class="ikape-mini-btn"
-          style="padding:9px 14px; min-block-size:38px; font-size:12px; border-color:#38bdf8; color:#7dd3fc;"
-          onclick="sincronizarHmiYGranosManual()"
-          title="Sincronizar extracciones y conteo de shots por grano con HMI 7&quot; y .190">🔄 Sync Shots HMI / .190</button>
+            <div class="vault-form-sec-label">Identidad y stock</div>
+            <div class="vault-form-grid">
+              <div class="vault-field">
+                <label for="bfName">Nombre del café *</label>
+                <input type="text" id="bfName" name="name" maxlength="27" required placeholder="Ej. Colombia Tabi">
+              </div>
+              <div class="vault-field">
+                <label for="bfRoaster">Tostador</label>
+                <input type="text" id="bfRoaster" name="roaster" maxlength="23" placeholder="Ej. Triciclo / Origen">
+              </div>
+              <div class="vault-field">
+                <label for="bfBrewType">Uso principal *</label>
+                <select id="bfBrewType" name="brewType" onchange="actualizarTipoGranoFormulario()">
+                  <option value="espresso">☕ Espresso</option>
+                  <option value="filter">🫖 Filtrados / Pour-Over</option>
+                </select>
+              </div>
+              <div class="vault-field">
+                <label for="bfProcess">Proceso</label>
+                <select id="bfProcess" name="process">
+                  <option value="Lavado">Lavado</option>
+                  <option value="Natural">Natural</option>
+                  <option value="Honey">Honey</option>
+                  <option value="Anaeróbico">Anaeróbico</option>
+                  <option value="Blend">Blend</option>
+                </select>
+              </div>
+              <div class="vault-field">
+                <label for="bfRoastDate">Fecha de tueste</label>
+                <input type="date" id="bfRoastDate" name="roastDate">
+              </div>
+              <div class="vault-field">
+                <label for="bfInitG">Bolsa inicial (g)</label>
+                <input type="number" id="bfInitG" name="initGrams" step="any" min="10" max="5000" value="250" oninput="actualizarHintValorBolsa()" required>
+              </div>
+              <div class="vault-field">
+                <label for="bfRemG">Stock restante (g)</label>
+                <input type="number" id="bfRemG" name="remGrams" step="any" min="0" max="5000" value="250" required>
+              </div>
+            </div>
+
+            <div class="vault-form-sec-label">Ficha de especialidad y costo</div>
+            <div class="vault-form-grid">
+              <div class="vault-field">
+                <label for="bfOrigin">Origen / Región / Finca</label>
+                <input type="text" id="bfOrigin" name="origin" maxlength="64" placeholder="Ej: Colombia · Huila (La Pradera)">
+              </div>
+              <div class="vault-field">
+                <label for="bfVariety">Varietal</label>
+                <input type="text" id="bfVariety" name="variety" maxlength="48" placeholder="Ej: Gesha / Caturra / Bourbon">
+              </div>
+              <div class="vault-field">
+                <label for="bfAltitude">Altura (msnm)</label>
+                <input type="text" id="bfAltitude" name="altitude" maxlength="24" placeholder="Ej: 1850 o 1750-1950">
+              </div>
+              <div class="vault-field">
+                <label for="bfRoastLevel">Nivel de tueste</label>
+                <select id="bfRoastLevel" name="roastLevel">
+                  <option value="">Sin especificar</option>
+                  <option value="Claro">Claro</option>
+                  <option value="Medio-Claro">Medio-Claro</option>
+                  <option value="Medio">Medio</option>
+                  <option value="Medio-Oscuro">Medio-Oscuro</option>
+                  <option value="Oscuro">Oscuro</option>
+                </select>
+              </div>
+              <div class="vault-field">
+                <label for="bfScaScore">Puntaje SCA (pts)</label>
+                <input type="number" id="bfScaScore" name="scaScore" step="any" min="0" max="100" placeholder="Ej: 87.5">
+              </div>
+              <div class="vault-field">
+                <label for="bfBagPrice">Valor bolsa ($)</label>
+                <input type="number" id="bfBagPrice" name="bagPrice" step="any" min="0" placeholder="Ej: 18900 o 24.50" oninput="actualizarHintValorBolsa()">
+                <div id="bfPricePerGramHint" class="vault-price-hint">Valor/g: -- · Costo taza: --</div>
+              </div>
+              <div class="vault-field vault-span-full">
+                <label for="bfNotes">Notas de cata / sensoriales</label>
+                <input type="text" id="bfNotes" name="notes" maxlength="120" placeholder="Ej: Jazmín, bergamota, durazno, chocolate oscuro, panela">
+              </div>
+            </div>
+
+            <div id="bfFilterHint" class="vault-filter-hint" hidden>
+              🫖 Modo <b>Filtrados / Pour-Over</b>: sin parámetros fijos de espresso. El stock se descuenta directo al preparar en Pour-Over.
+            </div>
+
+            <div id="bfEspressoSection" class="vault-form-espresso-wrap">
+              <div class="vault-form-sec-label">Receta base Espresso (Oster .189)</div>
+              <div class="vault-form-grid">
+                <div class="vault-field">
+                  <label for="bfDose">Dosis (g)</label>
+                  <input type="number" id="bfDose" name="doseGrams" step="any" min="7" max="30" value="19.0" required>
+                </div>
+                <div class="vault-field">
+                  <label for="bfRatio">Ratio meta (1:X)</label>
+                  <input type="number" id="bfRatio" name="targetRatio" step="any" min="1.0" max="4.0" value="2.0" required>
+                </div>
+                <div class="vault-field">
+                  <label for="bfTemp">Temp. bloque (°C)</label>
+                  <input type="number" id="bfTemp" name="targetTemp" step="any" min="80" max="105" value="93" required>
+                </div>
+                <div class="vault-field">
+                  <label for="bfGrind">Molienda DF54 (0–9)</label>
+                  <input type="number" id="bfGrind" name="grindDf54" step="any" min="0" max="9.0" value="2.0" required>
+                </div>
+                <div class="vault-field">
+                  <label for="bfPre">Pre-infusión (s)</label>
+                  <input type="number" id="bfPre" name="preSec" step="1" min="0" max="15" value="3" required>
+                </div>
+                <div class="vault-field">
+                  <label for="bfPausa">Pausa bloom (s)</label>
+                  <input type="number" id="bfPausa" name="pauseSec" step="1" min="0" max="15" value="3" required>
+                </div>
+                <div class="vault-field">
+                  <label for="bfExp">Tiempo meta (s)</label>
+                  <input type="number" id="bfExp" name="expSec" step="1" min="15" max="60" value="30" required>
+                </div>
+              </div>
+            </div>
+
+            <div class="vault-form-actions">
+              <button type="submit" id="btnSaveBeanVault" class="vault-save-btn">💾 Guardar bolsa en ESP32 IKAPE</button>
+              <button type="button" class="vault-ghost-btn" onclick="limpiarFormularioBolsa(false)">↺ Limpiar</button>
+              <button type="button" class="vault-ghost-btn" onclick="mostrarFormularioBoveda(false)">Cancelar</button>
+            </div>
+            <div id="beanFormStatusBanner" role="status" aria-live="polite" class="vault-form-status" style="display:none;"></div>
+          </fieldset>
+        </form>
+
+        <!-- GRILLA DE BOLSAS ACTIVAS -->
+        <div id="beansVaultList" class="bean-vault-grid"></div>
+
+        <!-- ARCHIVO DE CAFÉS PASADOS -->
+        <details id="pastBeansSection" class="past-beans-details" hidden>
+          <summary class="past-beans-summary">
+            <span><span class="past-beans-chevron">▸</span>🏺 Cafés pasados (agotados)</span>
+            <span id="pastBeansCount" class="past-beans-count">0</span>
+          </summary>
+          <div id="pastBeansList" class="bean-vault-grid" style="margin-top:12px;"></div>
+        </details>
       </div>
-
-      <form id="beanVaultForm" aria-labelledby="beanFormLegend" hidden
-        style="background:#191919; border:1px solid #333; border-radius:8px; padding:12px;">
-        <fieldset style="border:none; padding:0; margin:0; display:flex; flex-direction:column; gap:10px;">
-          <legend id="beanFormLegend" style="color:var(--accent); font-weight:bold; font-size:13px; margin-bottom:6px;">
-            ➕ AGREGAR / EDITAR BOLSA DE CAFÉ</legend>
-          <input type="hidden" id="bfId" name="id" value="-1">
-          <div class="vault-form-grid">
-            <div class="vault-field">
-              <label for="bfName">Nombre del Café *</label>
-              <input type="text" id="bfName" name="name" maxlength="27" required placeholder="Ej. Colombia Tabi">
-            </div>
-            <div class="vault-field">
-              <label for="bfRoaster">Tostador</label>
-              <input type="text" id="bfRoaster" name="roaster" maxlength="23" placeholder="Ej. Triciclo / Origen">
-            </div>
-            <div class="vault-field">
-              <label for="bfBrewType">Uso Principal *</label>
-              <select id="bfBrewType" name="brewType" onchange="actualizarTipoGranoFormulario()">
-                <option value="espresso">☕ Espresso</option>
-                <option value="filter">🫖 Filtrados / Pour-Over</option>
-              </select>
-            </div>
-            <div class="vault-field">
-              <label for="bfProcess">Proceso</label>
-              <select id="bfProcess" name="process">
-                <option value="Lavado">Lavado</option>
-                <option value="Natural">Natural</option>
-                <option value="Honey">Honey</option>
-                <option value="Anaeróbico">Anaeróbico</option>
-                <option value="Blend">Blend</option>
-              </select>
-            </div>
-            <div class="vault-field">
-              <label for="bfRoastDate">Fecha de Tueste</label>
-              <input type="date" id="bfRoastDate" name="roastDate">
-            </div>
-            <div class="vault-field">
-              <label for="bfInitG">Bolsa Inicial (g)</label>
-              <input type="number" id="bfInitG" name="initGrams" step="any" min="10" max="5000" value="250" oninput="actualizarHintValorBolsa()" required>
-            </div>
-            <div class="vault-field">
-              <label for="bfRemG">Stock Restante (g)</label>
-              <input type="number" id="bfRemG" name="remGrams" step="any" min="0" max="5000" value="250" required>
-            </div>
-            <div class="vault-field">
-              <label for="bfOrigin">Origen / Región / Finca</label>
-              <input type="text" id="bfOrigin" name="origin" maxlength="64" placeholder="Ej: Colombia · Huila (Finca La Pradera)">
-            </div>
-            <div class="vault-field">
-              <label for="bfVariety">Varietal</label>
-              <input type="text" id="bfVariety" name="variety" maxlength="48" placeholder="Ej: Gesha / Caturra / Bourbon Rosado">
-            </div>
-            <div class="vault-field">
-              <label for="bfAltitude">Altura (msnm)</label>
-              <input type="text" id="bfAltitude" name="altitude" maxlength="24" placeholder="Ej: 1850 o 1750-1950">
-            </div>
-            <div class="vault-field">
-              <label for="bfRoastLevel">Nivel de Tueste</label>
-              <select id="bfRoastLevel" name="roastLevel">
-                <option value="">Sin especificar</option>
-                <option value="Claro">Claro</option>
-                <option value="Medio-Claro">Medio-Claro</option>
-                <option value="Medio">Medio</option>
-                <option value="Medio-Oscuro">Medio-Oscuro</option>
-                <option value="Oscuro">Oscuro</option>
-              </select>
-            </div>
-            <div class="vault-field">
-              <label for="bfScaScore">Puntaje SCA (pts)</label>
-              <input type="number" id="bfScaScore" name="scaScore" step="any" min="0" max="100" placeholder="Ej: 87.5">
-            </div>
-            <div class="vault-field">
-              <label for="bfBagPrice">Valor Bolsa ($)</label>
-              <input type="number" id="bfBagPrice" name="bagPrice" step="any" min="0" placeholder="Ej: 18900 o 24.50" oninput="actualizarHintValorBolsa()">
-              <div id="bfPricePerGramHint" style="font-size:10px; color:var(--text-muted); margin-top:2px;">Valor/g: -- · Costo taza: --</div>
-            </div>
-            <div class="vault-field" style="grid-column: 1 / -1;">
-              <label for="bfNotes">Notas de Cata / Sensoriales</label>
-              <input type="text" id="bfNotes" name="notes" maxlength="120" placeholder="Ej: Jazmín, bergamota, durazno, chocolate oscuro, panela">
-            </div>
-          </div>
-
-          <div id="bfFilterHint" hidden
-            style="font-size:11px; color:#7dd3fc; background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.35); border-radius:6px; padding:8px 10px;">
-            🫖 Modo <b>Filtrados / Pour-Over</b>: no se anotan dosis fija, ratio, temperatura de caldera, molienda DF54
-            ni pre-infusión. El stock se descuenta directo al preparar en Pour-Over.
-          </div>
-
-          <div id="bfEspressoSection" class="vault-form-grid">
-            <div class="vault-field">
-              <label for="bfDose">Dosis Receta (g)</label>
-              <input type="number" id="bfDose" name="doseGrams" step="any" min="7" max="30" value="19.0" required>
-            </div>
-            <div class="vault-field">
-              <label for="bfRatio">Ratio Meta (1:X)</label>
-              <input type="number" id="bfRatio" name="targetRatio" step="any" min="1.0" max="4.0" value="2.0" required>
-            </div>
-            <div class="vault-field">
-              <label for="bfTemp">Temp. Bloque (°C)</label>
-              <input type="number" id="bfTemp" name="targetTemp" step="any" min="80" max="105" value="93" required>
-            </div>
-            <div class="vault-field">
-              <label for="bfGrind">Molienda DF54 (0–9)</label>
-              <input type="number" id="bfGrind" name="grindDf54" step="any" min="0" max="9.0" value="2.0" required>
-            </div>
-            <div class="vault-field">
-              <label for="bfPre">Pre-infusión (s)</label>
-              <input type="number" id="bfPre" name="preSec" step="1" min="0" max="15" value="3" required>
-            </div>
-            <div class="vault-field">
-              <label for="bfPausa">Pausa Bloom (s)</label>
-              <input type="number" id="bfPausa" name="pauseSec" step="1" min="0" max="15" value="3" required>
-            </div>
-            <div class="vault-field">
-              <label for="bfExp">Tiempo Meta (s)</label>
-              <input type="number" id="bfExp" name="expSec" step="1" min="15" max="60" value="30" required>
-            </div>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
-            <button type="submit" id="btnSaveBeanVault" class="btn-save" style="margin-top:0; flex:1 1 200px;">💾 GUARDAR BOLSA EN ESP32
-              IKAPE</button>
-            <button type="button" class="ikape-mini-btn" onclick="limpiarFormularioBolsa(false)">↺ Limpiar / Nueva
-              bolsa</button>
-            <button type="button" class="ikape-mini-btn" onclick="mostrarFormularioBoveda(false)">✖ Cancelar</button>
-          </div>
-          <div id="beanFormStatusBanner" role="status" aria-live="polite"
-            style="display:none; font-size:12px; border-radius:6px; padding:8px 10px;"></div>
-        </fieldset>
-      </form>
-
-      <details id="pastBeansSection" class="past-beans-details" hidden>
-        <summary class="past-beans-summary">
-          <span><span class="past-beans-chevron">▸</span>🏺 Cafés pasados (agotados)</span>
-          <span id="pastBeansCount" class="past-beans-count">0</span>
-        </summary>
-        <div id="pastBeansList" class="bean-vault-grid" style="margin-top:8px;"></div>
-      </details>
     </div>
   </dialog>
 
