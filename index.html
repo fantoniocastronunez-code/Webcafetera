@@ -61,6 +61,8 @@
         title="Tarar balanza Timemore">⚖️ BLE <span id="valBat"
           style="color:var(--success); font-size:10px; display:none;">--%</span></button>
       <button type="button" id="btnVerOled" class="header-pill-btn" onclick="abrirOledModal()">🖥️ OLED</button>
+      <button type="button" id="btnEcoHealth" class="header-pill-btn" onclick="abrirSaludEcosistema()"
+        title="Salud de los 4 nodos del ecosistema y recordatorios de mantenimiento">📡 Nodos</button>
       <button type="button" id="headerHwPill" class="header-pill-btn" onclick="abrirAjustesMaquina('t-maq')" hidden
         title="Diagnóstico de hardware en tiempo real">🩺 HW</button>
       <button type="button" id="headerNetPill" class="header-pill-btn" onclick="reconectarHardwareEsp()" hidden
@@ -70,6 +72,7 @@
 
   <div class="dashboard">
     <section id="espressoMainView" class="espresso-main-view">
+      <div id="ecoMaintBanner" class="eco-maint-banner" hidden role="status" aria-live="polite"></div>
       <!-- FILA HERO: 4 TARJETAS KPI (WARM SPECIALTY ATELIER) -->
       <section class="atelier-kpi-row" aria-label="Telemetría principal">
         <!-- 1. Temperatura Caldera con Arc Gauge -->
@@ -1734,6 +1737,7 @@
 
       <!-- CUERPO SCROLLABLE CON SCROLLBAR OSCURO -->
       <div class="vault-scroll-body">
+        <section id="vaultStatsStrip" class="vault-stats-strip" aria-label="Resumen de stock y costos de la bóveda"></section>
         <div id="beanSwitchBanner" class="vault-banner" role="status" aria-live="polite" style="display:none;"></div>
 
         <!-- FORMULARIO ARRIBA PARA EDICIÓN / ALTA INMEDIATA -->
@@ -2272,6 +2276,32 @@
     </div>
   </dialog>
 
+  <!-- MODAL NATIVO: SALUD DEL ECOSISTEMA (4 NODOS) + MANTENIMIENTO -->
+  <dialog id="ecoHealthDialog" class="app-dialog eco-health-dialog" closedby="any" aria-labelledby="ecoHealthTitle">
+    <div class="eco-dialog-shell">
+      <header class="eco-dialog-head">
+        <div>
+          <h1 id="ecoHealthTitle" class="eco-dialog-title">📡 Salud del Ecosistema (4 Nodos)</h1>
+          <div id="ecoHealthUpdated" class="eco-dialog-sub">ESP-RESSO · IKAPE · Waveshare HMI 7B · Vercel Cloud</div>
+        </div>
+        <div class="eco-dialog-actions">
+          <button type="button" id="btnEcoHealthRefresh" class="eco-mini-btn" onclick="refrescarSaludEcosistema()">🔄 Actualizar</button>
+          <button type="button" class="vault-close-btn" aria-label="Cerrar salud del ecosistema" onclick="cerrarSaludEcosistema()">✕</button>
+        </div>
+      </header>
+      <div class="eco-dialog-body">
+        <section id="ecoHealthGrid" class="eco-health-grid" aria-label="Estado de los nodos"></section>
+        <section id="ecoMaintSection" class="eco-maint-section" aria-labelledby="ecoMaintTitle">
+          <div class="eco-maint-head">
+            <h2 id="ecoMaintTitle" class="eco-maint-title">🧰 Mantenimiento Automático</h2>
+            <span id="ecoMaintTotalShots" class="eco-maint-total">Contador acumulado: --</span>
+          </div>
+          <div id="ecoMaintList" class="eco-maint-list"></div>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
   <script defer src="js/espresso-core.js"></script>
   <script defer src="js/pressure-dimmer.js"></script>
   <script defer src="js/sprofiler.js"></script>
@@ -2280,6 +2310,7 @@
   <script defer src="js/history-report.js"></script>
   <script defer src="js/esp-polling.js"></script>
   <script defer src="js/ecosystem-sync.js"></script>
+  <script defer src="js/ecosystem-health.js"></script>
   <script defer src="js/ikape-vault.js"></script>
   <script defer src="js/pourover-recipe-import.js"></script>
   <script defer src="js/pourover-grinders.js"></script>

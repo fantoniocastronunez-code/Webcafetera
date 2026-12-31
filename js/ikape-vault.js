@@ -875,6 +875,59 @@ function renderizarTarjetasBoveda() {
   if (cntEsp) cntEsp.textContent = String(espCount);
   if (cntFlt) cntFlt.textContent = String(fltCount);
 
+  const statsEl = document.getElementById('vaultStatsStrip');
+  if (statsEl) {
+    let cellarValue = 0;
+    let pricedBags = 0;
+    let cupCostSum = 0;
+    let totalExtractions = 0;
+    activeBeans.forEach((b) => {
+      const tInfo = parsearProcesoYTipoGrano(b);
+      const initG = Math.max(1, Number(b.initGrams || 250));
+      const remG = Math.max(0, Number(b.remGrams || 0));
+      const doseC = tInfo.isFilter
+        ? Math.max(5, parseFloat(document.getElementById('poDoseInp')?.value || '15') || 15)
+        : Math.max(7, Number(b.doseGrams || 18.5));
+      const ext = obtenerMetaExtendidaGrano(b, doseC, initG);
+      if (ext.pricePerGram !== null) {
+        cellarValue += ext.pricePerGram * remG;
+        cupCostSum += ext.pricePerGram * doseC;
+        pricedBags++;
+      }
+      const cInfo = obtenerInfoTazasCafe(b);
+      totalExtractions += Math.max(0, Number(cInfo.count || 0));
+    });
+    depletedBeans.concat(pastBeansArchive).forEach((b) => {
+      const cInfo = obtenerInfoTazasCafe(b);
+      totalExtractions += Math.max(0, Number(cInfo.count || 0));
+    });
+    const stockTxt = totalStockG >= 1000 ? `${(totalStockG / 1000).toFixed(2)} kg` : `${Math.round(totalStockG)} g`;
+    const avgCup = pricedBags > 0 ? formatearPrecioCoffee(cupCostSum / pricedBags, false) : '--';
+    const valTxt = pricedBags > 0 ? formatearPrecioCoffee(cellarValue, false) : '--';
+    statsEl.innerHTML = `
+      <div class="vault-stat-chip">
+        <span class="vault-stat-label">Stock activo</span>
+        <span class="vault-stat-val">${stockTxt}</span>
+        <span class="vault-stat-sub">${activeBeans.length} bolsas (${espCount} esp · ${fltCount} flt)</span>
+      </div>
+      <div class="vault-stat-chip">
+        <span class="vault-stat-label">Valor en bodega</span>
+        <span class="vault-stat-val">${valTxt}</span>
+        <span class="vault-stat-sub">${pricedBags > 0 ? `${pricedBags} con precio` : 'Agrega precio en editar'}</span>
+      </div>
+      <div class="vault-stat-chip">
+        <span class="vault-stat-label">Costo prom. / taza</span>
+        <span class="vault-stat-val">${avgCup}</span>
+        <span class="vault-stat-sub">Según dosis activa</span>
+      </div>
+      <div class="vault-stat-chip">
+        <span class="vault-stat-label">Extracciones reg.</span>
+        <span class="vault-stat-val">${totalExtractions}</span>
+        <span class="vault-stat-sub">Activas + archivadas</span>
+      </div>
+    `;
+  }
+
   // Filtrar y ordenar
   const filteredBeans = activeBeans.filter((b) => {
     const tipo = parsearProcesoYTipoGrano(b);

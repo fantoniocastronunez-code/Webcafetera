@@ -37,6 +37,7 @@ function pedirDatosBalanzaGranos() {
       ikapeMixedBlocked = false;
       const wasOffline = !ikapeOnline;
       ikapeOnline = true;
+      window.lastIkapeStatusAt = Date.now();
       if (typeof actualizarPillRedHeader === 'function') actualizarPillRedHeader();
       if (wasOffline) {
         if (typeof sincronizarPendientesIkape === 'function') {
@@ -171,9 +172,12 @@ function pedirDatosBalanzaGranos() {
       if (typeof currentMainView !== 'undefined' && currentMainView === 'pourover' && typeof actualizarBadgeBalanzaPourover === 'function') {
         actualizarBadgeBalanzaPourover();
       }
+      const trainerOpen = Boolean(document.getElementById('poTrainerDialog')?.open);
       const nextIkapeMs = document.hidden
         ? 1800
-        : ((b.pourover == 1 || b.doseState == 1 || b.doseState == 2 || Number(b.pesoGranos) > 0.2) ? 350 : 750);
+        : (trainerOpen
+          ? 250
+          : ((b.pourover == 1 || b.doseState == 1 || b.doseState == 2 || Number(b.pesoGranos) > 0.2) ? 350 : 750));
       ikapePollTimer = setTimeout(pedirDatosBalanzaGranos, nextIkapeMs);
     })
     .catch(() => {

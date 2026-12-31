@@ -10,9 +10,12 @@ const ALLOWED_SECTIONS = new Set([
   'poGrinderOffsets',
   'poGrinderPrefs',
   'poWaterChem',
-  'bbwProfiles'
+  'bbwProfiles',
+  'shotOverrides',
+  'sprofilerProfiles',
+  'maintenance'
 ]);
-const MERGE_OBJECT_SECTIONS = new Set(['beanExtMeta', 'poGrinderOffsets']);
+const MERGE_OBJECT_SECTIONS = new Set(['beanExtMeta', 'poGrinderOffsets', 'shotOverrides']);
 
 function isStorageConfigured() {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);

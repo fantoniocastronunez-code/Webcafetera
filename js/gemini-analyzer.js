@@ -1236,6 +1236,9 @@ function guardarAnalisisGeminiEnShot(idx, meta, geminiAnalysis) {
   if (idx !== null && idx !== undefined && typeof globalHistory !== 'undefined' && globalHistory[idx]) {
     if (typeof metaPorShot !== 'undefined') metaPorShot[idx] = nextMeta;
     globalHistory[idx].savedMeta = nextMeta;
+    if (typeof registrarOverrideShotNube === 'function') {
+      registrarOverrideShotNube(globalHistory[idx], { geminiAnalysis });
+    }
     if (typeof persistirHistorialLocal === 'function') persistirHistorialLocal();
     if (typeof renderHistoryCards === 'function') renderHistoryCards();
   } else if (typeof pendingShotMeta !== 'undefined' && pendingShotMeta) {

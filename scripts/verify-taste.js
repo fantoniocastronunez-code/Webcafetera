@@ -68,6 +68,10 @@ const requiredIds = [
   'btnQuickGrindApply',
   'quickGrindSyncHint',
   'headerHwPill',
+  'btnEcoHealth',
+  'ecoHealthDialog',
+  'ecoMaintBanner',
+  'vaultStatsStrip',
   'ikapeDegassingBox',
   'poHistoryPanel',
   'poHistoryList',
@@ -1101,6 +1105,36 @@ console.log('6) Ejecutando pruebas unitarias de js/espresso-core.js...');
     let ob2 = ba.procesarTickBrewAssist(ob1.nextState, { nowMs: 4000, weightG: 90, connected: true, brewState: 0 });
     assert.equal(ob2.action, null);
     console.log('   ✔ Brew Assist v2 verificado (granos, jarra, caliente/hielo, hielo real, molido, retención y guardas)');
+
+    console.log('12) Ejecutando pruebas unitarias de tombstones Pour-Over y mantenimiento...');
+    const poRecMod = require(path.join(jsDir, 'pourover-recipe-import.js'));
+    const remoteRecs = [
+      { id: 'rec_a', updatedAt: 1000 },
+      { id: 'rec_b', updatedAt: 2000 },
+      { id: 'rec_c', updatedAt: 5000 }
+    ];
+    const tombstones = {
+      rec_a: { deletedAt: 1500, pendingDelete: false },
+      rec_b: { deletedAt: 1800, pendingDelete: true },
+      rec_c: { deletedAt: 4000, pendingDelete: false }
+    };
+    const filteredRecs = poRecMod.aplicarTombstonesBibliotecaRecetas(remoteRecs, tombstones);
+    assert.deepEqual(filteredRecs.map((x) => x.id), ['rec_c']);
+
+    const ecoHealth = require(path.join(jsDir, 'ecosystem-health.js'));
+    const mSeed = ecoHealth.calcularEstadoMantenimiento(42, null);
+    assert.equal(mSeed.seeded, true);
+    assert.equal(mSeed.dueCount, 0);
+    assert.equal(mSeed.totalShots, 42);
+    assert.equal(mSeed.items[0].doneSince, 0);
+    const mDue = ecoHealth.calcularEstadoMantenimiento(75, mSeed.state);
+    assert.equal(mDue.seeded, false);
+    assert.equal(mDue.dueCount, 1);
+    assert.equal(mDue.items[0].key, 'backflush');
+    assert.equal(mDue.items[0].doneSince, 33);
+    assert.equal(mDue.items[0].isDue, true);
+    assert.equal(mDue.items[1].isDue, false);
+    console.log('   ✔ Tombstones Pour-Over y recordatorios de mantenimiento verificados');
 
     console.log('\n✅ TODAS LAS VERIFICACIONES WEB PASARON CORRECTAMENTE.');
   })().catch((err) => {

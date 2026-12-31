@@ -268,13 +268,13 @@ function aplicarPorcentajeCalibracion(pct, immediate = false) {
 
 function ajustarSliderCalibracion(delta) {
   const calSld = document.getElementById('calDimmerSlider');
-  const cur = calSld ? Number(calSld.value) : Number(pressureCfg.calPct || 55);
+  const cur = calSld ? Number(calSld.value) : Number(pressureCfg.calPct || 25);
   aplicarPorcentajeCalibracion(cur + delta, true);
 }
 
 function alternarPruebaCalibracionDimmer() {
   const calSld = document.getElementById('calDimmerSlider');
-  const pct = calSld ? Math.max(0, Math.min(90, Math.round(Number(calSld.value)))) : Math.round(Number(pressureCfg.calPct || 55));
+  const pct = calSld ? Math.max(0, Math.min(90, Math.round(Number(calSld.value)))) : Math.round(Number(pressureCfg.calPct || 25));
   lockCalSliderUntil = Date.now() + 2000;
   if (pressureCfg.calAct) {
     detenerPingCalibracion();
@@ -308,7 +308,7 @@ function alternarPruebaCalibracionDimmer() {
 
 function guardarPuntoCeroDimmer() {
   const calSld = document.getElementById('calDimmerSlider');
-  const rawPct = calSld ? Math.round(Number(calSld.value)) : Math.round(Number(pressureCfg.calPct || 60));
+  const rawPct = calSld ? Math.round(Number(calSld.value)) : Math.round(Number(pressureCfg.calPct || 25));
   const pct = Math.max(5, Math.min(90, rawPct));
   lockPresSliderUntil = Date.now() + 2500;
   lockCalSliderUntil = Date.now() + 2500;

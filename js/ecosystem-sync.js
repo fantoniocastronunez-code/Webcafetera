@@ -55,6 +55,18 @@ function _ecoReadLocalSection(key) {
         const d = JSON.parse(localStorage.getItem('bbw_profiles') || 'null');
         return (d && typeof d === 'object' && !Array.isArray(d)) ? d : null;
       }
+      case 'shotOverrides': {
+        const d = JSON.parse(localStorage.getItem('esp_shot_overrides_v1') || '{}');
+        return (d && typeof d === 'object' && !Array.isArray(d)) ? d : {};
+      }
+      case 'sprofilerProfiles': {
+        const d = JSON.parse(localStorage.getItem('oster_sprofiler_profiles_v1') || 'null');
+        return (d && typeof d === 'object' && Array.isArray(d.profiles)) ? d : null;
+      }
+      case 'maintenance': {
+        const d = JSON.parse(localStorage.getItem('esp_maintenance_v1') || 'null');
+        return (d && typeof d === 'object' && !Array.isArray(d)) ? d : null;
+      }
       default:
         return null;
     }
@@ -131,6 +143,52 @@ function _ecoApplyRemoteSections(remoteSections) {
       perfilesBbw[1] = { ...perfilesBbw[1], ...data[1] };
       perfilesBbw[2] = { ...perfilesBbw[2], ...data[2] };
     }
+    return true;
+  });
+
+  applyEntry('shotOverrides', (data, rTs, lTs) => {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+    const localObj = _ecoReadLocalSection('shotOverrides') || {};
+    const merged = { ...localObj };
+    let anyChange = false;
+    for (const [sig, entry] of Object.entries(data)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const eTs = Number(entry.updatedAt || rTs || 0);
+      const curTs = Number((localObj[sig] && localObj[sig].updatedAt) || 0);
+      if (eTs > curTs || (!localObj[sig] && eTs >= curTs)) {
+        merged[sig] = { ...(localObj[sig] || {}), ...entry, updatedAt: Math.max(eTs, curTs) };
+        anyChange = true;
+      }
+    }
+    // Conservar solo los 40 overrides más recientes
+    const sortedEntries = Object.entries(merged)
+      .sort((a, b) => Number((b[1] && b[1].updatedAt) || 0) - Number((a[1] && a[1].updatedAt) || 0))
+      .slice(0, 40);
+    const trimmed = Object.fromEntries(sortedEntries);
+    localStorage.setItem('esp_shot_overrides_v1', JSON.stringify(trimmed));
+    if (anyChange && typeof aplicarOverridesShotsDesdeNube === 'function') {
+      aplicarOverridesShotsDesdeNube();
+    }
+    return anyChange || rTs > lTs;
+  });
+
+  applyEntry('sprofilerProfiles', (data, rTs, lTs) => {
+    if (!data || typeof data !== 'object' || !Array.isArray(data.profiles) || rTs <= lTs) return false;
+    localStorage.setItem('oster_sprofiler_profiles_v1', JSON.stringify(data));
+    if (typeof sprofilerState !== 'undefined' && sprofilerState) {
+      sprofilerState.profiles = data.profiles;
+      sprofilerState.activeId = data.activeId || (data.profiles[0] && data.profiles[0].id) || 'leva_9_v09';
+      if (typeof actualizarTarjetaQuickSprofiler === 'function') actualizarTarjetaQuickSprofiler();
+      const spDlg = document.getElementById('sprofilerDialog');
+      if (spDlg && spDlg.open && typeof spRenderBiblioteca === 'function') spRenderBiblioteca();
+    }
+    return true;
+  });
+
+  applyEntry('maintenance', (data, rTs, lTs) => {
+    if (!data || typeof data !== 'object' || rTs <= lTs) return false;
+    localStorage.setItem('esp_maintenance_v1', JSON.stringify(data));
+    if (typeof actualizarUiMantenimiento === 'function') actualizarUiMantenimiento();
     return true;
   });
 

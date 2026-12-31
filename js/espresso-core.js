@@ -266,6 +266,7 @@ function abrirConfigModoActivo() {
     }
     document.getElementById('modalBbw').style.display = 'flex';
     if (typeof cargarPerfil === 'function') cargarPerfil(perfilActivo, false);
+    sincronizarPerfilesBbwDesdeEsp();
   } else {
     abrirModalPresion();
   }
@@ -598,6 +599,31 @@ function sincronizarPerfilBbwDesdeEsp(d, num = perfilActivo, persistir = true) {
   return changed;
 }
 
+function sincronizarPerfilesBbwDesdeEsp() {
+  if (typeof fetch !== 'function') return Promise.resolve(false);
+  return fetch('http://192.168.1.189/bbwProfiles')
+    .then(r => r.json())
+    .then(data => {
+      if (!data || data.ok !== 1 || !data.profiles) return false;
+      let changed = false;
+      [1, 2].forEach((slot) => {
+        const srv = data.profiles[String(slot)] || data.profiles[slot];
+        if (!srv || typeof srv !== 'object') return;
+        if (sincronizarPerfilBbwDesdeEsp(srv, slot, false)) changed = true;
+        if (perfilesBbw[slot]) perfilesBbw[slot]._saved = true;
+      });
+      if (changed) {
+        localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
+        if (typeof programarSyncEcosistema === 'function') programarSyncEcosistema('bbwProfiles');
+      }
+      if (data.active == 1 || data.active == 2) {
+        actualizarUiQuickCanastaBbw(Number(data.active));
+      }
+      return true;
+    })
+    .catch(() => false);
+}
+
 function actualizarUiQuickCanastaBbw(activeProf = (typeof perfilActivo !== 'undefined' ? perfilActivo : 1)) {
   const act = (Number(activeProf) === 2) ? 2 : 1;
   document.getElementById('tabProf1')?.classList.toggle('active', act === 1);
@@ -827,27 +853,6 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
       bTailP,
       bTailG,
       bFlowL
-    });
-  }
-  if (typeof hmiState !== 'undefined' && !hmiDemoActive) {
-    Object.assign(hmiState, {
-      bean: beanVal,
-      pre: preSec,
-      pausa: pausaSec,
-      expTime: expSec,
-      tWeight: tWeightNum,
-      tRatio: tRatioNum,
-      useRatio: useRatioChecked ? 1 : 0,
-      grind: grindNum,
-      prevGrind: grindNum,
-      recGrind: grindNum,
-      grindDelta: 0,
-      grindUm: 0,
-      grindReason: 'OK',
-      hasAdvice: 0,
-      bPreM,
-      bPreP,
-      bMaxP
     });
   }
   sincronizarGranoActivoLocalMolienda(grindNum);
@@ -1465,6 +1470,9 @@ function guardarOffsetAguaCalibrado() {
 
 if (typeof document !== 'undefined') {
   actualizarUiMoliendaGlobal();
+  if (typeof setTimeout === 'function') {
+    setTimeout(() => { sincronizarPerfilesBbwDesdeEsp(); }, 1100);
+  }
   const wCalSld = document.getElementById('wCalTempSlider');
   if (wCalSld) {
     wCalSld.addEventListener('input', () => enviarTempCalibAgua(wCalSld.value, false));

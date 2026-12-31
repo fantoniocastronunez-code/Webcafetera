@@ -301,7 +301,7 @@ function spSerializeForEsp(entry) {
   return params;
 }
 
-function spSaveLocal() {
+function spSaveLocal(skipCloudSync = false) {
   try {
     localStorage.setItem(SPROFILER_STORAGE_KEY, JSON.stringify({
       activeId: sprofilerState.activeId,
@@ -311,6 +311,9 @@ function spSaveLocal() {
       applyTemp: sprofilerState.applyTemp,
       useFallbackWeight: sprofilerState.useFallbackWeight
     }));
+    if (!skipCloudSync && typeof programarSyncEcosistema === 'function') {
+      programarSyncEcosistema('sprofilerProfiles');
+    }
   } catch (e) { }
 }
 
@@ -339,7 +342,7 @@ function spLoadLocal() {
     addedAt: Date.now()
   }];
   sprofilerState.activeId = 'leva_9_v09';
-  spSaveLocal();
+  spSaveLocal(true);
 }
 
 function spGetActiveEntry() {
@@ -456,8 +459,13 @@ async function activarPerfilSprofiler(id) {
   try {
     if (typeof lockExtModeUntil !== 'undefined') lockExtModeUntil = Date.now() + 3500;
     if (typeof pendingExtModeVal !== 'undefined') pendingExtModeVal = 2;
-    await enviarPerfilSprofilerAlEsp(entry, true);
-    await fetch(`http://192.168.1.189/setSettings?extMode=2`).catch(() => { });
+    if (entry.espOnly) {
+      const selRes = await fetch(`http://192.168.1.189/sprofiler/select?id=${encodeURIComponent(entry.id)}&setMode=1&applyTemp=${sprofilerState.applyTemp ? 1 : 0}`);
+      if (!selRes.ok) throw new Error('HTTP ' + selRes.status);
+    } else {
+      await enviarPerfilSprofilerAlEsp(entry, true);
+      await fetch(`http://192.168.1.189/setSettings?extMode=2`).catch(() => { });
+    }
     if (typeof aplicarEstadoModoVisual === 'function') aplicarEstadoModoVisual(2);
     if (typeof pedirDatos === 'function') pedirDatos();
     mostrarToast(`Perfil "${entry.raw.name}" activo en cafetera ✔`, '#a78bfa', 2800);
@@ -662,15 +670,58 @@ function cerrarBibliotecaSprofiler() {
   if (dlg && dlg.open) dlg.close();
 }
 
+function spConstruirEntryDesdeEspMeta(meta) {
+  const ptsRaw = String(meta.pts || '').split(';').filter(Boolean);
+  const phases = ptsRaw.map((pair, idx) => {
+    const [pStr, fStr] = pair.split(',');
+    const pVal = Number(pStr || 0);
+    const fVal = Number(fStr || 0);
+    const prevP = idx > 0 ? Number((ptsRaw[idx - 1].split(',')[0]) || pVal) : pVal;
+    return {
+      name: `F${idx + 1}`,
+      type: 'PRESSURE',
+      target: { start: prevP, end: pVal, curve: 'LINEAR', time: 2000 },
+      restriction: fVal > 0 ? fVal : 0,
+      stopConditions: { time: 0, pressureAbove: 0, pressureBelow: 0, flowAbove: 0, flowBelow: 0, weight: 0, waterPumpedInPhase: 0 },
+      skip: false,
+      waterTemperature: 0
+    };
+  });
+  return {
+    id: String(meta.id),
+    espOnly: true,
+    addedAt: Date.now(),
+    raw: {
+      name: String(meta.name || meta.id),
+      description: String(meta.desc || 'Perfil sincronizado desde ESP-RESSO (.189)'),
+      phases,
+      globalStopConditions: { time: 0, weight: Number(meta.gWeight || 0), waterPumped: 0 },
+      waterTemperature: Number(meta.temp || 93),
+      recipe: { coffeeIn: 0, coffeeOut: Number(meta.gWeight || 0), ratio: 0 }
+    }
+  };
+}
+
 function sincronizarCatalogoSprofilerDesdeEsp() {
   fetch('http://192.168.1.189/sprofiler/list')
     .then(r => r.json())
     .then(data => {
       if (!data || data.ok !== 1) return;
-      if (data.activeId && sprofilerState.profiles.some(p => p.id === data.activeId)) {
-        sprofilerState.activeId = data.activeId;
-        spSaveLocal();
+      let changed = false;
+      if (Array.isArray(data.profiles)) {
+        data.profiles.forEach((meta) => {
+          if (!meta || !meta.id) return;
+          if (!sprofilerState.profiles.some(p => p.id === meta.id)) {
+            sprofilerState.profiles.push(spConstruirEntryDesdeEspMeta(meta));
+            changed = true;
+          }
+        });
       }
+      if (data.activeId && sprofilerState.profiles.some(p => p.id === data.activeId) && sprofilerState.activeId !== data.activeId) {
+        sprofilerState.activeId = data.activeId;
+        changed = true;
+      }
+      if (changed) spSaveLocal(true);
       actualizarTarjetaQuickSprofiler();
       const dlg = document.getElementById('sprofilerDialog');
       if (dlg && dlg.open) spRenderBiblioteca();
@@ -694,7 +745,7 @@ function actualizarTelemetriaSprofiler(d) {
 
   if (live.spId && live.spId !== sprofilerState.activeId && sprofilerState.profiles.some(p => p.id === live.spId)) {
     sprofilerState.activeId = live.spId;
-    spSaveLocal();
+    spSaveLocal(true);
   }
   actualizarTarjetaQuickSprofiler();
 }

@@ -8,6 +8,8 @@ const PO_RECIPE_SCHEMA_ID = 'esp-resso-pourover-recipe/v1';
 const PO_RECIPES_API_URL = '/api/pourover-recipes';
 const PO_SAVED_RECIPES_CACHE_KEY = 'po_saved_recipes_v1';
 const PO_ACTIVE_RECIPE_ID_KEY = 'po_active_recipe_id_v1';
+const PO_DELETED_RECIPES_KEY = 'po_deleted_recipes_v1';
+const PO_TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const PO_MAX_SAVED_RECIPES = 48;
 
 const PO_VALID_METHODS = [
@@ -499,7 +501,7 @@ function _poImpBuildAdaptedChecklist(baseRecipe, effBrew, effWater, effGrinders,
       const wCalc = calcularGotasAguaHervidor({
         targetKh: effWater.khPpm ?? 39,
         targetGh: effWater.ghPpm ?? 69,
-        volMl: effWater.kettleVolMl ?? 500
+        volMl: effWater.kettleVolMl ?? 800
       });
       dropsTxt = `: ${wCalc.dropsA} gotas A + ${wCalc.dropsB} gotas B en ${wCalc.volMl} ml`;
     } else if (effWater.kettleVolMl) {
@@ -929,6 +931,48 @@ function fusionarBibliotecaRecetas(localList, remoteList) {
     .slice(0, PO_MAX_SAVED_RECIPES);
 }
 
+function _poImpLoadTombstones() {
+  if (typeof localStorage === 'undefined') return {};
+  try {
+    const raw = JSON.parse(localStorage.getItem(PO_DELETED_RECIPES_KEY) || '{}');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const now = Date.now();
+    const cleaned = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (!v || typeof v !== 'object') continue;
+      const dAt = Number(v.deletedAt || 0);
+      if (v.pendingDelete || (dAt > 0 && (now - dAt) < PO_TOMBSTONE_TTL_MS)) {
+        cleaned[_poImpSanitizeId(k)] = { deletedAt: dAt, pendingDelete: Boolean(v.pendingDelete) };
+      }
+    }
+    return cleaned;
+  } catch {
+    return {};
+  }
+}
+
+function _poImpSaveTombstones(map) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(PO_DELETED_RECIPES_KEY, JSON.stringify(map || {}));
+  } catch { }
+}
+
+function aplicarTombstonesBibliotecaRecetas(remoteList, tombstonesMap) {
+  const list = Array.isArray(remoteList) ? remoteList : [];
+  const tMap = (tombstonesMap && typeof tombstonesMap === 'object') ? tombstonesMap : {};
+  return list.filter((entry) => {
+    if (!entry || !entry.id) return false;
+    const key = _poImpSanitizeId(entry.id);
+    const tomb = tMap[key];
+    if (!tomb) return true;
+    if (tomb.pendingDelete) return false;
+    const rUpd = Number(entry.updatedAt || 0);
+    const dAt = Number(tomb.deletedAt || 0);
+    return rUpd > dAt;
+  });
+}
+
 function _poImpLoadLocalLibrary() {
   if (typeof localStorage === 'undefined') return [];
   try {
@@ -1077,6 +1121,11 @@ async function guardarRecetaEnBibliotecaWeb(baseRecipe) {
   const idHint = _poImpSanitizeId(baseRecipe.id || (baseRecipe.coffee && baseRecipe.coffee.name) || baseRecipe.title || '');
   const existing = poSavedRecipesCache.find((x) => x && _poImpSanitizeId(x.id) === idHint) || null;
   const entry = prepararEntradaRecetaGuardada(baseRecipe, existing, { pendingSync: true });
+  const tombstones = _poImpLoadTombstones();
+  if (tombstones[entry.id]) {
+    delete tombstones[entry.id];
+    _poImpSaveTombstones(tombstones);
+  }
   poSavedRecipesCache = [entry, ...poSavedRecipesCache.filter((x) => x && _poImpSanitizeId(x.id) !== entry.id)]
     .slice(0, PO_MAX_SAVED_RECIPES);
   _poImpSaveLocalLibrary();
@@ -1136,20 +1185,36 @@ async function sincronizarRecetasGuardadasWeb(manual = false, opts = {}) {
   poSavedRecipesSyncMode = 'syncing';
   renderizarBibliotecaRecetasPourover();
   try {
+    const tombstones = _poImpLoadTombstones();
+    const pendingDeletes = Object.entries(tombstones).filter(([, t]) => t && t.pendingDelete);
+    for (const [delId] of pendingDeletes) {
+      try {
+        const dResp = await fetch(`${PO_RECIPES_API_URL}?id=${encodeURIComponent(delId)}`, {
+          method: 'DELETE',
+          cache: 'no-store'
+        });
+        if (dResp.ok || dResp.status === 404) {
+          tombstones[delId] = { deletedAt: tombstones[delId].deletedAt || Date.now(), pendingDelete: false };
+        }
+      } catch { }
+    }
+    if (pendingDeletes.length > 0) _poImpSaveTombstones(tombstones);
+
     const resp = await fetch(PO_RECIPES_API_URL, { cache: 'no-store' });
     const data = await resp.json().catch(() => null);
     if (!resp.ok || !data || !data.ok || !Array.isArray(data.recipes)) {
       throw new Error((data && data.error) || `HTTP_${resp.status}`);
     }
 
-    const remoteIds = new Map(data.recipes.map((r) => [String(r.id), Number(r.updatedAt || 0)]));
+    const filteredRemoteInit = aplicarTombstonesBibliotecaRecetas(data.recipes, tombstones);
+    const remoteIds = new Map(filteredRemoteInit.map((r) => [String(r.id), Number(r.updatedAt || 0)]));
     const pendingToPush = poSavedRecipesCache.filter((x) => {
       if (!x || !x.pendingSync || !x.recipe) return false;
       const rUpd = remoteIds.get(String(x.id));
       return rUpd === undefined || Number(x.updatedAt || 0) > rUpd;
     });
 
-    let latestRemote = data.recipes;
+    let latestRemote = filteredRemoteInit;
     for (const pEntry of pendingToPush) {
       try {
         const upResp = await fetch(PO_RECIPES_API_URL, {
@@ -1160,13 +1225,16 @@ async function sincronizarRecetasGuardadasWeb(manual = false, opts = {}) {
         });
         const upData = await upResp.json().catch(() => null);
         if (upResp.ok && upData && upData.ok && Array.isArray(upData.recipes)) {
-          latestRemote = upData.recipes;
+          latestRemote = aplicarTombstonesBibliotecaRecetas(upData.recipes, tombstones);
           pEntry.pendingSync = false;
         }
       } catch { }
     }
 
-    poSavedRecipesCache = fusionarBibliotecaRecetas(poSavedRecipesCache, latestRemote);
+    poSavedRecipesCache = fusionarBibliotecaRecetas(
+      aplicarTombstonesBibliotecaRecetas(poSavedRecipesCache, tombstones),
+      latestRemote
+    );
     poSavedRecipesSyncMode = 'cloud';
     _poImpSaveLocalLibrary();
     renderizarBibliotecaRecetasPourover();
@@ -1237,6 +1305,10 @@ async function eliminarRecetaGuardadaPourover(id) {
     return;
   }
 
+  const tombstones = _poImpLoadTombstones();
+  tombstones[cleanId] = { deletedAt: Date.now(), pendingDelete: true };
+  _poImpSaveTombstones(tombstones);
+
   poSavedRecipesCache = poSavedRecipesCache.filter((x) => x && _poImpSanitizeId(x.id) !== cleanId);
   _poImpSaveLocalLibrary();
   if (poImportedRecipeBase && _poImpSanitizeId(poImportedRecipeBase.id) === cleanId) {
@@ -1245,7 +1317,7 @@ async function eliminarRecetaGuardadaPourover(id) {
   renderizarBibliotecaRecetasPourover();
 
   if (!_poImpCanUseCloudApi()) {
-    _poImpToast('🗑️ Receta eliminada de la caché local', '#94a3b8');
+    _poImpToast('🗑️ Receta eliminada local (se borrará en nube al reconectar)', '#94a3b8');
     return;
   }
   try {
@@ -1254,15 +1326,22 @@ async function eliminarRecetaGuardadaPourover(id) {
       cache: 'no-store'
     });
     const data = await resp.json().catch(() => null);
+    if (resp.ok || resp.status === 404) {
+      tombstones[cleanId] = { deletedAt: tombstones[cleanId].deletedAt, pendingDelete: false };
+      _poImpSaveTombstones(tombstones);
+    }
     if (resp.ok && data && data.ok && Array.isArray(data.recipes)) {
-      poSavedRecipesCache = fusionarBibliotecaRecetas(poSavedRecipesCache, data.recipes);
+      poSavedRecipesCache = fusionarBibliotecaRecetas(
+        aplicarTombstonesBibliotecaRecetas(poSavedRecipesCache, tombstones),
+        aplicarTombstonesBibliotecaRecetas(data.recipes, tombstones)
+      );
       poSavedRecipesSyncMode = 'cloud';
       _poImpSaveLocalLibrary();
       renderizarBibliotecaRecetasPourover();
     }
     _poImpToast('🗑️ Receta eliminada de la web', '#94a3b8');
   } catch {
-    _poImpToast('Eliminada localmente — no se pudo conectar con la nube', '#f59e0b');
+    _poImpToast('Eliminada localmente — se sincronizará al reconectar con la nube', '#f59e0b');
   }
 }
 
@@ -1933,6 +2012,74 @@ function actualizarEstadoVivoFichaRecetaImportada(elapsedSec = 0, brewState = 0,
   _poImpApplyCoachToDom(panel, coach, stages, w, elapsedSec, curFlow, scaledStages);
 }
 
+function buscarGranoCoincidenteRecetaPo(recipe) {
+  if (typeof vaultBeansCache === 'undefined' || !Array.isArray(vaultBeansCache) || vaultBeansCache.length === 0) {
+    return null;
+  }
+  const cName = String((recipe && recipe.coffee && recipe.coffee.name) || (recipe && recipe.title) || '').trim().toLowerCase();
+  if (cName) {
+    const exact = vaultBeansCache.find((b) => b && String(b.name || '').trim().toLowerCase() === cName);
+    if (exact) return exact;
+    const partial = vaultBeansCache.find((b) => {
+      const bn = String((b && b.name) || '').trim().toLowerCase();
+      return bn.length >= 4 && (cName.includes(bn) || bn.includes(cName));
+    });
+    if (partial) return partial;
+  }
+  if (typeof document !== 'undefined') {
+    const selVal = document.getElementById('poBeanSel')?.value;
+    if (selVal !== undefined && selVal !== '') {
+      const bySel = vaultBeansCache.find((b) => b && Number(b.id) === Number(selVal));
+      if (bySel) return bySel;
+    }
+  }
+  return null;
+}
+
+function tieneMetaNuevaParaBoveda(bean, coffee) {
+  if (!bean || !coffee || typeof obtenerMetaExtendidaGrano !== 'function') return false;
+  const cur = obtenerMetaExtendidaGrano(bean);
+  const fields = [
+    ['origin', coffee.origin],
+    ['variety', coffee.variety],
+    ['altitude', coffee.altitude],
+    ['roastLevel', coffee.roastLevel],
+    ['notes', coffee.tastingNotes]
+  ];
+  return fields.some(([k, incoming]) => {
+    const inc = String(incoming || '').trim();
+    if (!inc) return false;
+    return String(cur[k] || '').trim() !== inc;
+  });
+}
+
+function sincronizarMetaRecetaABoveda() {
+  const r = poImportedRecipe || poImportedRecipeBase;
+  if (!r || !r.coffee || typeof guardarMetaExtendidaGrano !== 'function' || typeof obtenerMetaExtendidaGrano !== 'function') {
+    return false;
+  }
+  const bean = buscarGranoCoincidenteRecetaPo(r);
+  if (!bean) {
+    _poImpToast('No se encontró un grano coincidente en la Bóveda.', '#f59e0b');
+    return false;
+  }
+  const cur = obtenerMetaExtendidaGrano(bean);
+  const nextMeta = {
+    ...cur,
+    origin: String(r.coffee.origin || cur.origin || '').trim(),
+    variety: String(r.coffee.variety || cur.variety || '').trim(),
+    altitude: String(r.coffee.altitude || cur.altitude || '').trim(),
+    roastLevel: String(r.coffee.roastLevel || cur.roastLevel || '').trim(),
+    notes: String(r.coffee.tastingNotes || cur.notes || '').trim()
+  };
+  guardarMetaExtendidaGrano(bean, nextMeta);
+  if (typeof renderizarTarjetasBoveda === 'function') renderizarTarjetasBoveda();
+  if (typeof actualizarResumenGranoActivoDashboard === 'function') actualizarResumenGranoActivoDashboard();
+  renderizarFichaRecetaImportada();
+  _poImpToast(`✨ Ficha de "${bean.name}" actualizada en Bóveda`, '#10b981');
+  return true;
+}
+
 function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledStagesOverride = null, curWeight = 0, curFlow = 0) {
   const panel = document.getElementById('poImportedRecipePanel');
   if (!panel) return;
@@ -2190,6 +2337,13 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
 
   const syncTagTxt = poSavedRecipesSyncMode === 'local' ? '💾 Local' : '☁️ Nube';
 
+  let enrichBtnHtml = '';
+  const matchBean = buscarGranoCoincidenteRecetaPo(r);
+  if (matchBean && tieneMetaNuevaParaBoveda(matchBean, r.coffee)) {
+    enrichBtnHtml = `<button type="button" class="ikape-mini-btn" style="color:#fde68a; border-color:rgba(251,191,36,0.5); min-block-size:28px; padding:3px 9px; font-size:11px;"
+      onclick="sincronizarMetaRecetaABoveda()" title="Copiar origen, variedad, altura, tueste y notas a ${_poImpEscapeHtml(matchBean.name)}">✨ Copiar ficha a Bóveda</button>`;
+  }
+
   panel.innerHTML = `
     <div class="po-imported-head">
       <div style="min-inline-size:0;">
@@ -2197,6 +2351,7 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
       </div>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <span class="po-imported-eyebrow">${syncTagTxt}</span>
+        ${enrichBtnHtml}
         <button type="button" class="ikape-mini-btn" style="color:#7dd3fc; border-color:rgba(56,189,248,0.5); min-block-size:28px; padding:3px 9px; font-size:11px;"
           onclick="iniciarBrewAssistPourover()">🧭 Brew Assist</button>
         <button type="button" class="ikape-mini-btn" style="color:#fca5a5; border-color:rgba(248,113,113,0.45); min-block-size:28px; padding:3px 9px; font-size:11px;"
@@ -2348,6 +2503,7 @@ if (typeof module !== 'undefined' && module.exports) {
     escalarEtapasRecetaImportada,
     calcularPasoInteractivoPourover,
     prepararEntradaRecetaGuardada,
-    fusionarBibliotecaRecetas
+    fusionarBibliotecaRecetas,
+    aplicarTombstonesBibliotecaRecetas
   };
 }

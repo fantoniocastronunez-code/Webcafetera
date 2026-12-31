@@ -196,6 +196,80 @@ function persistirHistorialLocal() {
   }
 }
 
+const SHOT_OVERRIDES_STORAGE_KEY = 'esp_shot_overrides_v1';
+
+function _leerShotOverridesLocal() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SHOT_OVERRIDES_STORAGE_KEY) || '{}');
+    return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function registrarOverrideShotNube(item, patch = {}) {
+  if (!item || item.isSteam) return;
+  const sig = item.sig || calcHistorySig(item);
+  if (!sig) return;
+  const map = _leerShotOverridesLocal();
+  const prev = (map[sig] && typeof map[sig] === 'object') ? map[sig] : {};
+  map[sig] = { ...prev, ...patch, updatedAt: Date.now() };
+  const trimmed = Object.fromEntries(
+    Object.entries(map)
+      .sort((a, b) => Number((b[1] && b[1].updatedAt) || 0) - Number((a[1] && a[1].updatedAt) || 0))
+      .slice(0, 40)
+  );
+  try {
+    localStorage.setItem(SHOT_OVERRIDES_STORAGE_KEY, JSON.stringify(trimmed));
+  } catch { }
+  if (typeof programarSyncEcosistema === 'function') {
+    programarSyncEcosistema('shotOverrides');
+  }
+}
+
+function aplicarOverridesShotsDesdeNube() {
+  if (!Array.isArray(globalHistory) || globalHistory.length === 0) return false;
+  const map = _leerShotOverridesLocal();
+  if (Object.keys(map).length === 0) return false;
+  let changed = false;
+  globalHistory.forEach((item, idx) => {
+    if (!item || item.isSteam) return;
+    const sig = item.sig || calcHistorySig(item);
+    const ov = map[sig];
+    if (!ov || typeof ov !== 'object') return;
+    if (ov.isGolden !== undefined && Boolean(item.isGolden) !== Boolean(ov.isGolden)) {
+      item.isGolden = Boolean(ov.isGolden);
+      if (!item.savedMeta) item.savedMeta = {};
+      item.savedMeta.isGolden = Boolean(ov.isGolden);
+      metaPorShot[idx] = item.savedMeta;
+      changed = true;
+    }
+    if (ov.savedDose !== undefined) {
+      const dStr = (ov.savedDose && Number(ov.savedDose) > 0) ? Number(ov.savedDose).toFixed(1) : '';
+      if (dStr && item.savedDose !== dStr) {
+        item.savedDose = dStr;
+        dosisPorShot[idx] = dStr;
+        changed = true;
+      } else if (ov.savedDose === null && item.savedDose) {
+        delete item.savedDose;
+        delete dosisPorShot[idx];
+        changed = true;
+      }
+    }
+    if (ov.geminiAnalysis && (!item.savedMeta || !item.savedMeta.geminiAnalysis)) {
+      if (!item.savedMeta) item.savedMeta = {};
+      item.savedMeta.geminiAnalysis = ov.geminiAnalysis;
+      metaPorShot[idx] = item.savedMeta;
+      changed = true;
+    }
+  });
+  if (changed) {
+    persistirHistorialLocal();
+    if (typeof renderHistoryCards === 'function') renderHistoryCards();
+  }
+  return changed;
+}
+
 function mergeAndSortGlobalHistory(incomingShots, opts = {}) {
   const {
     liveShotMode = false,
@@ -349,6 +423,7 @@ function mergeAndSortGlobalHistory(incomingShots, opts = {}) {
   if (changed) {
     persistirHistorialLocal();
   }
+  aplicarOverridesShotsDesdeNube();
   return { addedCount, tasteUpdated, changed };
 }
 
@@ -363,7 +438,6 @@ async function limpiarCacheHistorial() {
   localStorage.removeItem('ikape_dosis_historial');
   localStorage.removeItem('shot_meta_historial');
   renderHistoryCards();
-  if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
   if (clearDevices) {
     try { await fetch('http://192.168.1.189/clearHistory'); } catch { }
     try {
@@ -1047,7 +1121,6 @@ function fetchAndRenderHistory() {
       initialHistoryLoaded = true;
     }
     renderHistoryCards();
-    if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
 
     const modal = document.getElementById('chartModal');
     if ((shifted || !window._hmiInitialSyncDone) && typeof sincronizarHistorialConHmi7B === 'function') {
@@ -1090,7 +1163,6 @@ function fetchAndRenderHistory() {
   }).catch(e => {
     console.log("Error cargando historial (usando caché local)", e);
     renderHistoryCards();
-    if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
     return false;
   }).finally(() => {
     historyFetchInFlight = null;
@@ -1187,7 +1259,7 @@ function toggleEditarDosisInforme() {
   const opening = (wrap.style.display === 'none' || wrap.style.display === '');
   if (opening) {
     const cur = (currentChartId !== null) ? parseFloat(dosisPorShot[currentChartId]) : activeReportDosis;
-    inp.value = cur > 0 ? cur.toFixed(1) : (ultimaDosisPesada > 0 ? ultimaDosisPesada.toFixed(1) : '18.0');
+    inp.value = cur > 0 ? cur.toFixed(1) : (ultimaDosisPesada > 0 ? ultimaDosisPesada.toFixed(1) : '18.5');
     wrap.style.display = 'flex';
     valEl.style.display = 'none';
     inp.focus();
@@ -1209,9 +1281,11 @@ function guardarDosisInforme() {
     if (Number.isNaN(val) || val <= 0 || val > 50) {
       delete dosisPorShot[currentChartId];
       delete globalHistory[currentChartId].savedDose;
+      registrarOverrideShotNube(globalHistory[currentChartId], { savedDose: null });
     } else {
       dosisPorShot[currentChartId] = val.toFixed(1);
       globalHistory[currentChartId].savedDose = val.toFixed(1);
+      registrarOverrideShotNube(globalHistory[currentChartId], { savedDose: val.toFixed(1) });
     }
     persistirHistorialLocal();
     renderHistoryCards();
@@ -2238,6 +2312,7 @@ function alternarShotDorado(idxOverride = null) {
   if (!item.savedMeta) item.savedMeta = {};
   item.savedMeta.isGolden = nextGold;
   metaPorShot[idx] = item.savedMeta;
+  registrarOverrideShotNube(item, { isGolden: nextGold });
   persistirHistorialLocal();
   renderHistoryCards();
   actualizarBotonShotDorado(chartModalMode, item);
@@ -2910,7 +2985,6 @@ function sincronizarHistorialConHmi7B(manual = false) {
       const mRes = mergeAndSortGlobalHistory(allIncoming, { liveShotMode: false, allowApproxMatch: true, preferIncomingFinalW: true });
       pulled = mRes.addedCount;
       renderHistoryCards();
-      if (typeof renderHmiHistoryList === 'function') renderHmiHistoryList();
     } catch { }
 
     let addedOnHmi = 0;

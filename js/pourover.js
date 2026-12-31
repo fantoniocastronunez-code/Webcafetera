@@ -1928,6 +1928,17 @@ async function pollIkapeTrainerLoop() {
     return;
   }
 
+  // Reutilizar el polling compartido de ikape-oled.js si está fresco (< 900 ms) para evitar tormenta HTTP sobre .190
+  if (typeof window !== 'undefined' && window.lastIkapeStatusAt && (Date.now() - window.lastIkapeStatusAt) < 900 &&
+      typeof ikapeOnline !== 'undefined' && ikapeOnline) {
+    const flow = Math.max(0, Number(typeof ikapeFlowActual !== 'undefined' ? ikapeFlowActual : 0));
+    const weight = Number(typeof pesoGranosActual !== 'undefined' ? pesoGranosActual : 0);
+    const bleOk = Boolean(typeof ikapeBleOnline !== 'undefined' && ikapeBleOnline);
+    actualizarEntrenadorVertidos(flow, weight, bleOk, bleOk ? 'IKAPE BLE (.190)' : 'IKAPE sin balanza');
+    poTrainerPollTimer = setTimeout(pollIkapeTrainerLoop, 220);
+    return;
+  }
+
   try {
     const ctrl = new AbortController();
     const tid = setTimeout(() => ctrl.abort(), 1400);
@@ -1935,6 +1946,7 @@ async function pollIkapeTrainerLoop() {
     clearTimeout(tid);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
+    window.lastIkapeStatusAt = Date.now();
     const flow = Math.max(0, Number(d.flow || 0));
     const weight = Number(d.pesoGranos !== undefined ? d.pesoGranos : (d.weight || 0));
     const bleOk = (d.ble == 1);
@@ -1943,7 +1955,7 @@ async function pollIkapeTrainerLoop() {
     actualizarEntrenadorVertidos(0, 0, false, 'Sin conexión (.190)');
   }
   if (dlg.open) {
-    poTrainerPollTimer = setTimeout(pollIkapeTrainerLoop, 220);
+    poTrainerPollTimer = setTimeout(pollIkapeTrainerLoop, 350);
   }
 }
 
