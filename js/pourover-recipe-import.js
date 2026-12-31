@@ -1310,8 +1310,10 @@ function aplicarRecetaImportadaPourover(rawOrObj, opts = {}) {
     const icedSw = document.getElementById('poIcedSwitch');
     const iceSel = document.getElementById('poIcePctSel');
     if (icedSw) icedSw.checked = Boolean(recipe.brew.iced);
+    try { localStorage.setItem('po_iced_enabled', recipe.brew.iced ? '1' : '0'); } catch { }
     if (recipe.brew.iced && iceSel) {
       _poImpSyncIceOption(iceSel, recipe.brew.icePct);
+      try { localStorage.setItem('po_ice_pct', String(recipe.brew.icePct || 40)); } catch { }
     }
 
     // Agua RO (KH / GH)
@@ -1360,6 +1362,11 @@ function aplicarRecetaImportadaPourover(rawOrObj, opts = {}) {
       if (roastSel) {
         const mapVal = roastNorm === 'claro' ? 'Claro' : (roastNorm === 'oscuro' ? 'Oscuro' : 'Medio');
         roastSel.value = mapVal;
+        try {
+          if (typeof PO_ROAST_OVERRIDE_KEY !== 'undefined') {
+            localStorage.setItem(PO_ROAST_OVERRIDE_KEY, mapVal);
+          }
+        } catch { }
       }
     }
 
@@ -1433,8 +1440,10 @@ function aplicarVariacionRecetaImportada(patch = {}, opts = {}) {
     const icedSw = document.getElementById('poIcedSwitch');
     const iceSel = document.getElementById('poIcePctSel');
     if (icedSw) icedSw.checked = Boolean(recipe.brew.iced);
+    try { localStorage.setItem('po_iced_enabled', recipe.brew.iced ? '1' : '0'); } catch { }
     if (recipe.brew.iced && iceSel) {
       _poImpSyncIceOption(iceSel, recipe.brew.icePct);
+      try { localStorage.setItem('po_ice_pct', String(recipe.brew.icePct || 40)); } catch { }
     }
     try {
       localStorage.setItem('po_iced_enabled', recipe.brew.iced ? '1' : '0');
@@ -2309,18 +2318,25 @@ function renderizarFichaRecetaImportada(elapsedSec = 0, brewState = 0, scaledSta
   poSavedRecipesCache = _poImpLoadLocalLibrary();
   poSavedRecipesLoadedLocal = true;
   renderizarBibliotecaRecetasPourover();
-  const initialActiveId = _poImpGetActiveId();
-  if (initialActiveId && !poImportedRecipe) {
-    const cachedMatch = poSavedRecipesCache.find((x) => x && _poImpSanitizeId(x.id) === _poImpSanitizeId(initialActiveId));
-    if (cachedMatch && cachedMatch.recipe) {
-      aplicarRecetaImportadaPourover(cachedMatch.recipe, {
-        saveToCloud: false,
-        silentToast: true,
-        skipScroll: true
-      });
+  const restoreActiveRecipeWhenReady = () => {
+    const initialActiveId = _poImpGetActiveId();
+    if (initialActiveId && !poImportedRecipe) {
+      const cachedMatch = poSavedRecipesCache.find((x) => x && _poImpSanitizeId(x.id) === _poImpSanitizeId(initialActiveId));
+      if (cachedMatch && cachedMatch.recipe) {
+        aplicarRecetaImportadaPourover(cachedMatch.recipe, {
+          saveToCloud: false,
+          silentToast: true,
+          skipScroll: true
+        });
+      }
     }
+    sincronizarRecetasGuardadasWeb(false, { restoreActive: true });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', restoreActiveRecipeWhenReady, { once: true });
+  } else {
+    restoreActiveRecipeWhenReady();
   }
-  sincronizarRecetasGuardadasWeb(false, { restoreActive: true });
 })();
 
 if (typeof module !== 'undefined' && module.exports) {

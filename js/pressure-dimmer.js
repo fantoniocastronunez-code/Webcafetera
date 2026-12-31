@@ -99,7 +99,7 @@ function enviarPresionRapida(val, immediate = false) {
     maxVal = isBbw ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pLim || 9.5);
   } else if (isBbw) {
     minVal = 4.0;
-    maxVal = 12.0;
+    maxVal = Math.min(12.0, Number(pressureCfg.pLim || 9.5));
   } else {
     minVal = 0.5;
   }

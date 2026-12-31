@@ -795,6 +795,7 @@ function saveBbw(silencioso = false, cerrarAlGuardar = false) {
   };
   localStorage.setItem('bbw_active_profile', String(perfilActivo));
   localStorage.setItem('bbw_profiles', JSON.stringify(perfilesBbw));
+  if (typeof programarSyncEcosistema === 'function') programarSyncEcosistema('bbwProfiles');
 
   lockExtModeUntil = Date.now() + 4500;
   pendingExtModeVal = 1;
@@ -1057,10 +1058,6 @@ function actualizarUiMoliendaGlobal() {
   const wGrindInp = document.getElementById('wGrind');
   if (wGrindInp && !modalAbierto && !locked && document.activeElement !== wGrindInp) {
     wGrindInp.value = cur.toFixed(1);
-  }
-  const hmiCfgEl = document.getElementById('hmiCfgGrind');
-  if (hmiCfgEl && (typeof hmiDemoActive === 'undefined' || !hmiDemoActive)) {
-    hmiCfgEl.textContent = fmtC(cur);
   }
 
   const cardEl = document.getElementById('valGrindCard');

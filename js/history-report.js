@@ -130,7 +130,16 @@ function calcHistorySig(log) {
 
 function formatearFechaHoraShot(isoStr, corto = false) {
   if (!isoStr) return '';
-  const d = new Date(isoStr);
+  let parsed = isoStr;
+  if (typeof isoStr === 'number' || /^\d+$/.test(String(isoStr).trim())) {
+    const num = Number(isoStr);
+    if (Number.isFinite(num) && num >= 1700000000 && num < 10000000000) {
+      parsed = num * 1000;
+    } else {
+      parsed = num;
+    }
+  }
+  const d = new Date(parsed);
   if (Number.isNaN(d.getTime()) || d.getTime() < 1700000000000) return '';
   const pad2 = (n) => String(n).padStart(2, '0');
   const fecha = corto
@@ -1339,11 +1348,11 @@ function descargarCSV() {
     Number(stats.avgTVal || 0).toFixed(1),
     Number(stats.minTVal || 0).toFixed(1),
     Number(stats.maxTVal || 0).toFixed(1),
-    Number(stats.maxPVal || log.maxP || 0).toFixed(1),
+    Number(stats.peakPVal ?? stats.maxPVal ?? log.maxP ?? 0).toFixed(1),
     Number(stats.avgFlow ?? stats.avgFlowVal ?? 0).toFixed(2),
     Number(stats.finalW ?? stats.maxW ?? 0).toFixed(1),
     stats.finalRatio > 0 ? stats.finalRatio.toFixed(2) : '',
-    Number(stats.totalSec || log.duration || 0).toFixed(1),
+    Number(stats.durSec ?? stats.totalSec ?? log.duration ?? 0).toFixed(1),
     firstDropStr,
     brakeInfoStr,
     noteTempStr,
@@ -1414,7 +1423,7 @@ function generarCsvAjustesPid() {
   const pad2 = (n) => String(n).padStart(2, '0');
   const stamp = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}_${pad2(now.getHours())}-${pad2(now.getMinutes())}`;
   const extModeVal = getPidSettingVal('extMode');
-  const extModeDesc = extModeVal === '1' ? '1 (Brew By Weight)' : (extModeVal === '0' ? '0 (Flow Profiling)' : extModeVal);
+  const extModeDesc = extModeVal === '1' ? '1 (Brew By Weight)' : (extModeVal === '2' ? '2 (Sprofiler JSON)' : (extModeVal === '0' ? '0 (Flow Profiling)' : extModeVal));
 
   const rows = [
     ['Seccion', 'Parametro', 'Clave_ESP32', 'Valor', 'Unidad', 'Referencia_Hardware', 'Descripcion_Para_Analisis'],
@@ -1479,7 +1488,7 @@ function generarCsvAjustesPid() {
     ? vaultBeansCache.find((b) => Number(b.id) === Number(vaultActiveBeanId))
     : null;
   const actDose = Number((actBeanObj && actBeanObj.doseGrams) || getPidSettingVal('dose') || (typeof ultimaDosisPesada !== 'undefined' ? ultimaDosisPesada : 0) || 18.5);
-  const actBeanName = (actBeanObj && actBeanObj.name) || getPidSettingVal('bean') || (activeProf ? activeProf.bean : '') || '';
+  const actBeanName = (actBeanObj && actBeanObj.name) || getPidSettingVal('bean') || (typeof perfilesBbw !== 'undefined' && typeof perfilActivo !== 'undefined' && perfilesBbw[perfilActivo]?.bean) || '';
   if (actBeanName) {
     const bCtx = resolverContextoGranoCsv({ beanName: actBeanName, beanObj: actBeanObj, dose: actDose });
     rows.push(

@@ -238,6 +238,7 @@ function guardarOffsetMolinilloPo(method, grinderId, offsetVal) {
   else map[key] = clean;
   try {
     localStorage.setItem(PO_GRINDER_OFFSETS_KEY, JSON.stringify(map));
+    if (typeof programarSyncEcosistema === 'function') programarSyncEcosistema('poGrinderOffsets');
   } catch { }
   return clean;
 }
@@ -445,7 +446,8 @@ function obtenerMolinilloActivoPo() {
 function renderizarMoliendaPourover() {
   if (typeof document === 'undefined') return null;
   const method = document.getElementById('poMethodSel')?.value || 'v60';
-  const iced = Boolean(document.getElementById('poIcedSwitch')?.checked || localStorage.getItem('po_iced_enabled') === '1');
+  const swIcedEl = document.getElementById('poIcedSwitch');
+  const iced = swIcedEl ? Boolean(swIcedEl.checked) : (localStorage.getItem('po_iced_enabled') === '1');
   const roastInfo = obtenerTuestePouroverActual();
   const activeGrinderId = obtenerMolinilloActivoPo();
 
@@ -593,7 +595,10 @@ function renderizarMoliendaPourover() {
 
 function seleccionarMolinilloPourover(grinderId) {
   const id = PO_GRINDERS[grinderId] ? grinderId : 'df54';
-  try { localStorage.setItem(PO_GRINDER_SELECTED_KEY, id); } catch { }
+  try {
+    localStorage.setItem(PO_GRINDER_SELECTED_KEY, id);
+    if (typeof programarSyncEcosistema === 'function') programarSyncEcosistema('poGrinderPrefs');
+  } catch { }
   const sel = document.getElementById('poGrinderSel');
   if (sel) sel.value = id;
   renderizarMoliendaPourover();
@@ -605,7 +610,10 @@ function seleccionarMolinilloPourover(grinderId) {
 function cambiarTuestePourover() {
   const sel = document.getElementById('poRoastOverrideSel');
   const val = sel ? sel.value : 'auto';
-  try { localStorage.setItem(PO_ROAST_OVERRIDE_KEY, val); } catch { }
+  try {
+    localStorage.setItem(PO_ROAST_OVERRIDE_KEY, val);
+    if (typeof programarSyncEcosistema === 'function') programarSyncEcosistema('poGrinderPrefs');
+  } catch { }
   renderizarMoliendaPourover();
   if (typeof actualizarTipRecetaFiltrado === 'function') {
     actualizarTipRecetaFiltrado(document.getElementById('poMethodSel')?.value || 'v60');

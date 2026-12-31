@@ -454,12 +454,11 @@ async function activarPerfilSprofiler(id) {
   actualizarTarjetaQuickSprofiler();
 
   try {
+    if (typeof lockExtModeUntil !== 'undefined') lockExtModeUntil = Date.now() + 3500;
+    if (typeof pendingExtModeVal !== 'undefined') pendingExtModeVal = 2;
     await enviarPerfilSprofilerAlEsp(entry, true);
-    await fetch(`http://192.168.1.189/sprofiler/select?id=${encodeURIComponent(entry.id)}&setMode=1&applyTemp=${sprofilerState.applyTemp ? 1 : 0}`);
-    if (typeof setModoExtrac === 'function') {
-      // Sincroniza estado visual inmediatamente
-      if (typeof aplicarEstadoModoVisual === 'function') aplicarEstadoModoVisual(2);
-    }
+    await fetch(`http://192.168.1.189/setSettings?extMode=2`).catch(() => { });
+    if (typeof aplicarEstadoModoVisual === 'function') aplicarEstadoModoVisual(2);
     if (typeof pedirDatos === 'function') pedirDatos();
     mostrarToast(`Perfil "${entry.raw.name}" activo en cafetera ✔`, '#a78bfa', 2800);
   } catch (e) {

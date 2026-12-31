@@ -35,16 +35,7 @@ function esSaborAmargo(t) {
 }
 
 function calcularMicrasDf54Js(desde, hasta) {
-  const low = Math.min(desde, hasta);
-  const high = Math.max(desde, hasta);
-  let totalUm = 0;
-  for (let g = low + 0.05; g < high; g += 0.1) {
-    if (g >= 3.0 && g < 5.0) totalUm += 4.0;
-    else if (g >= 1.0 && g < 3.0) totalUm += 9.5;
-    else totalUm += 11.0;
-  }
-  const rounded = Math.round(totalUm);
-  return (hasta >= desde) ? rounded : -rounded;
+  return Math.round((Number(hasta || 0) - Number(desde || 0)) * 83.33);
 }
 
 function obtenerLimitesTempPorTueste(beanMeta) {

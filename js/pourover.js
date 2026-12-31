@@ -516,6 +516,7 @@ function actualizarCalculadoraAguaPourover() {
     targetKh: res.targetKh,
     targetGh: res.targetGh
   }));
+  if (typeof programarSyncEcosistema === 'function') programarSyncEcosistema('poWaterChem');
 }
 
 function cargarConfigAguaPourover() {
@@ -722,7 +723,17 @@ function descontarGramosBovedaPourover(manual = false) {
       return true;
     })
     .catch(() => {
-      mostrarToastIkape(`Descontados ${usedG.toFixed(1)}g en caché local (ESP32 .190 sin red)`, '#f59e0b');
+      if (typeof encolarSyncBolsaIkape === 'function') {
+        const tipoInfo = (typeof parsearProcesoYTipoGrano === 'function')
+          ? parsearProcesoYTipoGrano(bean)
+          : { isFilter: true, process: String(bean.process || 'Lavado').replace(/^F\|/, '') };
+        const extInfo = (typeof obtenerMetaExtendidaGrano === 'function')
+          ? obtenerMetaExtendidaGrano(bean, dose, bean.initGrams || 250)
+          : {};
+        const syncKey = claveGranoTazas(bean) || `name_${String(bean.name || '').trim().toLowerCase()}`;
+        encolarSyncBolsaIkape(syncKey, params.toString(), Boolean(tipoInfo.isFilter), extInfo, bean.name, Number(bean.initGrams || 250));
+      }
+      mostrarToastIkape(`Descontados ${usedG.toFixed(1)}g en caché local (pendiente sync .190)`, '#f59e0b');
       return true;
     });
 }
@@ -791,25 +802,28 @@ function setMainView(view) {
   if (navPo) navPo.classList.toggle('is-active', target === 'pourover');
 
   if (target === 'pourover') {
-    const savedMeth = localStorage.getItem('po_selected_method');
+    const hasActiveImported = (typeof obtenerRecetaImportadaPourover === 'function') && Boolean(obtenerRecetaImportadaPourover());
     const methEl = document.getElementById('poMethodSel');
-    if (savedMeth && methEl && POUROVER_RECIPES[savedMeth]) methEl.value = savedMeth;
-    const savedDose = localStorage.getItem('po_dose_val');
     const doseEl = document.getElementById('poDoseInp');
-    if (savedDose && doseEl && parseFloat(savedDose) >= 5) doseEl.value = savedDose;
-    const savedWater = localStorage.getItem('po_water_val');
     const waterEl = document.getElementById('poWaterInp');
-    if (savedWater && waterEl && parseFloat(savedWater) >= 50) waterEl.value = savedWater;
     const icedSw = document.getElementById('poIcedSwitch');
-    if (icedSw) icedSw.checked = (localStorage.getItem('po_iced_enabled') === '1');
     const iceSel = document.getElementById('poIcePctSel');
-    const savedIcePct = localStorage.getItem('po_ice_pct');
-    if (iceSel && savedIcePct) iceSel.value = savedIcePct;
+    if (!hasActiveImported) {
+      const savedMeth = localStorage.getItem('po_selected_method');
+      if (savedMeth && methEl && POUROVER_RECIPES[savedMeth]) methEl.value = savedMeth;
+      const savedDose = localStorage.getItem('po_dose_val');
+      if (savedDose && doseEl && parseFloat(savedDose) >= 5) doseEl.value = savedDose;
+      const savedWater = localStorage.getItem('po_water_val');
+      if (savedWater && waterEl && parseFloat(savedWater) >= 50) waterEl.value = savedWater;
+      if (icedSw) icedSw.checked = (localStorage.getItem('po_iced_enabled') === '1');
+      const savedIcePct = localStorage.getItem('po_ice_pct');
+      if (iceSel && savedIcePct) iceSel.value = savedIcePct;
+    }
     const scaleSel = document.getElementById('poScaleSourceSel');
     const savedScale = localStorage.getItem('po_scale_source');
     if (scaleSel && savedScale) scaleSel.value = savedScale;
     actualizarTipRecetaFiltrado(methEl ? methEl.value : 'v60');
-    cargarConfigAguaPourover();
+    if (!hasActiveImported) cargarConfigAguaPourover();
     seleccionarTabHerramientasPourover(localStorage.getItem('po_tools_tab') || 'recipes');
     poblarSelectorGranosPourover();
     if (typeof reconectarHardwareEsp === 'function') reconectarHardwareEsp(true);
@@ -1531,8 +1545,9 @@ function renderizarVistaPourover(d) {
   document.getElementById('poValFlowSub').innerText = (st === 0 && impRec && Array.isArray(impRec.brew.flowRangeGs) && impRec.brew.flowRangeGs.length >= 2)
     ? `Ideal receta: ${impRec.brew.flowRangeGs[0].toFixed(1)}–${impRec.brew.flowRangeGs[1].toFixed(1)} g/s`
     : `Pico: ${Number(d.peakFlow || 0).toFixed(1)} g/s · Prom: ${Number(d.avgFlow || 0).toFixed(1)} g/s`;
+  const liveScale = obtenerEstadoBalanzaPourover();
   if (document.getElementById('poTrainerDialog')?.open) {
-    actualizarEntrenadorVertidos(curF, curW, true);
+    actualizarEntrenadorVertidos(curF, curW, Boolean(liveScale && liveScale.connected));
   }
   document.getElementById('poValRatio').innerText = split.iced
     ? `1:${((curW + split.iceWater) / Math.max(1, dose)).toFixed(1)}`
@@ -1576,7 +1591,6 @@ function renderizarVistaPourover(d) {
   });
 
   const guideEl = document.getElementById('poActiveGuide');
-  const liveScale = obtenerEstadoBalanzaPourover();
   if (st === 1) {
     guideEl.innerText = liveScale.connected
       ? `🎯 Auto-inicio armado en ${liveScale.label} (0.0g): vierte el agua del ${stages[0].name} hasta ${stages[0].targetW}g — el cronómetro arrancará solo.`
@@ -2279,7 +2293,9 @@ function renderizarHistorialPourover() {
     const ratioReal = it.dose > 0 ? (it.finalWeight / it.dose).toFixed(1) : '--';
     const card = document.createElement('div');
     card.className = 'po-hist-card';
-    const safeMethod = escapeHtmlSafe((POUROVER_RECIPES[it.method]?.name || it.method || 'Pour-Over').toUpperCase());
+    const methSelHist = document.getElementById('poMethodSel');
+    const methOptLabel = methSelHist ? Array.from(methSelHist.options).find((o) => o.value === it.method)?.textContent : '';
+    const safeMethod = escapeHtmlSafe((methOptLabel || it.method || 'Pour-Over').toUpperCase());
     card.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
         <b style="color:var(--gold); font-size:12px;">#${poHistoryItems.length - idx} · ${safeMethod}</b>

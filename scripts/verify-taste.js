@@ -21,6 +21,11 @@ if (fs.existsSync(apiRecipeFile)) {
   execFileSync(process.execPath, ['--check', apiRecipeFile], { stdio: 'pipe' });
   console.log('   ✔ api/pourover-recipes.js');
 }
+const apiEcoFile = path.join(rootDir, 'api', 'ecosystem-sync.js');
+if (fs.existsSync(apiEcoFile)) {
+  execFileSync(process.execPath, ['--check', apiEcoFile], { stdio: 'pipe' });
+  console.log('   ✔ api/ecosystem-sync.js');
+}
 
 console.log('2) Verificando referencias en index.html...');
 const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
@@ -229,7 +234,7 @@ console.log('   ✔ Convergencia multi-shot por bisección verificada');
   const umFine = taste.calcularMicrasDf54Js(2.5, 2.3);
   const umCoarse = taste.calcularMicrasDf54Js(2.3, 2.5);
   assert.equal(umFine, -umCoarse);
-  assert.equal(umCoarse, 19);
+  assert.equal(umCoarse, 17);
 }
 console.log('   ✔ Física de shot y cálculo de micras DF54 verificados');
 

@@ -102,6 +102,7 @@ function pedirDatosBalanzaGranos() {
       if (b.doseSeq !== undefined) {
         const curSeq = Number(b.doseSeq);
         const lDose = Number(b.lockedDose || 0);
+        const doseUnlocked = (typeof lockManualDoseUntil === 'undefined' || Date.now() > lockManualDoseUntil);
         if (lastIkapeDoseSeq !== null && curSeq !== lastIkapeDoseSeq) {
           if (lDose > 0.1) {
             ultimaDosisPesada = lDose;
@@ -110,12 +111,26 @@ function pedirDatosBalanzaGranos() {
             localStorage.setItem('ikape_dosis_registrada', '1');
             cargarBovedaDesdeIkape(true);
             mostrarToastIkape(`🤖 Auto-Dosis fijada: ${lDose.toFixed(1)}g ✔ (enviada a Oster)`, '#10b981');
+          } else if (doseUnlocked && ultimaDosisPesada > 0) {
+            ultimaDosisPesada = 0;
+            dosisRegistrada = false;
+            localStorage.removeItem('ikape_ultima_dosis');
+            localStorage.removeItem('ikape_dosis_registrada');
+            if (typeof actualizarVistaDosis === 'function') actualizarVistaDosis();
           }
-        } else if (lastIkapeDoseSeq === null && lDose > 0.1 && ultimaDosisPesada <= 0) {
-          ultimaDosisPesada = lDose;
-          dosisRegistrada = true;
-          localStorage.setItem('ikape_ultima_dosis', ultimaDosisPesada.toFixed(1));
-          localStorage.setItem('ikape_dosis_registrada', '1');
+        } else if (lastIkapeDoseSeq === null && doseUnlocked) {
+          if (lDose > 0.1 && ultimaDosisPesada <= 0) {
+            ultimaDosisPesada = lDose;
+            dosisRegistrada = true;
+            localStorage.setItem('ikape_ultima_dosis', ultimaDosisPesada.toFixed(1));
+            localStorage.setItem('ikape_dosis_registrada', '1');
+          } else if (Number(b.doseState || 0) === 0 && lDose <= 0.05 && ultimaDosisPesada > 0) {
+            ultimaDosisPesada = 0;
+            dosisRegistrada = false;
+            localStorage.removeItem('ikape_ultima_dosis');
+            localStorage.removeItem('ikape_dosis_registrada');
+            if (typeof actualizarVistaDosis === 'function') actualizarVistaDosis();
+          }
         }
         lastIkapeDoseSeq = curSeq;
       }

@@ -393,7 +393,7 @@ function procesarStatusOster(d, source = 'http') {
         ? pressureCfg.pTarget
         : (isBbwMode ? Number(pressureCfg.bMaxP || 9.0) : Number(pressureCfg.pStg2 || 9.0));
       const idleOrLiveMin = (isBbwMode && d.bomba != 1) ? '4.0' : '0';
-      const idleOrLiveMax = (isBbwMode ? (d.bomba == 1 ? activeCeil : 12.0) : pressureCfg.pLim).toFixed(1);
+      const idleOrLiveMax = (isBbwMode ? (d.bomba == 1 ? activeCeil : Math.min(12.0, Number(pressureCfg.pLim || 9.5))) : pressureCfg.pLim).toFixed(1);
       const qs = document.getElementById('quickPresSlider');
       if (qs && document.activeElement !== qs) {
         qs.min = idleOrLiveMin;
@@ -414,7 +414,7 @@ function procesarStatusOster(d, source = 'http') {
       const lv = document.getElementById('liveChartPresVal');
       if (lv) lv.innerText = `${pressureCfg.pTarget.toFixed(1)} bar`;
     }
-    if (document.getElementById('modalBbw').style.display !== 'flex' && Date.now() >= lockInputsUntil) {
+    if (document.getElementById('modalBbw')?.style.display !== 'flex' && Date.now() >= lockInputsUntil) {
       const radBar = document.getElementById('wBbwPreModeBar');
       const radFull = document.getElementById('wBbwPreModeFull');
       if (radBar) radBar.checked = (pressureCfg.bPreM === 0);
@@ -711,7 +711,7 @@ function procesarStatusOster(d, source = 'http') {
                     }
                     return cargarBovedaDesdeIkape(true);
                   }
-                  const latestEps = Number((typeof lastStatusData !== 'undefined' && lastStatusData && lastStatusData.latestShotId) || 0);
+                  const latestEps = Number((typeof lastStatusData !== 'undefined' && lastStatusData && (lastStatusData.lastShotId || lastStatusData.latestShotId)) || 0);
                   return fetch(`http://192.168.1.190/commitDose${latestEps > 0 ? ('?shotId=' + latestEps) : ''}`)
                     .then((rc) => rc.json().catch(() => ({})))
                     .then((cRes) => {

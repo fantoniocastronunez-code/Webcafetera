@@ -104,6 +104,7 @@ function guardarMetaExtendidaGrano(b, extRaw) {
   const nm = String((b && b.name) || '').trim().toLowerCase();
   if (nm) beanExtMetaMap[`name_${nm}`] = payload;
   localStorage.setItem('ikape_bean_ext_meta', JSON.stringify(beanExtMetaMap));
+  if (typeof programarSyncEcosistema === 'function') programarSyncEcosistema('beanExtMeta');
   return norm;
 }
 
@@ -273,7 +274,9 @@ function obtenerInfoTazasCafe(b) {
     : null;
   const key = claveGranoTazas(b);
   const localCups = key ? Math.max(0, Math.round(Number(beanRealCupsMap[key] || 0))) : 0;
-  const c = fwCups !== null ? Math.max(fwCups, localCups) : localCups;
+  const c = (fwCups !== null && (fwCups > 0 || (typeof ikapeOnline !== 'undefined' && ikapeOnline)))
+    ? fwCups
+    : localCups;
   return {
     cups: c,
     label: `${c} ${c === 1 ? 'extracción' : 'extracciones'}`
@@ -375,8 +378,8 @@ function aplicarAjusteDegassingActivo(patchJsonStr) {
     fetch('http://192.168.1.189/setSettings?' + q.join('&'))
       .then((r) => {
         if (!r.ok) throw new Error('HTTP_' + r.status);
-        if (patch.grind !== undefined && typeof ajustarMoliendaManualDirecta === 'function') {
-          ajustarMoliendaManualDirecta(patch.grind);
+        if (patch.grind !== undefined && typeof establecerMoliendaManual === 'function') {
+          establecerMoliendaManual(patch.grind);
         }
         mostrarToastIkape('✨ Ajuste post-tueste aplicado en Oster (.189) ✔', '#10b981');
       })
@@ -672,8 +675,8 @@ async function sincronizarCupsConIkape(beansList) {
         return hb === beanNorm;
       }).length;
     }
-    const targetCups = Math.max(fwCups, localCups, histMatches);
-    if (key && targetCups > (Number(beanRealCupsMap[key] || 0) || 0)) {
+    const targetCups = fwCups > 0 ? fwCups : Math.max(fwCups, localCups, histMatches);
+    if (key && targetCups !== (Number(beanRealCupsMap[key] || 0) || 0)) {
       beanRealCupsMap[key] = targetCups;
       updatedLocal++;
     }
@@ -1102,6 +1105,7 @@ function renderizarTarjetasBoveda() {
           if (!confirm(`¿Eliminar «${b.name}» del historial de cafés pasados?`)) return;
           pastBeansArchive.splice(b._archIdx, 1);
           localStorage.setItem('ikape_past_beans_archive', JSON.stringify(pastBeansArchive));
+      if (typeof programarSyncEcosistema === 'function') programarSyncEcosistema('pastBeansArchive');
           renderizarTarjetasBoveda();
           mostrarToastIkape('Registro eliminado de cafés pasados', '#94a3b8');
         });
@@ -1151,6 +1155,7 @@ function archivarCafeAgotado(b) {
         finishedAt
       });
       localStorage.setItem('ikape_past_beans_archive', JSON.stringify(pastBeansArchive));
+      if (typeof programarSyncEcosistema === 'function') programarSyncEcosistema('pastBeansArchive');
       return cargarBovedaDesdeIkape(false);
     })
     .then(() => mostrarToastIkape(`«${b.name}» archivado en Cafés Pasados ✔`, '#10b981'))
